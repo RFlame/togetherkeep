@@ -1,0 +1,52 @@
+{
+  "color": [
+    {
+      "name": "paper",
+      "value": "#fffdf8"
+    },
+    {
+      "name": "panel",
+      "value": "#fffefa"
+    },
+    {
+      "name": "line",
+      "value": "#e9e3d7"
+    },
+    {
+      "name": "ink",
+      "value": "#26231d"
+    },
+    {
+      "name": "secondary_ink",
+      "value": "#6e685c"
+    },
+    {
+      "name": "strong_ink",
+      "value": "#33240a"
+    },
+    {
+      "name": "accent",
+      "value": "#765014"
+    },
+    {
+      "name": "tint",
+      "value": "#f6ead0"
+    },
+    {
+      "name": "check",
+      "value": "#40604b"
+    },
+    {
+      "name": "check_tint",
+      "value": "#e6efe6"
+    },
+    {
+      "name": "action",
+      "value": "#eed397"
+    },
+    {
+      "name": "start_window_background",
+      "value": "#fffdf8"
+    }
+  ]
+}

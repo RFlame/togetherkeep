@@ -1,0 +1,46 @@
+# TogetherKeep 协作服务
+
+三端连接同一个服务地址。使用 Python 3.8 或更高版本和标准库 SQLite。在项目根目录启动本机开发服务。
+
+```sh
+python3 service/server.py
+```
+
+默认监听 `127.0.0.1:8787`。iOS 模拟器使用 `http://127.0.0.1:8787`，Android 官方模拟器使用 `http://10.0.2.2:8787`。多台真机调试时，在同一可信局域网用以下命令启动，再在三个客户端的登录页填写电脑的局域网地址，例如 `http://192.168.1.23:8787`。设备上的 127.0.0.1 指向设备自身。
+
+```sh
+python3 service/server.py --host 0.0.0.0 --port 8787
+```
+
+`GET /health` 返回 `{"status":"ok"}`。默认数据库在 `service/data/togetherkeep.sqlite3`，可用 `--db 路径` 指定位置。重启服务保留账号、成员、事项和提交回执。外网部署应由 HTTPS 反向代理终止 TLS，客户端填写 HTTPS 地址。
+
+## 数据和请求
+
+接口使用 UTF-8 JSON。注册和登录提交 `username` 和 `password`，用户名 1–40 字符，密码 6–128 字符。返回 `token` 和 `user:{id,name}`。其余请求使用 `Authorization: Bearer <token>`。ID 为字符串。令牌有效期 30 天，退出登录会撤销本次会话及其编辑锁。
+
+| 方法和路径 | 请求字段 | 成功响应 |
+| --- | --- | --- |
+| POST /register、POST /login | username, password | token, user |
+| GET /state | 无 | user, todos |
+| POST /todos | title | id |
+| POST /todos/{id}/invite | 空对象 | code |
+| POST /join | code | id |
+| POST /todos/{id}/remove-member | userId | 空对象 |
+| POST /todos/{id}/lock | 空对象 | lease, todo（含获锁时的最新内容） |
+| POST /todos/{id}/renew、/todos/{id}/unlock | lease | 空对象 |
+| POST /todos/{id}/items | text, requestId | id |
+| POST /todos/{id}/edit | itemId, text, version, lease, requestId | 空对象 |
+| POST /todos/{id}/check | itemId, done（布尔值） | 空对象 |
+| POST /logout | 空对象 | 空对象 |
+
+每张 Todo 包含 `id,title,ownerId,members,items,lock`。成员数组含创建者。事项字段为 `id,text,done,version`，顺序按追加时间；版本表示正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
+
+错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约或操作 ID 有冲突，423 表示清单被占用。新增与编辑按账号和 requestId 记录提交回执。重试使用相同请求 ID 和业务内容。
+
+## 验证
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖多个会话同时抢锁、同账号多设备互斥、权限撤销、超时回收、提交重试、内容版本和数据持久化。
