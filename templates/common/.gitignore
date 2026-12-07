@@ -1,0 +1,15 @@
+.DS_Store
+.idea/
+.gradle/
+.kotlin/
+.hvigor/
+build/
+DerivedData/
+local.properties
+xcuserdata/
+oh_modules/
+node_modules/
+*.hds
+*.p12
+*.p7b
+*.cer

@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Create a native app from one of the bundled templates."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGETS = ('android', 'ios', 'harmony')
+PROJECT_NAME = re.compile(r'[A-Za-z][A-Za-z0-9]{0,39}')
+APPLICATION_ID = re.compile(r'[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*){1,5}')
+KEYWORDS = set('''
+    abstract as assert boolean break byte case catch char class const continue default
+    do double else enum extends false final finally float for fun goto if implements
+    import in instanceof int interface is long native new null object package private
+    protected public return short static super switch synchronized this throw throws
+    transient true try typealias typeof val var void volatile when while
+'''.split())
+
+
+def files_at(root):
+    for file in sorted(root.rglob('*')):
+        if file.name != '.DS_Store' and file.is_file():
+            yield file, file.relative_to(root)
+
+
+def render(source, target, substitutions):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source.suffix == '.tpl':
+        content = source.read_text(encoding='utf-8')
+        for marker, value in substitutions.items():
+            content = content.replace(marker, value)
+        target.write_text(content, encoding='utf-8')
+        shutil.copymode(source, target)
+    else:
+        shutil.copy2(source, target)
+
+
+def generate(platform, name, identifier, destination):
+    readme_templates = ROOT / 'templates' / 'readme'
+    substitutions = {
+        '__PROJECT_NAME__': name,
+        '__APP_ID__': identifier,
+        '__PACKAGE_PATH__': identifier.replace('.', '/'),
+    }
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.native-template-', dir=destination.parent) as temporary:
+        staged = Path(temporary) / 'project'
+        staged.mkdir()
+        for template in (ROOT / 'templates' / 'common', ROOT / 'templates' / platform):
+            for source, relative in files_at(template):
+                name_in_project = relative.as_posix()
+                for marker, value in substitutions.items():
+                    name_in_project = name_in_project.replace(marker, value)
+                if source.suffix == '.tpl':
+                    name_in_project = name_in_project[:-len('.tpl')]
+                render(source, staged / name_in_project, substitutions)
+        platform_guide = (readme_templates / f'{platform}.md').read_text(encoding='utf-8').rstrip()
+        readme_substitutions = {'__PLATFORM_GUIDE__': platform_guide, **substitutions}
+        render(readme_templates / 'README.md.tpl', staged / 'README.md', readme_substitutions)
+
+        # Reserve the destination atomically. Existing paths and symlinks are rejected.
+        destination.mkdir()
+        try:
+            os.replace(staged, destination)
+        except OSError:
+            destination.rmdir()
+            raise
+
+
+def main():
+    command = Path(sys.argv[0]).name
+    platform = command[len('create-'):] if command.startswith('create-') else ''
+    args_parser = argparse.ArgumentParser(description=__doc__)
+    if platform not in TARGETS:
+        args_parser.add_argument('platform', choices=TARGETS)
+    args_parser.add_argument('name', help='Project name, for example FamilyTasks')
+    args_parser.add_argument('application_id', help='Reverse-DNS ID, for example com.example.familytasks')
+    args_parser.add_argument('--output', type=Path, help='Output path (default: ./NAME)')
+    args = args_parser.parse_args()
+    if not PROJECT_NAME.fullmatch(args.name):
+        args_parser.error('name must be 1–40 ASCII letters or digits, starting with a letter')
+    if (len(args.application_id) > 128 or not APPLICATION_ID.fullmatch(args.application_id)
+            or KEYWORDS.intersection(args.application_id.split('.'))):
+        args_parser.error('application_id must contain 2–6 lowercase dot-separated identifiers, no language keywords, and at most 128 characters')
+
+    destination = (args.output or Path(args.name)).expanduser().absolute()
+    if destination.exists() or destination.is_symlink():
+        args_parser.error(f'output already exists: {destination}')
+    try:
+        generate(getattr(args, 'platform', platform), args.name, args.application_id, destination)
+    except OSError as error:
+        args_parser.exit(1, f'{command}: {error}\n')
+    print(destination)
+
+
+if __name__ == '__main__':
+    main()

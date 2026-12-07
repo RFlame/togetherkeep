@@ -3,6 +3,7 @@
 .gradle/
 .kotlin/
 .hvigor/
+.preview/
 build/
 DerivedData/
 local.properties
