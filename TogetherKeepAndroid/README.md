@@ -6,12 +6,14 @@
 ./gradlew :app:assembleDebug
 ```
 
-APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。启动仓库根目录文档中的协作服务，再打开 App。标准 Android 模拟器默认连接 `http://10.0.2.2:8787`，真机请在登录页填写电脑在局域网中的地址。Debug 构建支持本机或局域网 HTTP，发布构建使用 HTTPS。Android 17 及以上设备连接局域网地址时，请允许「附近设备」权限。[Android 本地网络权限说明](https://developer.android.com/privacy-and-security/local-network-permission)
+APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。登录页默认使用 `https://service-dprkqbfy.sealosbja.site`。本地联调时，标准 Android 模拟器可填写 `http://10.0.2.2:8787`，真机可填写电脑的局域网地址。Debug 构建支持本机或局域网 HTTP，发布构建使用 HTTPS。Android 17 及以上设备连接局域网地址时，请允许「附近设备」权限。[Android 本地网络权限说明](https://developer.android.com/privacy-and-security/local-network-permission)
 
 各端连接同一个服务后，可以用不同账号协作。
 
 注册或登录后点「新建 Todo」，在详情中添加多行事项。面板默认卡片展示前 3 条事项，点事项即可勾选。点卡片标题或「查看全部」进入详情。右上方可切换列表，选择会随账号保存在设备中。
 
-创建者在详情的「邀请协作」或「成员」中生成邀请码。对方打开面板的「更多 → 通过邀请码加入」。详情中点已有事项先取得该 Todo 的编辑锁，其他成员可以查看和写新增草稿。前台约每 2 秒刷新，持锁编辑时每 20 秒续期。断网时保留最近清单和当前草稿，重新打开同一事项可找回草稿并对照最新版本。保存超时后点「重试」沿用原提交编号。
+创建者在详情的「邀请协作」或「成员」中生成邀请码，同时展示邀请二维码。对方在面板打开「更多 → 通过邀请码加入」，点「扫描邀请二维码」并允许使用相机。识别后点击「确认加入」接受邀请，也可手动输入邀请码。
+
+详情中点已有事项先取得该 Todo 的编辑锁，其他成员可以查看和写新增草稿。前台约每 2 秒刷新，持锁编辑时每 20 秒续期。断网时保留最近清单和当前草稿，重新打开同一事项可找回草稿并对照最新版本。保存超时后点「重试」沿用原提交编号。
 
 `features/todos/domain` 定义领域模型和仓库接口，`data/AndroidTodoRepository.kt` 提供 HTTP、按服务与账号隔离的缓存及草稿、Android Keystore 加密的会话令牌。Compose 页面和前后台同步由 `presentation` 和 `MainActivity` 连接。

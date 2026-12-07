@@ -35,6 +35,8 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 每张 Todo 包含 `id,title,ownerId,members,items,lock`。成员数组含创建者。事项字段为 `id,text,done,version`，顺序按追加时间；版本表示正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
 
+三端把 `/invite` 返回的 16 位大写十六进制邀请码编码为二维码，格式为 `togetherkeep://invite/<code>`。加入页识别此格式后回填邀请码，用户确认时向当前登录的服务发送 `POST /join`。扫码与手动输入共用同一份邀请。
+
 错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约或操作 ID 有冲突，423 表示清单被占用。新增与编辑按账号和 requestId 记录提交回执。重试使用相同请求 ID 和业务内容。
 
 ## 验证

@@ -6,5 +6,7 @@
     <dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSLocalNetworkUsageDescription</key>
     <string>连接同一局域网中的 TogetherKeep 服务，同步你的 Todo 和协作状态。</string>
+    <key>NSCameraUsageDescription</key>
+    <string>使用相机扫描协作邀请二维码，填写邀请码。</string>
 </dict>
 </plist>

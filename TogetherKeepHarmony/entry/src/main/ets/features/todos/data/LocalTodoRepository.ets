@@ -17,7 +17,7 @@ export class LocalTodoRepository implements TodoRepository {
   constructor(context: common.Context) {
     this.filesDir = context.filesDir
     this.storage = preferences.getPreferencesSync(context, { name: 'togetherkeep' })
-    this.endpoint = this.storage.getSync('endpoint', 'http://127.0.0.1:8787') as string
+    this.endpoint = this.storage.getSync('endpoint', 'https://service-dprkqbfy.sealosbja.site') as string
     const query: asset.AssetMap = new Map()
     query.set(asset.Tag.ALIAS, this.alias)
     query.set(asset.Tag.RETURN_TYPE, asset.ReturnType.ALL)

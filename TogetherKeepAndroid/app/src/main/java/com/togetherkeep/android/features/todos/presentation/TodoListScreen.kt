@@ -204,8 +204,8 @@ private fun Board(model: TodoListViewModel) {
     }
     if (dialog == "create" || dialog == "join") {
         val create = dialog == "create"
-        EntryDialog(if (create) "新建 Todo" else "加入协作", if (create) "Todo 标题" else "邀请码", if (create) "创建" else "加入",
-            { dialog = "" }) { value -> dialog = ""; if (create) model.create(value) else model.join(value) }
+        EntryDialog(if (create) "新建 Todo" else "加入协作", if (create) "Todo 标题" else "邀请码", if (create) "创建" else "确认加入",
+            close = { dialog = "" }, scanInvite = !create) { value -> dialog = ""; if (create) model.create(value) else model.join(value) }
     }
     if (dialog == "logout") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("退出当前账号？") },
         confirmButton = { TextButton({ dialog = ""; model.signOut() }) { Text("退出") } },
@@ -329,7 +329,8 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                     if (owner && person.id != todo.ownerId) TextButton({ remove = person.id to person.name }) { Text("移除") }
                 }
             }
-            if (model.invitation.isNotBlank()) {
+            if (owner && model.invitation.isNotBlank()) {
+                InviteQrImage(model.invitation, Modifier.align(Alignment.CenterHorizontally))
                 Text("邀请码", style = MaterialTheme.typography.labelMedium)
                 Text(model.invitation, style = MaterialTheme.typography.titleLarge)
                 TextButton({
@@ -384,10 +385,13 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun EntryDialog(title: String, label: String, submit: String, close: () -> Unit, onSave: (String) -> Unit) {
+private fun EntryDialog(title: String, label: String, submit: String, close: () -> Unit, scanInvite: Boolean, onSave: (String) -> Unit) {
     var value by rememberSaveable { mutableStateOf("") }
     AlertDialog(onDismissRequest = close, title = { Text(title) }, text = {
-        OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true)
+        Column {
+            OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true)
+            if (scanInvite) InviteScanButton { value = it }
+        }
     }, confirmButton = { TextButton({ onSave(value) }, enabled = value.isNotBlank()) { Text(submit) } },
         dismissButton = { TextButton(close) { Text("取消") } })
 }

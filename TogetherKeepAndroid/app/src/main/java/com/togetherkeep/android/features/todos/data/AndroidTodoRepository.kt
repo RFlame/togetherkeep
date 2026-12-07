@@ -54,7 +54,7 @@ private object TokenCipher {
 
 class AndroidTodoRepository(context: Context) : TodoRepository {
     private val prefs = context.getSharedPreferences("togetherkeep_v1", Context.MODE_PRIVATE)
-    override val endpoint get() = prefs.getString("endpoint", "http://10.0.2.2:8787")!!
+    override val endpoint get() = prefs.getString("endpoint", "https://service-dprkqbfy.sealosbja.site")!!
     private var token = prefs.getString("session", null)?.let { runCatching { TokenCipher.decrypt(it) }.getOrNull() }.orEmpty()
     override val signedIn get() = token.isNotBlank()
     private val scope get() = endpoint + "#" + prefs.getString("user", "") + "/"

@@ -153,7 +153,12 @@ final class TodoListModel {
     }
 
     func generateCode(_ todo: String) async {
-        await perform { invitation = try await repository.invite(todo) }
+        await perform {
+            let generation = sessionGeneration
+            let code = try await repository.invite(todo)
+            guard sheet == .members(todo), generation == sessionGeneration else { return }
+            invitation = code
+        }
     }
 
     func remove(_ member: String, from todo: String) async {

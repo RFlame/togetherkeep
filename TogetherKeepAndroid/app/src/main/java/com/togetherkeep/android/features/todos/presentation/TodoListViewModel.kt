@@ -123,7 +123,13 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun board() { page = Page.BOARD; message = ""; invitation = "" }
     fun create(title: String) = action { show(repository.create(title.trim())) }
     fun join(code: String) = action { show(repository.join(code.trim())) }
-    fun invite() = action(false) { invitation = repository.invite(selected) }
+    fun invite() {
+        val todoId = selected
+        action(false) {
+            val code = repository.invite(todoId)
+            if (page == Page.DETAIL && selected == todoId) invitation = code
+        }
+    }
     fun clearInvitation() { invitation = "" }
     fun remove(user: String) = action { repository.remove(selected, user) }
     fun check(todo: Todo, item: TodoItem) = action { repository.check(todo.id, item.id, !item.done) }

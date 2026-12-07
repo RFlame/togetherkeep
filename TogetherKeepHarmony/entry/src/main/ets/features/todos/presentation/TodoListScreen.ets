@@ -1,3 +1,6 @@
+import { BusinessError } from '@kit.BasicServicesKit'
+import { scanBarcode, scanCore } from '@kit.ScanKit'
+import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
 import { Item, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
@@ -9,8 +12,36 @@ export struct TodoListScreen {
   @Local address: string = ''
   @Local register: boolean = false
   @Local input: string = ''
+  @Local scanning: boolean = false
 
   aboutToAppear(): void { this.address = this.model.endpoint }
+
+  private async scanInvitation(): Promise<void> {
+    if (this.scanning || this.model.page !== 'join') return
+    const context = this.getUIContext().getHostContext()
+    if (!context || !canIUse('SystemCapability.Multimedia.Scan.ScanBarcode')) {
+      this.model.error = '此设备暂不可扫码，可手动输入邀请码。'
+      return
+    }
+    this.scanning = true
+    this.model.error = ''
+    try {
+      const result = await scanBarcode.startScanForResult(context, { scanTypes: [scanCore.ScanType.QR_CODE] })
+      if (this.model.page !== 'join') return
+      const code = parseInviteQr(result.originalValue)
+      if (code) {
+        this.input = code
+      } else {
+        this.model.error = '请扫描 TogetherKeep 邀请二维码，或手动输入邀请码。'
+      }
+    } catch (error) {
+      if (this.model.page === 'join' && (error as BusinessError).code !== 1000500002) {
+        this.model.error = '无法使用扫码，请检查相机访问权限，或手动输入邀请码。'
+      }
+    } finally {
+      this.scanning = false
+    }
+  }
 
   @Builder
   action(label: string, click: () => void, primary: boolean = false, enabled: boolean = true) {
@@ -239,7 +270,11 @@ export struct TodoListScreen {
     if (this.model.owner(todo)) {
       this.action('生成邀请码', () => { this.model.invite() }, true)
       if (this.model.code) {
-        this.small('让对方在面板点「加入协作」输入此码，24 小时内有效。长按可复制。')
+        Column() {
+          QRCode(inviteQrPayload(this.model.code)).width(168).height(168)
+            .color(Color.Black).backgroundColor(Color.White).accessibilityText('协作邀请二维码')
+        }.padding(28).backgroundColor(Color.White)
+        this.small('让对方在面板点「加入协作」扫码，或长按复制下方邀请码。邀请 24 小时内有效。')
         Text(this.model.code).fontSize(22).fontColor($r('app.color.accent')).copyOption(CopyOptions.LocalDevice)
       }
     }
@@ -263,11 +298,14 @@ export struct TodoListScreen {
           this.action('退出登录', () => { this.model.logout() })
         } else if (this.model.page === 'create' || this.model.page === 'join') {
           this.backbar(this.model.page === 'join' ? '加入协作' : '新建 Todo')
+          if (this.model.page === 'join') {
+            this.action('扫描邀请二维码', () => { this.scanInvitation() }, false, !this.scanning)
+          }
           TextInput({ text: this.input, placeholder: this.model.page === 'join' ? '邀请码' : 'Todo 标题' })
-            .defaultFocus(true).onChange((v: string) => { this.input = v })
-          this.action(this.model.page === 'join' ? '加入' : '创建', () => {
+            .defaultFocus(this.model.page === 'create').onChange((v: string) => { this.input = v })
+          this.action(this.model.page === 'join' ? '确认加入' : '创建', () => {
             this.model.createOrJoin(this.input, this.model.page === 'join')
-          }, true, !!this.input.trim())
+          }, true, !!this.input.trim() && !this.scanning)
         }
       }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
     }.width('100%').height('100%').align(Alignment.Top).backgroundColor($r('app.color.paper'))

@@ -59,8 +59,16 @@ class CollaborationAPI(unittest.TestCase):
 
     def share(self):
         code = self.ok(self.base + 'invite', {}, self.owner)['code']
+        self.assertRegex(code, r'\A[0-9A-F]{16}\Z')  # All three QR readers accept this code format.
         self.assertEqual(self.ok('/join', {'code': code.lower()}, self.peer)['id'], self.todo)
         return code
+
+    def test_expired_invite_cannot_grant_membership(self):
+        code = self.ok(self.base + 'invite', {}, self.owner)['code']
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE invitations SET until=0 WHERE todo=?', (self.todo,))
+        self.assertEqual(self.call('/join', {'code': code}, self.peer)[0], 404)
+        self.assertEqual(self.ok('/state', token=self.peer)['todos'], [])
 
     def test_private_invite_and_revocation(self):
         self.assertEqual(self.call('/state')[0], 401)

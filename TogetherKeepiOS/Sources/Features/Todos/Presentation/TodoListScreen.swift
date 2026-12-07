@@ -304,12 +304,20 @@ private struct TodoInput: View {
     let model: TodoListModel
     let joining: Bool
     @State private var value = ""
+    @State private var scanning = false
     @FocusState private var focused: Bool
     var body: some View {
         Form {
             Section(joining ? "邀请码" : "标题") {
                 TextField(joining ? "输入创建者分享的邀请码" : "例如：周末采购", text: $value)
                     .focused($focused).textInputAutocapitalization(.never).autocorrectionDisabled()
+                if joining {
+                    Button("扫描邀请二维码", systemImage: "qrcode.viewfinder") {
+                        focused = false
+                        model.error = nil
+                        scanning = true
+                    }.disabled(model.busy)
+                }
             }
         }
         .navigationTitle(joining ? "加入协作" : "新建 Todo")
@@ -317,11 +325,17 @@ private struct TodoInput: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("取消") { model.sheet = nil }.disabled(model.busy) }
             ToolbarItem(placement: .confirmationAction) {
-                Button(joining ? "加入" : "创建") { Task { await model.createOrJoin(value, joining: joining) } }
+                Button(joining ? "确认加入" : "创建") { Task { await model.createOrJoin(value, joining: joining) } }
                     .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
             }
         }
-        .onAppear { focused = true }
+        .onAppear { focused = !joining }
+        .fullScreenCover(isPresented: $scanning) {
+            InviteScanner { code in
+                value = code
+                scanning = false
+            }
+        }
     }
 }
 
@@ -347,6 +361,7 @@ private struct MembersScreen: View {
                 if todo.ownerId == model.account?.id {
                     Section("邀请协作") {
                         if let code = model.invitation {
+                            InviteBadge(code: code).equatable()
                             Text(code).font(.title3.monospaced()).textSelection(.enabled)
                             ShareLink(item: "在 TogetherKeep 的「用邀请码加入」中输入 " + code) { Label("分享邀请码", systemImage: "square.and.arrow.up") }
                             Text("邀请码可使用一次，24 小时内有效。").font(.caption).foregroundStyle(.secondary)
@@ -362,6 +377,22 @@ private struct MembersScreen: View {
         .confirmationDialog("移除协作成员？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { member in
             Button("移除 " + member.name, role: .destructive) { Task { await model.remove(member.id, from: id) } }
         }
+    }
+}
+
+private struct InviteBadge: View, Equatable {
+    let code: String
+
+    var body: some View {
+        Group {
+            if let image = InviteQRCode.image(for: code) {
+                Image(image, scale: 1, label: Text("协作邀请二维码")).interpolation(.none).resizable()
+                    .scaledToFit().frame(maxWidth: 240)
+            } else {
+                Text("可使用下方邀请码加入").font(.footnote)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

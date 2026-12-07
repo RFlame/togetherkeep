@@ -9,7 +9,7 @@ final class ServiceTodoRepository: TodoRepository {
     private let network: URLSession
     private(set) var session: Session?
     var endpoint: String {
-        get { defaults.string(forKey: "service.endpoint") ?? "http://127.0.0.1:8787" }
+        get { defaults.string(forKey: "service.endpoint") ?? "https://service-dprkqbfy.sealosbja.site" }
         set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "service.endpoint") }
     }
 
@@ -68,7 +68,7 @@ final class ServiceTodoRepository: TodoRepository {
     private func request<T: Decodable>(_ path: String, body: [String: Any]? = nil, authenticated: Bool = true) async throws -> T {
         guard let base = URL(string: endpoint), ["http", "https"].contains(base.scheme?.lowercased()), base.host != nil,
               base.user == nil, base.password == nil, base.query == nil, base.fragment == nil else {
-            throw ServiceError(status: 0, message: "请输入有效的服务地址，如 http://127.0.0.1:8787")
+            throw ServiceError(status: 0, message: "请输入有效的 HTTP 或 HTTPS 服务地址")
         }
         let url = base.appendingPathComponent(String(path.dropFirst()))
         var request = URLRequest(url: url)
