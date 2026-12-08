@@ -82,7 +82,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["放弃修改"].tap()
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].waitForExistence(timeout: 8))
         app.buttons["todo.deleteItem.Guest item"].tap()
-        app.buttons["删除事项"].tap()
+        app.sheets["删除此事项？"].buttons["删除事项"].tap()
         let removed = app.buttons["todo.deleteItem.Guest item"]
         let removedPredicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: removed)
         await fulfillment(of: [removedPredicate], timeout: 8)
@@ -101,7 +101,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["删除 Todo"].tap()
-        app.buttons["删除 Todo"].tap()
+        app.sheets["删除此 Todo？"].buttons["删除 Todo"].tap()
         XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
         screenshot("06-owner-deleted-todo")
     }
