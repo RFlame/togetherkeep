@@ -22,15 +22,17 @@ private fun json(vararg fields: Pair<String, Any?>) = JSONObject().apply {
     fields.forEach { (key, value) -> put(key, value) }
 }
 private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T) = List(length()) { transform(getJSONObject(it)) }
-private fun member(o: JSONObject) = Member(o.getString("id"), o.getString("name"))
+private fun JSONObject.stringOrNull(key: String): String? = opt(key) as? String
+private fun member(o: JSONObject) = Member(o.getString("id"), o.stringOrNull("name").orEmpty())
 private fun JSONObject.createdAt(): Long? = (opt("createdAt") as? Number)?.toLong()
 private fun todo(o: JSONObject) = Todo(
-    o.getString("id"), o.getString("title"), o.getString("ownerId"), o.getJSONArray("members").mapObjects(::member),
+    o.getString("id"), o.getString("title"), o.stringOrNull("ownerId"), o.getJSONArray("members").mapObjects(::member),
     o.getJSONArray("items").mapObjects {
-        TodoItem(it.getString("id"), it.getString("text"), it.getBoolean("done"), it.getInt("version"), it.createdAt())
+        TodoItem(it.getString("id"), it.getString("text"), it.getBoolean("done"), it.getInt("version"),
+            it.createdAt(), it.stringOrNull("creatorId"))
     },
     o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
-    o.createdAt()
+    o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt()
 )
 private fun snapshot(o: JSONObject) = Snapshot(member(o.getJSONObject("user")), o.getJSONArray("todos").mapObjects(::todo))
 
@@ -129,6 +131,28 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     override suspend fun join(code: String) = request("/join", json("code" to code)).getString("id")
     override suspend fun invite(id: String) = request("/todos/" + id + "/invite", json()).getString("code")
     override suspend fun remove(id: String, userId: String) { request("/todos/" + id + "/remove-member", json("userId" to userId)) }
+    override suspend fun delete(id: String, itemId: String?) {
+        val action = if (itemId == null) "delete" else "delete-item"
+        request("/todos/$id/$action", json("requestId" to "$action:$id:${itemId.orEmpty()}", "itemId" to itemId))
+        val key = scope + "cache"
+        prefs.getString(key, null)?.let { raw ->
+            val updated = runCatching {
+                val board = JSONObject(raw)
+                val todos = board.getJSONArray("todos")
+                val index = (0 until todos.length()).firstOrNull { todos.getJSONObject(it).getString("id") == id }
+                if (index != null) {
+                    if (itemId == null) todos.remove(index)
+                    else {
+                        val items = todos.getJSONObject(index).getJSONArray("items")
+                        val itemIndex = (0 until items.length()).firstOrNull { items.getJSONObject(it).getString("id") == itemId }
+                        if (itemIndex != null) items.remove(itemIndex)
+                    }
+                }
+                board.toString()
+            }.getOrNull()
+            prefs.edit().putString(key, updated).apply()
+        }
+    }
     override suspend fun acquire(id: String): Lease {
         val result = request("/todos/" + id + "/lock", json())
         return Lease(result.getString("lease"), todo(result.getJSONObject("todo")))
@@ -139,11 +163,17 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         request("/todos/" + id + "/check", json("itemId" to item,"done" to done))
     }
     override suspend fun save(draft: Draft) {
-        val body = json("text" to draft.text, "requestId" to draft.requestId)
+        val body = json((if (draft.isTitle) "title" else "text") to draft.text, "requestId" to draft.requestId)
         if (draft.itemId != null) {
-            body.put("itemId", draft.itemId).put("lease", draft.lease).put("version", draft.version)
+            body.put("lease", draft.lease).put("version", draft.version)
+            if (!draft.isTitle) body.put("itemId", draft.itemId)
         }
-        request("/todos/" + draft.todoId + if (draft.itemId == null) "/items" else "/edit", body)
+        val action = when {
+            draft.isTitle -> "edit-title"
+            draft.itemId != null -> "edit"
+            else -> "items"
+        }
+        request("/todos/${draft.todoId}/$action", body)
     }
     private fun draftKey(id: String, item: String?) = scope + "draft/" + id + "/" + (item ?: "_new")
     override fun draft(id: String, item: String?) = prefs.getString(draftKey(id, item), null)?.let {

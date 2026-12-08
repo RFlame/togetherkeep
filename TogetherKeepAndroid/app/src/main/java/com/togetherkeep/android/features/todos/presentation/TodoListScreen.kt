@@ -16,10 +16,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -109,8 +109,8 @@ fun TodoListScreen(model: TodoListViewModel) {
             }
         }
         if (confirmExit && model.page == Page.WRITE) AlertDialog(
-            onDismissRequest = { confirmExit = false }, title = { Text("离开事项编辑？") },
-            text = { Text("保留草稿后，可从同一事项或「添加事项」继续。") },
+            onDismissRequest = { confirmExit = false }, title = { Text("离开编辑？") },
+            text = { Text("保留草稿后，可从原入口继续。") },
             confirmButton = { TextButton({ confirmExit = false; model.closeEditor(true) }) { Text("保留草稿并退出") } },
             dismissButton = { TextButton({ confirmExit = false; model.closeEditor(false) }) { Text("放弃修改") } }
         )
@@ -173,9 +173,7 @@ private fun Note(text: String) {
 private fun Board(model: TodoListViewModel) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Heading("Todo 面板")
-        Spacer(Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         FilledTonalButton({ dialog = "create" }, enabled = !model.busy) { Text("新建 Todo") }
         Box {
             TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("更多") }
@@ -200,10 +198,15 @@ private fun Board(model: TodoListViewModel) {
         Spacer(Modifier.height(26.dp))
         Text(if (model.snapshot == null) "正在读取清单…" else if (model.filter == Filter.SHARED) "还没有协作 Todo" else "暂无 Todo", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    LazyVerticalGrid(columns = GridCells.Fixed(if (model.cards) 2 else 1), contentPadding = PaddingValues(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(lists, key = { it.id }) { todo ->
-            if (model.cards) TodoCard(model, todo) else ListRow(todo, enabled = !model.busy) { model.show(todo.id) }
+    if (model.cards) {
+        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp),
+            contentPadding = PaddingValues(bottom = 16.dp), verticalItemSpacing = 10.dp,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(lists, key = { it.id }) { todo -> TodoCard(model, todo) }
+        }
+    } else {
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(lists, key = { it.id }) { todo -> ListRow(todo, enabled = !model.busy) { model.show(todo.id) } }
         }
     }
     if (dialog == "create" || dialog == "join") {
@@ -251,6 +254,11 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) {
             Text(todo.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (todo.blocked) todo.lock!!.name + "正在编辑 · 只读" else kind(todo), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val collaborators = model.snapshot?.user?.id?.let(todo::collaborators).orEmpty()
+            if (collaborators.isNotEmpty()) {
+                Text("协作人 · $collaborators", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             CreationTime(todo.createdAt)
         }
         todo.itemsForDisplay().take(3).forEach { item ->
@@ -303,12 +311,24 @@ private fun LockNote(todo: Todo) {
 @Composable
 private fun Detail(model: TodoListViewModel, todo: Todo) {
     var members by rememberSaveable(todo.id) { mutableStateOf(false) }
+    var deletingTodo by rememberSaveable(todo.id) { mutableStateOf(false) }
+    var deletingItem by rememberSaveable(todo.id) { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(model::board, enabled = !model.busy) { Text("‹  面板") }
         TextButton({ members = true }) { Text(if (todo.shared) "成员 · " + todo.members.size else "邀请协作") }
     }
     Heading(todo.title)
     CreationTime(todo.createdAt)
+    if (todo.titleVersion != null) {
+        Row {
+            TextButton(model::editTitle, enabled = !model.busy && !model.offline) { Text("编辑标题") }
+            if (model.canDelete(todo.ownerId)) {
+                TextButton({ deletingTodo = true }, enabled = !todo.blocked && !model.busy && !model.offline) {
+                    Text("删除 Todo", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
     Text(if (todo.items.isEmpty()) "暂无事项" else "已完成 " + progress(todo), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     LockNote(todo)
     Column(Modifier.fillMaxSize()) {
@@ -324,6 +344,11 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         CreationTime(item.createdAt)
                     }
+                    if (model.canDelete(item.creatorId)) {
+                        TextButton({ deletingItem = item.id }, enabled = !todo.blocked && !model.busy && !model.offline) {
+                            Text("删除", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
                 HorizontalDivider()
             }
@@ -333,6 +358,20 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
         }
     }
     if (members) Members(model, todo) { members = false; model.clearInvitation() }
+    val item = todo.items.find { it.id == deletingItem }
+    if (deletingTodo || item != null) {
+        val dismiss = { deletingTodo = false; deletingItem = null }
+        AlertDialog(onDismissRequest = dismiss,
+            title = { Text(if (deletingTodo) "删除此 Todo？" else "删除此事项？") },
+            text = { Text(if (deletingTodo) "此 Todo、其中的事项和协作邀请将一并删除。" else item?.title.orEmpty()) },
+            confirmButton = {
+                TextButton({
+                    model.delete(todo, if (deletingTodo) null else item)
+                    dismiss()
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(dismiss) { Text("取消") } })
+    }
 }
 
 @Composable
@@ -376,13 +415,19 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(back) { Text("取消") }
         Spacer(Modifier.weight(1f))
-        Text(if (draft.itemId == null) "添加事项" else "编辑事项", fontWeight = FontWeight.SemiBold)
+        Text(when {
+            draft.isTitle -> "编辑标题"
+            draft.itemId == null -> "添加事项"
+            else -> "编辑事项"
+        }, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
         TextButton(model::save, enabled = !model.busy && !needsLease && compare == null && draft.text.isNotBlank()) {
             Text(if (draft.pending) "重试" else "完成")
         }
     }
-    Text(model.todo?.title.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    if (!draft.isTitle) {
+        Text(model.todo?.title.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    }
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
     if (draft.pending) Note("正在确认上次保存结果。重试会核对同一条记录。")
     if (needsLease) {
@@ -394,7 +439,11 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) { Note("最新内容\n" + compare.text) }
         TextButton(model::compareConfirmed, enabled = !needsLease) { Text("已对照，继续修改我的草稿") }
     }
-    Box(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+    if (draft.isTitle) {
+        OutlinedTextField(draft.text, { if (it.codePointCount(0, it.length) <= 120) model.type(it) },
+            Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Todo 标题") },
+            singleLine = true, readOnly = !canWrite || model.busy)
+    } else Box(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
         if (draft.text.isEmpty()) Text("写下你要做的事…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         BasicTextField(draft.text, model::type, Modifier.fillMaxSize().focusRequester(focus).semantics { contentDescription = "事项正文" },
             readOnly = !canWrite || model.busy, textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
