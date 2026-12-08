@@ -74,7 +74,8 @@ jobs:
               git -C "$RUNNER_TEMP/test-backend" read-tree --reset -u "$tree"
             } | tee "$evidence/combined-backend.txt"
           fi
-          python3 -u "$RUNNER_TEMP/test-backend/service/server.py" --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
+          python3 -u TogetherKeepiOS/Tests/run_candidate_backend.py "$RUNNER_TEMP/test-backend" \
+            --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health

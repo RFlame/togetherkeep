@@ -248,11 +248,22 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: username)
         try openProfile(app)
         app.buttons["选择照片"].tap()
-        let photo = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Photo,")).firstMatch
-        try require(photo.waitForExistence(timeout: 12), "Simulator photo fixture missing:\n\(app.debugDescription)")
+        let photos = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH[c] %@ AND NOT (label CONTAINS[c] %@)", "Photo,", ", Photo,"
+        ))
+        let deadline = ContinuousClock.now + .seconds(90)
+        var visibleTile = visiblePhoto(in: app, query: photos)
+        while visibleTile == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .seconds(1))
+            visibleTile = visiblePhoto(in: app, query: photos)
+        }
+        guard let photo = visibleTile else {
+            screenshot("profile-photo-picker-unavailable")
+            XCTFail("No individual photo tile was visible:\n\(app.debugDescription)")
+            throw SmokeError.missingUI
+        }
         screenshot("profile-photo-picker")
-        photo.tap()
+        try tapCenter(app, element: photo)
         let add = app.buttons["Add"]
         if add.exists { add.tap() }
         try require(app.buttons["移除头像"].waitForExistence(timeout: 12), "The selected photo should appear in the draft")
@@ -277,6 +288,8 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue([256, 512].contains(width))
         XCTAssertEqual(width * 3, height * 4)
         XCTAssertLessThanOrEqual(jpeg.count, 256 * 1024)
+        let decoded = try XCTUnwrap(CGImageSourceCreateImageAtIndex(image, 0, nil))
+        XCTAssertTrue(matchesAvatarFixture(decoded), "The uploaded image should contain the orange disk on navy")
         print("Stored avatar: \(width)x\(height) JPEG, \(jpeg.count) bytes")
 
         try logout(app)
@@ -291,6 +304,31 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
+    private func visiblePhoto(in app: XCUIApplication, query: XCUIElementQuery) -> XCUIElement? {
+        guard !app.staticTexts["Loading..."].exists else { return nil }
+        let bounds = app.windows.firstMatch.frame
+        return query.allElementsBoundByIndex.first { element in
+            let frame = element.frame
+            return !frame.isEmpty && bounds.contains(frame)
+        }
+    }
+
+    private func matchesAvatarFixture(_ image: CGImage) -> Bool {
+        let side = 5
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            let center = (2 * side + 2) * 4
+            return Int(bytes[center]) > Int(bytes[center + 2]) + 50 && Int(bytes[2]) > Int(bytes[0]) + 30
+        }
+    }
+
+    @MainActor
     private func editTitle(_ app: XCUIApplication) throws {
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["编辑标题"].tap()
@@ -300,7 +338,11 @@ final class CollaborationTests: XCTestCase {
     @MainActor
     private func login(_ app: XCUIApplication, username: String) throws {
         let address = app.textFields["服务地址"]
-        XCTAssertTrue(address.waitForExistence(timeout: 8))
+        if !address.exists, app.buttons["board.account"].exists {
+            screenshot("startup-restored-account")
+            try logout(app)
+        }
+        try require(address.waitForExistence(timeout: 15), "A new sign-in must start on the login screen")
         if let previous = address.value as? String, previous != endpoint {
             address.tap()
             address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
