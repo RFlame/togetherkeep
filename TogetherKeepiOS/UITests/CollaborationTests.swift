@@ -195,6 +195,10 @@ final class CollaborationTests: XCTestCase {
             XCTFail("Unable to open the board after login. UI hierarchy:\n\(app.debugDescription)")
             throw SmokeError.loginFailed
         }
+        let dismissPasswordPrompt = app.buttons["Not Now"]
+        if dismissPasswordPrompt.waitForExistence(timeout: 4) {
+            dismissPasswordPrompt.tap()
+        }
     }
 
     private enum SmokeError: Error { case loginFailed }
@@ -209,29 +213,16 @@ final class CollaborationTests: XCTestCase {
 
     @MainActor
     private func openProfile(_ app: XCUIApplication) {
-        tapAccount(app)
+        app.buttons["board.account"].tap()
         app.buttons["个人资料"].tap()
         XCTAssertTrue(app.textFields["姓名"].waitForExistence(timeout: 8))
     }
 
     @MainActor
     private func logout(_ app: XCUIApplication) {
-        tapAccount(app)
+        app.buttons["board.account"].tap()
         app.buttons["退出登录"].tap()
         XCTAssertTrue(app.textFields["用户名"].waitForExistence(timeout: 8))
-    }
-
-    @MainActor
-    private func tapAccount(_ app: XCUIApplication) {
-        let button = app.buttons["board.account"]
-        if button.isHittable {
-            button.tap()
-        } else {
-            let window = app.windows.firstMatch
-            XCTAssertTrue(button.exists && window.frame.contains(button.frame))
-            let center = CGVector(dx: button.frame.midX - window.frame.minX, dy: button.frame.midY - window.frame.minY)
-            window.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
-        }
     }
 
     @MainActor
