@@ -7,6 +7,7 @@ final class ServiceTodoRepository: TodoRepository {
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
     private let network: URLSession
+    private var pendingCreation: (title: String, requestId: String)?
     private(set) var session: Session?
     var endpoint: String {
         get { defaults.string(forKey: "service.endpoint") ?? "https://service-dprkqbfy.sealosbja.site" }
@@ -50,6 +51,7 @@ final class ServiceTodoRepository: TodoRepository {
             throw ServiceError(status: 0, message: "无法更新登录凭证")
         }
         session = receipt
+        pendingCreation = nil
     }
 
     func signOut() {
@@ -63,6 +65,7 @@ final class ServiceTodoRepository: TodoRepository {
         }
         SecItemDelete(keychainQuery as CFDictionary)
         session = nil
+        pendingCreation = nil
     }
 
     private func request<T: Decodable>(_ path: String, body: [String: Any]? = nil, authenticated: Bool = true) async throws -> T {
@@ -93,7 +96,10 @@ final class ServiceTodoRepository: TodoRepository {
     func snapshot() async throws -> BoardState { try await request("/state") }
 
     func create(_ title: String) async throws -> String {
-        let receipt: ItemID = try await request("/todos", body: ["title": title])
+        let requestId = (pendingCreation?.title == title ? pendingCreation?.requestId : nil) ?? UUID().uuidString
+        pendingCreation = (title, requestId)
+        let receipt: ItemID = try await request("/todos", body: ["title": title, "requestId": requestId])
+        pendingCreation = nil
         return receipt.id
     }
 

@@ -1,8 +1,15 @@
 import { BusinessError } from '@kit.BasicServicesKit'
+import { i18n, intl } from '@kit.LocalizationKit'
 import { scanBarcode, scanCore } from '@kit.ScanKit'
 import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
 import { Item, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
+
+function creationTime(createdAt: number | null | undefined): string {
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
+  const formatter = new intl.DateTimeFormat(i18n.System.getSystemLocale(), { dateStyle: 'short', timeStyle: 'short' })
+  return '创建于 ' + formatter.format(new Date(createdAt))
+}
 
 @ComponentV2
 export struct TodoListScreen {
@@ -131,6 +138,7 @@ export struct TodoListScreen {
         if (this.model.blocked(todo)) {
           this.small(todo.lock!.name + '正在编辑 · 只读')
         }
+        this.small(creationTime(todo.createdAt))
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
       .onClick(() => { this.model.open(todo.id) })
       ForEach(todo.items.slice(0,3), (record: Item) => {
@@ -151,6 +159,7 @@ export struct TodoListScreen {
       Column({ space: 4 }) {
         Text(todo.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
         this.small(todo.members.length > 1 ? '协作 · ' + todo.members.length + ' 人' : '仅自己')
+        this.small(creationTime(todo.createdAt))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       this.small(this.model.progress(todo) + ' ›')
     }.padding(14).width('100%').backgroundColor($r('app.color.panel')).borderRadius(12)
@@ -194,6 +203,7 @@ export struct TodoListScreen {
       this.action(todo.members.length > 1 ? '成员' : '邀请协作', () => { this.model.navigate('members') })
     }.width('100%')
     this.heading(todo.title)
+    this.small(creationTime(todo.createdAt))
     this.small(todo.items.length ? '已完成 ' + this.model.progress(todo) : '暂无事项')
     if (todo.lock) {
       this.notice(todo.lock.mine ? '你正在编辑 · 此 Todo 已锁定' : todo.lock.name + '正在编辑 · 此 Todo 当前只读')
@@ -209,6 +219,7 @@ export struct TodoListScreen {
             .fontColor(record.done ? $r('app.color.secondary_ink') : $r('app.color.ink'))
             .decoration({ type: record.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           if (record.text.includes('\n')) { this.small(record.text.split('\n')[1]) }
+          this.small(creationTime(record.createdAt))
         }.layoutWeight(1).alignItems(HorizontalAlign.Start).onClick(() => { this.model.start(record) })
         Text(this.model.blocked(todo) ? '只读' : '›').fontSize(14).fontColor($r('app.color.secondary_ink'))
           .onClick(() => { this.model.start(record) })

@@ -1,6 +1,8 @@
 import { util } from '@kit.ArkTS'
 import { Acquired, Created, Draft, Invitation, Item, ServiceError, Todo, TodoRepository } from '../domain/TodoRepository'
 
+interface TodoCreation { title: string; requestId: string }
+
 @ObservedV2
 export class TodoListModel {
   @Trace page: string = 'auth'
@@ -25,6 +27,7 @@ export class TodoListModel {
   private renewalAt: number = 0
   private revision: number = 0
   private cacheJSON: string = ''
+  private pendingCreation: TodoCreation | undefined = undefined
 
   constructor(repository: TodoRepository) {
     this.repo = repository
@@ -87,6 +90,7 @@ export class TodoListModel {
   }
   private clearSession(): void {
     this.revision++
+    this.pendingCreation = undefined
     this.repo.forgetSession()
     this.page = 'auth'
     this.todos = []
@@ -173,7 +177,7 @@ export class TodoListModel {
       const value = input.trim()
       if (!value) throw new Error(join ? '请输入邀请码' : '请输入 Todo 标题')
       const result = join ? await this.repo.post<Created>('/join', { code: value }) :
-        await this.repo.post<Created>('/todos', { title: value })
+        await this.createTodo(value)
       await this.refresh()
       const todo = this.todos.find((t: Todo) => t.id === result.id)
       this.filter = '全部'
@@ -181,6 +185,14 @@ export class TodoListModel {
       this.draft = todo ? this.repo.draft(todo.id) : undefined
       this.page = todo ? 'detail' : 'board'
     })
+  }
+  private async createTodo(title: string): Promise<Created> {
+    const pending = this.pendingCreation
+    const creation: TodoCreation = pending && pending.title === title ? pending : { title: title, requestId: util.generateRandomUUID() }
+    this.pendingCreation = creation
+    const result = await this.repo.post<Created>('/todos', { title: title, requestId: creation.requestId })
+    this.pendingCreation = undefined
+    return result
   }
   async invite(): Promise<void> {
     await this.run(async () => { this.code = (await this.repo.post<Invitation>(this.path(this.selected, 'invite'), {})).code })

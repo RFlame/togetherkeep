@@ -23,13 +23,14 @@ CREATE TABLE IF NOT EXISTS users(
  id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, salt BLOB NOT NULL, password BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(
  token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), until REAL NOT NULL);
-CREATE TABLE IF NOT EXISTS todos(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS todos(
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS members(
  todo TEXT NOT NULL REFERENCES todos(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY(todo,user_id));
 CREATE INDEX IF NOT EXISTS membership_by_user ON members(user_id);
 CREATE TABLE IF NOT EXISTS items(
  id TEXT PRIMARY KEY, todo TEXT NOT NULL REFERENCES todos(id), text TEXT NOT NULL, done INTEGER DEFAULT 0 NOT NULL,
- version INTEGER DEFAULT 1 NOT NULL);
+ version INTEGER DEFAULT 1 NOT NULL, created_at INTEGER);
 CREATE INDEX IF NOT EXISTS items_by_todo ON items(todo);
 CREATE TABLE IF NOT EXISTS leases(
  todo TEXT PRIMARY KEY REFERENCES todos(id), session TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,
@@ -73,6 +74,12 @@ class Database:
         with contextlib.closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.executescript(SCHEMA)
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                for table in ('todos', 'items'):
+                    columns = db.execute('PRAGMA table_info(' + table + ')')
+                    if not any(column['name'] == 'created_at' for column in columns):
+                        db.execute('ALTER TABLE ' + table + ' ADD COLUMN created_at INTEGER')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -146,11 +153,12 @@ class AccountRequest:
         tid = todo['id']
         members = self.db.execute('SELECT u.id,u.name FROM members m JOIN users u ON m.user_id=u.id '
                                   'WHERE m.todo=? ORDER BY m.rowid', (tid,))
-        items = self.db.execute('SELECT id,text,done,version FROM items WHERE todo=? ORDER BY rowid', (tid,))
+        items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt FROM items '
+                                'WHERE todo=? ORDER BY rowid', (tid,))
         lease = self.active_lease(tid)
         lock = {'userId': lease['user_id'], 'name': lease['name'],
                 'mine': lease['session'] == self.session} if lease else None
-        return {'id': tid, 'title': todo['title'], 'ownerId': todo['owner'],
+        return {'id': tid, 'title': todo['title'], 'ownerId': todo['owner'], 'createdAt': todo['created_at'],
                 'members': [dict(row) for row in members],
                 'items': [dict(row, done=bool(row['done'])) for row in items], 'lock': lock}
 
@@ -164,11 +172,7 @@ class AccountRequest:
             self.db.execute('DELETE FROM sessions WHERE token=?', (self.session,))
             return {}
         if path == '/todos':
-            tid = new_id()
-            title = field(body, 'title', 120, 'Todo 标题')
-            self.db.execute('INSERT INTO todos VALUES(?,?,?)', (tid, self.uid, title))
-            self.db.execute('INSERT INTO members VALUES(?,?)', (tid, self.uid))
-            return {'id': tid}
+            return self.create_todo(body)
         if path == '/join':
             return self.join(body)
         parts = path.strip('/').split('/')
@@ -247,6 +251,34 @@ class AccountRequest:
         if not lease or lease['session'] != self.session or not hmac.compare_digest(lease['secret'], digest(secret)):
             raise Problem(409, '编辑锁已失效，请重新获取并核对最新内容')
 
+    def receipt(self, rid, signature):
+        receipt = self.db.execute('SELECT * FROM receipts WHERE user_id=? AND request_id=?', (self.uid, rid)).fetchone()
+        if receipt:
+            if not hmac.compare_digest(receipt['fingerprint'], signature):
+                raise Problem(409, '操作 ID 已用于另一份内容')
+            return json.loads(receipt['response'])
+        return None
+
+    def record_receipt(self, rid, signature, result):
+        self.db.execute('INSERT INTO receipts VALUES(?,?,?,?)', (self.uid, rid, signature, json.dumps(result)))
+
+    def create_todo(self, body):
+        title = field(body, 'title', 120, 'Todo 标题')
+        rid = field(body, 'requestId', 128, '操作 ID') if 'requestId' in body else None
+        signature = digest(json.dumps(['/todos', title], ensure_ascii=False))
+        if rid:
+            receipt = self.receipt(rid, signature)
+            if receipt is not None:
+                return receipt
+        tid = new_id()
+        self.db.execute('INSERT INTO todos(id,owner,title,created_at) VALUES(?,?,?,?)',
+                        (tid, self.uid, title, int(self.now * 1000)))
+        self.db.execute('INSERT INTO members VALUES(?,?)', (tid, self.uid))
+        result = {'id': tid}
+        if rid:
+            self.record_receipt(rid, signature, result)
+        return result
+
     def submit(self, tid, action, body, lease):
         text = field(body, 'text', 16000, '事项正文')
         rid = field(body, 'requestId', 128, '操作 ID')
@@ -258,15 +290,14 @@ class AccountRequest:
             if type(version) is not int or not (0 < version < 2**63):
                 raise Problem(400, '正文版本无效')
         signature = digest(json.dumps([tid, action, iid, version, text], ensure_ascii=False))
-        receipt = self.db.execute('SELECT * FROM receipts WHERE user_id=? AND request_id=?', (self.uid, rid)).fetchone()
-        if receipt:
-            if not hmac.compare_digest(receipt['fingerprint'], signature):
-                raise Problem(409, '操作 ID 已用于另一份内容')
-            return json.loads(receipt['response'])
+        receipt = self.receipt(rid, signature)
+        if receipt is not None:
+            return receipt
         if action == 'items':
             self.require_writable(lease)
             iid = new_id()
-            self.db.execute('INSERT INTO items(id,todo,text) VALUES(?,?,?)', (iid, tid, text))
+            self.db.execute('INSERT INTO items(id,todo,text,created_at) VALUES(?,?,?,?)',
+                            (iid, tid, text, int(self.now * 1000)))
             result = {'id': iid}
         else:
             self.require_lease(lease, body)
@@ -276,7 +307,7 @@ class AccountRequest:
                 raise Problem(409, '正文已更新，请查看最新版并确认草稿')
             self.db.execute('DELETE FROM leases WHERE todo=?', (tid,))
             result = {}
-        self.db.execute('INSERT INTO receipts VALUES(?,?,?,?)', (self.uid, rid, signature, json.dumps(result)))
+        self.record_receipt(rid, signature, result)
         return result
 
 

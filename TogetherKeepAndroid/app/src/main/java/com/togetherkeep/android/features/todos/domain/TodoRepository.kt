@@ -4,11 +4,11 @@ import java.util.UUID
 
 data class Member(val id: String, val name: String)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
-data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int) {
+data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int, val createdAt: Long?) {
     val title get() = text.lineSequence().first()
 }
 data class Todo(val id: String, val title: String, val ownerId: String, val members: List<Member>,
-                val items: List<TodoItem>, val lock: EditLock?) {
+                val items: List<TodoItem>, val lock: EditLock?, val createdAt: Long?) {
     val shared get() = members.size > 1
     val completed get() = items.count { it.done }
     val blocked get() = lock?.mine == false
