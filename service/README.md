@@ -22,6 +22,8 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | --- | --- | --- |
 | POST /register、POST /login | username, password | token, user |
 | GET /state | 无 | user, todos |
+| GET /me | 无 | user: id, name, avatar, gender |
+| PATCH /me | name、avatar、gender（均可省略） | user: id, name, avatar, gender |
 | POST /todos | title, requestId（可选） | id |
 | POST /todos/{id}/invite | 空对象 | code |
 | POST /join | code | id |
@@ -40,6 +42,16 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 三端把 `/invite` 返回的 16 位大写十六进制邀请码编码为二维码，格式为 `togetherkeep://invite/<code>`。加入页识别此格式后回填邀请码，用户确认时向当前登录的服务发送 `POST /join`。扫码与手动输入共用同一份邀请。
 
 错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约或操作 ID 有冲突，423 表示清单被占用。创建 Todo 时传入 `requestId`，以及新增和编辑事项时，服务均按账号和 `requestId` 记录提交回执。重试使用相同请求 ID 和业务内容。
+
+## 本人资料
+
+`GET /me` 和 `PATCH /me` 按 Bearer 会话定位本人。保存时只提交改动字段，省略的字段保留，空对象读取当前值。提交其他字段返回 400。整次保存使用一个事务，任一字段无效则保留原值。取消编辑时客户端无需发请求。
+
+- `name` 去掉首尾空白后须为 1–40 个 Unicode 字符。登录继续使用注册用户名。登录响应、`GET /state` 的本人姓名及原有 Todo 成员和锁持有者姓名展示使用显示姓名。
+- `gender` 可为 `male`、`female`、`other` 或 `null`。
+- `avatar` 可为 `null`，或使用 `data:image/jpeg;base64,`、`data:image/png;base64,` 开头的数据 URL。服务检查 Base64 和对应文件签名。解码上限为 256 KiB，超限返回 413。该接口请求正文上限为 360000 字节。
+
+头像和性别仅从本人资料接口返回。历史账号沿用注册姓名，头像和性别默认为 `null`。启动时 SQLite 自动创建资料表，已有账号按需写入；注册、登录和状态接口保持原有响应结构。运行新客户端前先升级共享服务。
 
 ## 验证
 

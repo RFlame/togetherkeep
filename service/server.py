@@ -1,5 +1,7 @@
 """TogetherKeep collaboration service. Run with Python 3.8+."""
 import argparse
+import base64
+import binascii
 import contextlib
 import hashlib
 import hmac
@@ -17,6 +19,12 @@ LEASE_SECONDS = 60
 SESSION_SECONDS = 30 * 24 * 3600
 INVITE_SECONDS = 24 * 3600
 HASH_ROUNDS = 310000
+AVATAR_MAX_BYTES = 256 * 1024
+PROFILE_FIELDS = ('name', 'avatar', 'gender')
+AVATAR_SIGNATURES = {
+    'data:image/jpeg;base64': b'\xff\xd8\xff',
+    'data:image/png;base64': b'\x89PNG\r\n\x1a\n',
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
@@ -40,6 +48,8 @@ CREATE TABLE IF NOT EXISTS invitations(
 CREATE TABLE IF NOT EXISTS receipts(
  user_id TEXT NOT NULL REFERENCES users(id), request_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
  response TEXT NOT NULL, PRIMARY KEY(user_id,request_id));
+CREATE TABLE IF NOT EXISTS user_profiles(
+ user_id TEXT PRIMARY KEY REFERENCES users(id), name TEXT, avatar TEXT, gender TEXT);
 """
 
 
@@ -68,6 +78,26 @@ def new_id():
     return str(uuid.uuid4())
 
 
+def profile_avatar(value):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise Problem(400, '头像格式无效')
+    prefix, _, encoded = value.partition(',')
+    signature = AVATAR_SIGNATURES.get(prefix)
+    if signature is None:
+        raise Problem(400, '头像必须是 JPEG 或 PNG')
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise Problem(400, '头像编码无效')
+    if len(decoded) > AVATAR_MAX_BYTES:
+        raise Problem(413, '头像超过 256 KiB')
+    if not decoded.startswith(signature):
+        raise Problem(400, '头像格式无效')
+    return prefix + ',' + base64.b64encode(decoded).decode('ascii')
+
+
 class Database:
     def __init__(self, path):
         self.path = str(path)
@@ -93,16 +123,19 @@ class Database:
         if method == 'POST' and path in ('/register', '/login'):
             return self.authenticate(path, body)
         with contextlib.closing(self.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE' if method == 'POST' else 'BEGIN')
+            db.execute('BEGIN IMMEDIATE' if method in ('POST', 'PATCH') else 'BEGIN')
             now = time.time()
             session = digest(token)
-            user = db.execute('SELECT u.id,u.name FROM sessions s JOIN users u ON u.id=s.user_id '
+            user = db.execute('SELECT u.id,COALESCE(p.name,u.name) AS name FROM sessions s '
+                              'JOIN users u ON u.id=s.user_id LEFT JOIN user_profiles p ON p.user_id=u.id '
                               'WHERE s.token=? AND s.until>?', (session, now)).fetchone()
             if not user:
                 raise Problem(401, '请重新登录')
             caller = AccountRequest(db, user, session, now)
             if method == 'GET' and path == '/state':
                 return caller.state()
+            if path == '/me' and method in ('GET', 'PATCH'):
+                return caller.profile(body if method == 'PATCH' else {})
             if method == 'POST':
                 return caller.change(path, body)
             raise Problem(404, '接口不存在')
@@ -122,12 +155,15 @@ class Database:
                 except sqlite3.IntegrityError:
                     raise Problem(409, '该用户名已被使用')
             else:
-                user = db.execute('SELECT * FROM users WHERE name=?', (name,)).fetchone()
+                user = db.execute('SELECT u.id,u.salt,u.password,COALESCE(p.name,u.name) AS name '
+                                  'FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.name=?',
+                                  (name,)).fetchone()
                 salt = user['salt'] if user else bytes(16)
                 hashed = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, HASH_ROUNDS)
                 if not user or not hmac.compare_digest(user['password'], hashed):
                     raise Problem(401, '用户名或密码错误')
                 uid = user['id']
+                name = user['name']
             token = secrets.token_urlsafe(32)
             now = time.time()
             db.execute('DELETE FROM sessions WHERE until<=?', (now,))
@@ -144,14 +180,38 @@ class AccountRequest:
         self.session = session
         self.now = now
 
+    def profile(self, changes):
+        if changes.keys() - PROFILE_FIELDS:
+            raise Problem(400, '仅可更新姓名、头像和性别')
+        row = self.db.execute('SELECT name,avatar,gender FROM user_profiles WHERE user_id=?',
+                              (self.uid,)).fetchone()
+        values = dict(row) if row else dict.fromkeys(PROFILE_FIELDS)
+        if 'name' in changes:
+            values['name'] = field(changes, 'name', 40, '姓名')
+        if 'avatar' in changes:
+            values['avatar'] = profile_avatar(changes['avatar'])
+        if 'gender' in changes:
+            gender = changes['gender']
+            if gender not in (None, 'male', 'female', 'other'):
+                raise Problem(400, '性别选项无效')
+            values['gender'] = gender
+        if changes:
+            self.db.execute('INSERT OR REPLACE INTO user_profiles(user_id,name,avatar,gender) VALUES(?,?,?,?)',
+                            (self.uid, values['name'], values['avatar'], values['gender']))
+        return {'user': dict(values, id=self.uid, name=values['name'] or self.user['name'])}
+
     def active_lease(self, tid):
-        return self.db.execute('SELECT l.*,u.id AS user_id,u.name FROM leases l JOIN sessions s ON s.token=l.session '
-                               'JOIN users u ON u.id=s.user_id WHERE l.todo=? AND l.until>? AND s.until>?',
+        return self.db.execute('SELECT l.*,u.id AS user_id,COALESCE(p.name,u.name) AS name '
+                               'FROM leases l JOIN sessions s ON s.token=l.session '
+                               'JOIN users u ON u.id=s.user_id LEFT JOIN user_profiles p ON p.user_id=u.id '
+                               'WHERE l.todo=? AND l.until>? AND s.until>?',
                                (tid, self.now, self.now)).fetchone()
 
     def snapshot(self, todo):
         tid = todo['id']
-        members = self.db.execute('SELECT u.id,u.name FROM members m JOIN users u ON m.user_id=u.id '
+        members = self.db.execute('SELECT u.id,COALESCE(p.name,u.name) AS name '
+                                  'FROM members m JOIN users u ON m.user_id=u.id '
+                                  'LEFT JOIN user_profiles p ON p.user_id=u.id '
                                   'WHERE m.todo=? ORDER BY m.rowid', (tid,))
         items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt FROM items '
                                 'WHERE todo=? ORDER BY rowid', (tid,))
@@ -317,14 +377,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(15)
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 <= length <= 256000:
+            path = urlsplit(self.path).path
+            limit = 360000 if (self.command, path) == ('PATCH', '/me') else 256000
+            if not 0 <= length <= limit:
                 raise Problem(413, '请求正文过大')
             body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
             if not isinstance(body, dict):
                 raise Problem(400, '请提交 JSON 对象')
             auth = self.headers.get('Authorization', '')
             token = auth[7:] if auth.startswith('Bearer ') else ''
-            response = self.server.store.request(self.command, urlsplit(self.path).path, token, body)
+            response = self.server.store.request(self.command, path, token, body)
             status = 200
         except Problem as exc:
             status, response = exc.status, {'error': str(exc)}
@@ -343,6 +405,7 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET = handle_request
     do_POST = handle_request
+    do_PATCH = handle_request
 
 
 def main():
