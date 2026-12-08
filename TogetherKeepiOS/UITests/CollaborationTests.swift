@@ -222,7 +222,7 @@ final class CollaborationTests: XCTestCase {
             predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
         )
         await fulfillment(of: [dismissed], timeout: 10)
-        XCTAssertTrue(app.buttons["board.account"].waitForExistence(timeout: 10))
+        XCTAssertTrue(boardMenu(in: app).waitForExistence(timeout: 10))
         let saved = try await profile(token)
         XCTAssertEqual(saved["name"] as? String, username + " Saved")
         XCTAssertEqual(saved["gender"] as? String, "female")
@@ -362,7 +362,8 @@ final class CollaborationTests: XCTestCase {
     @MainActor
     private func login(_ app: XCUIApplication, username: String) throws {
         let address = app.textFields["服务地址"]
-        if !address.exists, app.buttons["board.account"].exists {
+        let account = boardMenu(in: app)
+        if !address.exists, account.waitForExistence(timeout: 8) {
             screenshot("startup-restored-account")
             try logout(app)
         }
@@ -377,7 +378,6 @@ final class CollaborationTests: XCTestCase {
         app.secureTextFields["密码"].tap()
         app.secureTextFields["密码"].typeText(password)
         let submit = app.buttons["login.submit"]
-        let account = app.buttons["board.account"]
         submit.tap()
         if !account.waitForExistence(timeout: 15), app.staticTexts["The request timed out."].exists {
             print("Simulator sign-in request timed out; retrying once")
@@ -406,16 +406,42 @@ final class CollaborationTests: XCTestCase {
 
     @MainActor
     private func openProfile(_ app: XCUIApplication) throws {
-        try tapToolbarMenu(app, button: app.buttons["board.account"])
+        try openAccountMenu(app)
         app.buttons["个人资料"].tap()
         try require(app.textFields["姓名"].waitForExistence(timeout: 8), "The profile editor should open")
     }
 
     @MainActor
     private func logout(_ app: XCUIApplication) throws {
-        try tapToolbarMenu(app, button: app.buttons["board.account"])
+        try openAccountMenu(app)
         app.buttons["退出登录"].tap()
         try require(app.textFields["用户名"].waitForExistence(timeout: 8), "The login screen should return")
+    }
+
+    @MainActor
+    private func boardMenu(in app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.buttons.matching(NSPredicate(
+            format: "identifier IN %@", ["board.account", "OverflowBarButtonItem"]
+        )).firstMatch
+    }
+
+    @MainActor
+    private func openAccountMenu(_ app: XCUIApplication) throws {
+        let button = boardMenu(in: app)
+        let fromOverflow = button.exists && button.identifier == "OverflowBarButtonItem"
+        try tapToolbarMenu(app, button: button)
+        if fromOverflow {
+            screenshot("account-toolbar-overflow")
+        }
+        if !app.buttons["退出登录"].exists {
+            let submenu = app.buttons["账户与加入协作"]
+            try require(submenu.waitForExistence(timeout: 5), "More should contain the account actions")
+            submenu.tap()
+        }
+        try require(app.buttons["退出登录"].waitForExistence(timeout: 5), "The account menu should contain sign out")
+        if fromOverflow {
+            screenshot("account-actions-from-overflow")
+        }
     }
 
     @MainActor
