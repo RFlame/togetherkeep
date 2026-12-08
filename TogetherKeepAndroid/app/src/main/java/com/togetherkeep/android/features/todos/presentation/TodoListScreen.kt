@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.togetherkeep.android.features.todos.domain.Todo
 import com.togetherkeep.android.features.todos.domain.TodoItem
+import java.util.Date
 
 private val light = lightColorScheme(
     primary = Color(0xff765014), onPrimary = Color.White, primaryContainer = Color(0xfff4e4c0),
@@ -228,6 +230,16 @@ private fun boardProgress(todo: Todo): String =
     if (todo.items.isNotEmpty() && todo.completed == todo.items.size) "已完成 · " + progress(todo) else progress(todo)
 
 @Composable
+private fun CreationTime(createdAt: Long?) {
+    val context = LocalContext.current
+    val text = if (createdAt == null) "创建时间未知" else {
+        val date = Date(createdAt)
+        "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+    }
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 private fun TodoCard(model: TodoListViewModel, todo: Todo) {
     Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
         .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(10.dp)) {
@@ -236,6 +248,7 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) {
             Text(todo.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (todo.blocked) todo.lock!!.name + "正在编辑 · 只读" else kind(todo), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CreationTime(todo.createdAt)
         }
         todo.items.take(3).forEach { item ->
             HorizontalDivider()
@@ -272,6 +285,7 @@ private fun ListRow(todo: Todo, enabled: Boolean, open: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(todo.title, style = MaterialTheme.typography.titleMedium)
             Text(kind(todo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CreationTime(todo.createdAt)
         }
         Text(boardProgress(todo) + "  ›", color = MaterialTheme.colorScheme.primary)
     }
@@ -291,6 +305,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
         TextButton({ members = true }) { Text(if (todo.shared) "成员 · " + todo.members.size else "邀请协作") }
     }
     Heading(todo.title)
+    CreationTime(todo.createdAt)
     Text(if (todo.items.isEmpty()) "暂无事项" else "已完成 " + progress(todo), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     LockNote(todo)
     Column(Modifier.fillMaxSize()) {
@@ -304,6 +319,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
                         ItemLabel(item, 16)
                         item.text.lineSequence().drop(1).firstOrNull()?.let { Text(it, fontSize = 12.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        CreationTime(item.createdAt)
                     }
                 }
                 HorizontalDivider()

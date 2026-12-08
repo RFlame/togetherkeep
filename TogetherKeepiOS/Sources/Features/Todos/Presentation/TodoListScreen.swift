@@ -47,6 +47,7 @@ struct TodoListScreen: View {
                                                 VStack(alignment: .leading, spacing: 4) {
                                                     Text(todo.title).foregroundStyle(.primary)
                                                     membership(todo)
+                                                    CreationTime(createdAt: todo.createdAt)
                                                 }
                                                 Spacer()
                                                 Text(todo.progress).font(.subheadline.monospacedDigit())
@@ -116,6 +117,24 @@ private func membership(_ todo: Todo) -> some View {
     }.font(.caption)
 }
 
+private struct CreationTime: View {
+    let createdAt: Int64?
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+
+    var body: some View {
+        Group {
+            if let createdAt {
+                let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
+                let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, timeZone: timeZone)
+                Text("创建于 \(date, format: format)")
+            } else {
+                Text("创建时间未知")
+            }
+        }.font(.caption).foregroundStyle(.secondary)
+    }
+}
+
 private struct ErrorStrip: View {
     let model: TodoListModel
     var body: some View {
@@ -155,6 +174,7 @@ private struct BoardCard: View {
                     }
                     Text(todo.title).font(.headline).lineLimit(2)
                     membership(todo)
+                    CreationTime(createdAt: todo.createdAt)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).padding(.bottom, 6)
             Divider()
@@ -193,6 +213,7 @@ private struct DetailScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                CreationTime(createdAt: todo.createdAt)
                 HStack {
                     Text(todo.items.isEmpty ? "暂无事项" : "已完成 " + todo.progress).font(.subheadline).foregroundStyle(.secondary)
                     if !todo.items.isEmpty {
@@ -215,6 +236,7 @@ private struct DetailScreen: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(item.title).font(.body.weight(.medium)).strikethrough(item.done)
                                     if !item.summary.isEmpty { Text(item.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                    CreationTime(createdAt: item.createdAt)
                                 }
                                 Spacer()
                                 Image(systemName: todo.readOnly ? "lock" : "chevron.right").font(.caption).foregroundStyle(.secondary)

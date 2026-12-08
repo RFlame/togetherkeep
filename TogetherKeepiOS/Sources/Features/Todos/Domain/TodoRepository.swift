@@ -10,6 +10,7 @@ struct TodoItem: Codable, Identifiable, Equatable {
     let text: String
     let done: Bool
     let version: Int
+    let createdAt: Int64?
 
     var title: String { text.components(separatedBy: .newlines).first ?? text }
     var summary: String { text.components(separatedBy: .newlines).dropFirst().first ?? "" }
@@ -28,6 +29,7 @@ struct Todo: Codable, Identifiable, Equatable {
     let members: [Member]
     let items: [TodoItem]
     let lock: EditLock?
+    let createdAt: Int64?
 
     var shared: Bool { members.count > 1 }
     var progress: String { "\(items.filter(\.done).count)/\(items.count)" }

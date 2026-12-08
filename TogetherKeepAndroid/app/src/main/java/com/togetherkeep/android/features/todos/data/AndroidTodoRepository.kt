@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,10 +23,14 @@ private fun json(vararg fields: Pair<String, Any?>) = JSONObject().apply {
 }
 private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T) = List(length()) { transform(getJSONObject(it)) }
 private fun member(o: JSONObject) = Member(o.getString("id"), o.getString("name"))
+private fun JSONObject.createdAt(): Long? = (opt("createdAt") as? Number)?.toLong()
 private fun todo(o: JSONObject) = Todo(
     o.getString("id"), o.getString("title"), o.getString("ownerId"), o.getJSONArray("members").mapObjects(::member),
-    o.getJSONArray("items").mapObjects { TodoItem(it.getString("id"), it.getString("text"), it.getBoolean("done"), it.getInt("version")) },
-    o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) }
+    o.getJSONArray("items").mapObjects {
+        TodoItem(it.getString("id"), it.getString("text"), it.getBoolean("done"), it.getInt("version"), it.createdAt())
+    },
+    o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
+    o.createdAt()
 )
 private fun snapshot(o: JSONObject) = Snapshot(member(o.getJSONObject("user")), o.getJSONArray("todos").mapObjects(::todo))
 
@@ -53,7 +58,10 @@ private object TokenCipher {
 }
 
 class AndroidTodoRepository(context: Context) : TodoRepository {
+    private data class TodoCreation(val title: String, val requestId: String = UUID.randomUUID().toString())
+
     private val prefs = context.getSharedPreferences("togetherkeep_v1", Context.MODE_PRIVATE)
+    private var pendingCreation: TodoCreation? = null
     override val endpoint get() = prefs.getString("endpoint", "https://service-dprkqbfy.sealosbja.site")!!
     private var token = prefs.getString("session", null)?.let { runCatching { TokenCipher.decrypt(it) }.getOrNull() }.orEmpty()
     override val signedIn get() = token.isNotBlank()
@@ -94,9 +102,14 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         prefs.edit().putString("endpoint", base).putString("user", result.getJSONObject("user").getString("id"))
             .putString("session", TokenCipher.encrypt(newToken)).apply()
         token = newToken
+        pendingCreation = null
     }
     override suspend fun logout() { request("/logout", json()); clearSession() }
-    override fun clearSession() { token = ""; prefs.edit().remove("session").remove("user").apply() }
+    override fun clearSession() {
+        token = ""
+        pendingCreation = null
+        prefs.edit().remove("session").remove("user").apply()
+    }
     override fun cached(): Snapshot? = if (!signedIn) null else prefs.getString(scope + "cache", null)?.let {
         runCatching { snapshot(JSONObject(it)) }.getOrNull()
     }
@@ -106,7 +119,13 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         prefs.edit().putString(scope + "cache", data.toString()).apply()
         return result
     }
-    override suspend fun create(title: String) = request("/todos", json("title" to title)).getString("id")
+    override suspend fun create(title: String): String {
+        val creation = pendingCreation?.takeIf { it.title == title } ?: TodoCreation(title)
+        pendingCreation = creation
+        val id = request("/todos", json("title" to title, "requestId" to creation.requestId)).getString("id")
+        pendingCreation = null
+        return id
+    }
     override suspend fun join(code: String) = request("/join", json("code" to code)).getString("id")
     override suspend fun invite(id: String) = request("/todos/" + id + "/invite", json()).getString("code")
     override suspend fun remove(id: String, userId: String) { request("/todos/" + id + "/remove-member", json("userId" to userId)) }

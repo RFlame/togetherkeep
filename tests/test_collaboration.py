@@ -2,16 +2,19 @@
 import concurrent.futures
 import contextlib
 import json
+import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'service'))
-from server import Database, Handler, ThreadingHTTPServer
+from server import Database, Handler, SCHEMA, ThreadingHTTPServer
 
 
 class QuietHandler(Handler):
@@ -152,3 +155,71 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual(self.call('/state', token=self.owner)[0], 401)
         token = self.ok('/login', {'username': '林夏', 'password': 'sample-1'})['token']
         self.assertIsNone(self.ok('/state', token=token)['todos'][0]['lock'])
+
+    def test_creation_times_survive_collaboration_and_retries(self):
+        todo_payload = {'title': '出行', 'requestId': 'create-todo'}
+        item_payload = {'text': '订票', 'requestId': 'create-item'}
+        now = int(time.time())
+        with patch('server.time') as clock:
+            clock.time.return_value = now + 0.125
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                replies = list(pool.map(lambda _: self.ok('/todos', todo_payload, self.owner), range(4)))
+            self.assertEqual(replies, [replies[0]] * 4)
+            todo_id = replies[0]['id']
+            base = '/todos/' + todo_id + '/'
+            code = self.ok(base + 'invite', {}, self.owner)['code']
+            self.ok('/join', {'code': code}, self.peer)
+            clock.time.return_value = now + 2.5
+            item = self.ok(base + 'items', item_payload, self.peer)
+            clock.time.return_value = now + 3
+            lock = self.ok(base + 'lock', {}, self.owner)
+            self.assertEqual(lock['todo']['createdAt'], now * 1000 + 125)
+            self.assertEqual(lock['todo']['items'][0]['createdAt'], now * 1000 + 2500)
+            edit = {'itemId': item['id'], 'text': '订两张票', 'version': 1,
+                    'requestId': 'edit-item', 'lease': lock['lease']}
+            self.ok(base + 'edit', edit, self.owner)
+            self.ok(base + 'check', {'itemId': item['id'], 'done': True}, self.peer)
+
+            self.server.store = Database(self.server.store.path)
+            self.assertEqual(self.ok('/todos', todo_payload, self.owner), replies[0])
+            self.assertEqual(self.call('/todos', dict(todo_payload, title='不同标题'), self.owner)[0], 409)
+            self.assertEqual(self.ok(base + 'items', item_payload, self.peer), item)
+            self.ok(base + 'edit', edit, self.owner)
+            todo = self.ok('/state', token=self.peer)['todos'][0]
+            self.assertEqual(todo, self.ok('/state', token=self.owner)['todos'][0])
+            self.assertEqual(todo['createdAt'], now * 1000 + 125)
+            self.assertEqual(todo['items'], [{'id': item['id'], 'text': '订两张票', 'done': True,
+                                             'version': 2, 'createdAt': now * 1000 + 2500}])
+
+    def test_migrating_legacy_records_keeps_creation_time_unknown(self):
+        legacy = Path(self.temp.name) / 'legacy.sqlite3'
+        with contextlib.closing(sqlite3.connect(legacy)) as db, db:
+            db.executescript('''
+                CREATE TABLE todos(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL);
+                CREATE TABLE items(id TEXT PRIMARY KEY, todo TEXT NOT NULL REFERENCES todos(id), text TEXT NOT NULL,
+                                   done INTEGER DEFAULT 0 NOT NULL, version INTEGER DEFAULT 1 NOT NULL);
+            ''')
+            db.executescript(SCHEMA)
+            db.execute('ATTACH DATABASE ? AS source', (self.server.store.path,))
+            for table in ('users', 'sessions', 'members', 'receipts'):
+                db.execute('INSERT INTO ' + table + ' SELECT * FROM source.' + table)
+            db.execute('INSERT INTO todos SELECT id,owner,title FROM source.todos')
+            db.execute('INSERT INTO items SELECT id,todo,text,done,version FROM source.items')
+
+        self.server.store = Database(legacy)
+        self.share()
+        old_payload = {'text': '买牛奶\n买两盒', 'requestId': 'new-1'}
+        self.assertEqual(self.ok(self.base + 'items', old_payload, self.owner)['id'], self.item)
+        self.ok(self.base + 'check', {'itemId': self.item, 'done': True}, self.peer)
+        self.ok(self.base + 'items', {'text': '新增事项', 'requestId': 'new-2'}, self.peer)
+        new_id = self.ok('/todos', {'title': '新 Todo'}, self.owner)['id']
+        self.server.store = Database(legacy)
+        new_todo, old_todo = self.ok('/state', token=self.owner)['todos']
+        self.assertEqual([new_todo['id'], old_todo['id']], [new_id, self.todo])
+        self.assertIsInstance(new_todo['createdAt'], int)
+        self.assertIsNone(old_todo['createdAt'])
+        old_item, new_item = old_todo['items']
+        self.assertEqual(old_item['id'], self.item)
+        self.assertTrue(old_item['done'])
+        self.assertIsNone(old_item['createdAt'])
+        self.assertIsInstance(new_item['createdAt'], int)

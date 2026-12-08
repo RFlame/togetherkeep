@@ -1,7 +1,9 @@
 export interface User { id: string; name: string }
-export interface Item { id: string; text: string; done: boolean; version: number }
+export interface Item { id: string; text: string; done: boolean; version: number; createdAt?: number | null }
 export interface Lock { userId: string; name: string; mine: boolean }
-export interface Todo { id: string; title: string; ownerId: string; members: User[]; items: Item[]; lock: Lock | null }
+export interface Todo {
+  id: string; title: string; ownerId: string; members: User[]; items: Item[]; lock: Lock | null; createdAt?: number | null
+}
 export interface Snapshot { user: User; todos: Todo[] }
 export interface Session { endpoint: string; token: string; user: User }
 export interface LoginResult { token: string; user: User }
