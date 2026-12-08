@@ -58,16 +58,16 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
           simulator=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
-          runtimes = json.load(sys.stdin)["devices"]
-          for runtime in reversed(runtimes):
-              for device in runtimes[runtime]:
-                  if runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and device["name"].startswith("iPhone"):
-                      print(device["udid"])
-                      sys.exit()
-          sys.exit("No iPhone simulator available")
-          ')
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sys.argv[1].replace(".", "-")
+          for device in json.load(sys.stdin)["devices"].get(runtime, []):
+              if device["name"].startswith("iPhone"):
+                  print(device["udid"])
+                  sys.exit()
+          sys.exit(f"No available iPhone simulator matching the active Xcode SDK {sys.argv[1]}")
+          ' "$sdk")
           printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
