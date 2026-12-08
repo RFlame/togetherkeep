@@ -24,13 +24,14 @@ CREATE TABLE IF NOT EXISTS users(
 CREATE TABLE IF NOT EXISTS sessions(
  token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), until REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS todos(
- id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, created_at INTEGER);
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, created_at INTEGER,
+ title_version INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS members(
  todo TEXT NOT NULL REFERENCES todos(id), user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY(todo,user_id));
 CREATE INDEX IF NOT EXISTS membership_by_user ON members(user_id);
 CREATE TABLE IF NOT EXISTS items(
  id TEXT PRIMARY KEY, todo TEXT NOT NULL REFERENCES todos(id), text TEXT NOT NULL, done INTEGER DEFAULT 0 NOT NULL,
- version INTEGER DEFAULT 1 NOT NULL, created_at INTEGER);
+ version INTEGER DEFAULT 1 NOT NULL, created_at INTEGER, creator TEXT REFERENCES users(id));
 CREATE INDEX IF NOT EXISTS items_by_todo ON items(todo);
 CREATE TABLE IF NOT EXISTS leases(
  todo TEXT PRIMARY KEY REFERENCES todos(id), session TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,
@@ -76,10 +77,14 @@ class Database:
             db.executescript(SCHEMA)
             with db:
                 db.execute('BEGIN IMMEDIATE')
-                for table in ('todos', 'items'):
-                    columns = db.execute('PRAGMA table_info(' + table + ')')
-                    if not any(column['name'] == 'created_at' for column in columns):
-                        db.execute('ALTER TABLE ' + table + ' ADD COLUMN created_at INTEGER')
+                for table, additions in (
+                    ('todos', {'created_at': 'INTEGER', 'title_version': 'INTEGER NOT NULL DEFAULT 1'}),
+                    ('items', {'created_at': 'INTEGER', 'creator': 'TEXT REFERENCES users(id)'}),
+                ):
+                    columns = {row['name'] for row in db.execute(f'PRAGMA table_info({table})')}
+                    for column, definition in additions.items():
+                        if column not in columns:
+                            db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -153,12 +158,13 @@ class AccountRequest:
         tid = todo['id']
         members = self.db.execute('SELECT u.id,u.name FROM members m JOIN users u ON m.user_id=u.id '
                                   'WHERE m.todo=? ORDER BY m.rowid', (tid,))
-        items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt FROM items '
+        items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt,creator AS creatorId FROM items '
                                 'WHERE todo=? ORDER BY rowid', (tid,))
         lease = self.active_lease(tid)
         lock = {'userId': lease['user_id'], 'name': lease['name'],
                 'mine': lease['session'] == self.session} if lease else None
-        return {'id': tid, 'title': todo['title'], 'ownerId': todo['owner'], 'createdAt': todo['created_at'],
+        return {'id': tid, 'title': todo['title'], 'titleVersion': todo['title_version'],
+                'ownerId': todo['owner'], 'createdAt': todo['created_at'],
                 'members': [dict(row) for row in members],
                 'items': [dict(row, done=bool(row['done'])) for row in items], 'lock': lock}
 
@@ -179,13 +185,14 @@ class AccountRequest:
         if len(parts) != 3 or parts[0] != 'todos':
             raise Problem(404, '接口不存在')
         _, tid, action = parts
-        todo = self.db.execute('SELECT t.* FROM todos t JOIN members m ON m.todo=t.id '
-                               'WHERE t.id=? AND m.user_id=?', (tid, self.uid)).fetchone()
-        if not todo:
-            raise Problem(403, '你没有访问这张 Todo 的权限')
+        if action in ('delete', 'delete-item'):
+            return self.delete(tid, action, body)
+        todo = self.member_todo(tid)
         if action in ('invite', 'remove-member'):
             return self.manage_members(todo, action, body)
         lease = self.active_lease(tid)
+        if action == 'edit-title':
+            return self.edit_title(tid, body, lease)
         if action == 'lock':
             if lease:
                 raise Problem(423, lease['name'] + '正在编辑')
@@ -213,6 +220,13 @@ class AccountRequest:
                 raise Problem(404, '事项不存在')
             return {}
         raise Problem(404, '接口不存在')
+
+    def member_todo(self, tid):
+        todo = self.db.execute('SELECT t.* FROM todos t JOIN members m ON m.todo=t.id '
+                               'WHERE t.id=? AND m.user_id=?', (tid, self.uid)).fetchone()
+        if not todo:
+            raise Problem(403, '你没有访问这张 Todo 的权限')
+        return todo
 
     def manage_members(self, todo, action, body):
         if todo['owner'] != self.uid:
@@ -250,6 +264,54 @@ class AccountRequest:
         secret = field(body, 'lease', 256, '编辑凭据')
         if not lease or lease['session'] != self.session or not hmac.compare_digest(lease['secret'], digest(secret)):
             raise Problem(409, '编辑锁已失效，请重新获取并核对最新内容')
+
+    def delete(self, tid, action, body):
+        iid = field(body, 'itemId', 128, '事项 ID') if action == 'delete-item' else None
+        rid = field(body, 'requestId', 128, '操作 ID')
+        signature = digest(json.dumps([tid, action, iid]))
+        # The account-scoped receipt also covers a retry after the Todo's membership is gone.
+        receipt = self.receipt(rid, signature)
+        if receipt is not None:
+            return receipt
+        todo = self.member_todo(tid)
+        if iid is not None:
+            item = self.db.execute('SELECT creator FROM items WHERE todo=? AND id=?', (tid, iid)).fetchone()
+            if not item:
+                raise Problem(404, '事项不存在')
+            if item['creator'] != self.uid:
+                raise Problem(403, '仅事项创建者可以删除')
+        elif todo['owner'] != self.uid:
+            raise Problem(403, '仅 Todo 创建者可以删除')
+        self.require_writable(self.active_lease(tid))
+        if iid is not None:
+            self.db.execute('DELETE FROM items WHERE todo=? AND id=?', (tid, iid))
+        else:
+            self.db.execute('DELETE FROM items WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM invitations WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM leases WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM members WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM todos WHERE id=?', (tid,))
+        self.record_receipt(rid, signature, {})
+        return {}
+
+    def edit_title(self, tid, body, lease):
+        title = field(body, 'title', 120, 'Todo 标题')
+        version = body.get('version')
+        if type(version) is not int or not (0 < version < 2**63):
+            raise Problem(400, '标题版本无效')
+        rid = field(body, 'requestId', 128, '操作 ID')
+        signature = digest(json.dumps([tid, 'edit-title', version, title], ensure_ascii=False))
+        receipt = self.receipt(rid, signature)
+        if receipt is not None:
+            return receipt
+        self.require_lease(lease, body)
+        changed = self.db.execute('UPDATE todos SET title=?,title_version=title_version+1 '
+                                  'WHERE id=? AND title_version=?', (title, tid, version))
+        if not changed.rowcount:
+            raise Problem(409, '标题已更新，请查看最新版并确认草稿')
+        self.db.execute('DELETE FROM leases WHERE todo=?', (tid,))
+        self.record_receipt(rid, signature, {})
+        return {}
 
     def receipt(self, rid, signature):
         receipt = self.db.execute('SELECT * FROM receipts WHERE user_id=? AND request_id=?', (self.uid, rid)).fetchone()
@@ -296,8 +358,8 @@ class AccountRequest:
         if action == 'items':
             self.require_writable(lease)
             iid = new_id()
-            self.db.execute('INSERT INTO items(id,todo,text,created_at) VALUES(?,?,?,?)',
-                            (iid, tid, text, int(self.now * 1000)))
+            self.db.execute('INSERT INTO items(id,todo,text,created_at,creator) VALUES(?,?,?,?,?)',
+                            (iid, tid, text, int(self.now * 1000), self.uid))
             result = {'id': iid}
         else:
             self.require_lease(lease, body)
