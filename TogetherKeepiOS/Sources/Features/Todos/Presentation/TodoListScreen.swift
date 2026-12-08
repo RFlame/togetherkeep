@@ -77,7 +77,7 @@ struct TodoListScreen: View {
                         }
                     }
                     .navigationDestination(for: String.self) { id in
-                        if let todo = model.todo(id) { DetailScreen(model: model, todo: todo) }
+                        DetailScreen(model: model, id: id)
                     }
                 }
                 .safeAreaInset(edge: .bottom) { if model.sheet == nil { ErrorStrip(model: model) } }
@@ -161,7 +161,7 @@ private struct BoardCard: View {
             if todo.items.isEmpty {
                 Text("暂无事项").font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
             }
-            ForEach(todo.items.prefix(3)) { entry in
+            ForEach(todo.previewItems) { entry in
                 Button {
                     Task { await model.toggle(todo, entry) }
                 } label: {
@@ -189,8 +189,13 @@ private struct BoardCard: View {
 
 private struct DetailScreen: View {
     let model: TodoListModel
-    let todo: Todo
+    let id: String
+
     var body: some View {
+        if let todo = model.todo(id) { detail(todo) }
+    }
+
+    private func detail(_ todo: Todo) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -201,7 +206,7 @@ private struct DetailScreen: View {
                     }
                 }
                 LockBanner(todo: todo)
-                ForEach(todo.items) { item in
+                ForEach(todo.displayItems) { item in
                     HStack(spacing: 6) {
                         Button {
                             Task { await model.toggle(todo, item) }
