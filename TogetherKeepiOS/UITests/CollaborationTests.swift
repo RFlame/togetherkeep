@@ -38,10 +38,10 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].exists)
-        let ownerLock = try await request(path + "/lock", token: owner, body: [:])
-        let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
+        let ownerLock = try await request(path + "/lock", token: owner, body: [:])
+        let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
         app.buttons["编辑标题"].tap()
         let busyMessage = app.staticTexts[ownerName + "正在编辑"]
         try require(busyMessage.waitForExistence(timeout: 8), "The competing lease should be reported")
@@ -249,9 +249,6 @@ final class CollaborationTests: XCTestCase {
         try openProfile(app)
         app.buttons["选择照片"].tap()
         try await pickFixturePhoto(in: app)
-        let add = app.buttons["Add"]
-        if add.exists { add.tap() }
-        try require(app.buttons["移除头像"].waitForExistence(timeout: 12), "The selected photo should appear in the draft")
         let beforeUpload = try await profile(token)
         XCTAssertTrue(beforeUpload["avatar"] is NSNull)
         screenshot("profile-selected-avatar")
@@ -292,18 +289,29 @@ final class CollaborationTests: XCTestCase {
     private func pickFixturePhoto(in app: XCUIApplication) async throws {
         // The system photo picker runs out of process. Match the visible fixture
         // from the screen because its accessibility snapshots can disappear.
-        let deadline = ContinuousClock.now + .seconds(120)
+        let deadline = ContinuousClock.now + .seconds(150)
+        let selected = app.buttons["移除头像"]
+        let confirm = app.buttons["Add"]
+        let readError = app.staticTexts["无法读取这张照片，请选择另一张"]
+        var taps = 0
         while ContinuousClock.now < deadline {
+            if selected.exists { return }
+            if readError.exists {
+                screenshot("profile-photo-read-error")
+                try require(false, "The selected image could not be read")
+            }
             let shot = XCUIScreen.main.screenshot()
             if let image = shot.image.cgImage, let center = avatarFixtureLocation(in: image) {
-                screenshot("profile-photo-picker", shot: shot)
+                taps += 1
+                screenshot("profile-photo-picker-attempt-\(taps)", shot: shot)
                 app.coordinate(withNormalizedOffset: center).tap()
-                return
+                if confirm.exists { confirm.tap() }
+                if selected.waitForExistence(timeout: 3) { return }
             }
             try await Task.sleep(for: .seconds(1))
         }
         screenshot("profile-photo-picker-unavailable")
-        XCTFail("The orange fixture was not visible in the system photo picker")
+        XCTFail("The orange fixture did not appear in the avatar draft after \(taps) picker taps")
         throw SmokeError.missingUI
     }
 
