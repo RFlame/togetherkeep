@@ -127,7 +127,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["取消"].tap()
         let cancelled = try await profile(token)
         XCTAssertEqual(cancelled["name"] as? String, username)
-        XCTAssertEqual(cancelled["avatar"] as? String, avatar)
+        XCTAssertTrue(cancelled["avatar"] as? String == avatar, "Cancelling should preserve the saved avatar")
 
         try openProfile(app)
         app.textFields["姓名"].tap()
@@ -136,7 +136,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["姓名为空或超过长度限制"].waitForExistence(timeout: 8))
         let rejected = try await profile(token)
         XCTAssertEqual(rejected["name"] as? String, username)
-        XCTAssertEqual(rejected["avatar"] as? String, avatar)
+        XCTAssertTrue(rejected["avatar"] as? String == avatar, "A rejected update should preserve the saved avatar")
         app.buttons["取消"].tap()
 
         try openProfile(app)
@@ -208,7 +208,7 @@ final class CollaborationTests: XCTestCase {
         try openProfile(app)
         try require(app.buttons["移除头像"].exists, "The uploaded avatar should be present after login")
         let afterPhotoLogin = try await profile(token)
-        XCTAssertEqual(afterPhotoLogin["avatar"] as? String, avatarURL)
+        XCTAssertTrue(afterPhotoLogin["avatar"] as? String == avatarURL, "The saved avatar should survive login")
         screenshot("profile-uploaded-avatar-after-relogin")
     }
 
@@ -314,7 +314,7 @@ final class CollaborationTests: XCTestCase {
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = try XCTUnwrap((response as? HTTPURLResponse)?.statusCode)
-        XCTAssertEqual(status, expectedStatus, "\(path): \(String(decoding: data, as: UTF8.self))")
+        XCTAssertEqual(status, expectedStatus, "\(method) \(path) returned HTTP \(status)")
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 }
