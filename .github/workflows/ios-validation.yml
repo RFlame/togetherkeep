@@ -24,8 +24,14 @@ jobs:
           - suite: profile
             backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
             test: testOwnProfile
+          - suite: combined
+            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+            second_backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
+            expected_tree: 9a35806d872238c31db641b3e7eca7563133f96b
     env:
       BACKEND_SHA: ${{ matrix.backend }}
+      SECOND_BACKEND_SHA: ${{ matrix.second_backend }}
+      EXPECTED_TREE: ${{ matrix.expected_tree }}
       UI_TEST: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v4
@@ -51,9 +57,23 @@ jobs:
         shell: bash
         run: |
           evidence="$RUNNER_TEMP/ios-evidence"
-          git fetch --no-tags --depth=1 origin "$BACKEND_SHA"
+          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
+            git fetch --no-tags origin "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
+          else
+            git fetch --no-tags --depth=1 origin "$BACKEND_SHA"
+          fi
           git worktree add --detach "$RUNNER_TEMP/test-backend" "$BACKEND_SHA"
           git -C "$RUNNER_TEMP/test-backend" rev-parse HEAD | tee "$evidence/backend-sha.txt"
+          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
+            {
+              printf 'Todo commit: %s\nProfile commit: %s\n' "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
+              printf 'Merge base: %s\n' "$(git merge-base "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
+              tree="$(git merge-tree --write-tree "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
+              printf 'Combined tree: %s\n' "$tree"
+              test "$tree" = "$EXPECTED_TREE"
+              git -C "$RUNNER_TEMP/test-backend" read-tree --reset -u "$tree"
+            } | tee "$evidence/combined-backend.txt"
+          fi
           python3 -u "$RUNNER_TEMP/test-backend/service/server.py" --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
@@ -71,14 +91,16 @@ jobs:
           printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
-          if [[ "$UI_TEST" == testOwnProfile ]]; then
+          if [[ "$UI_TEST" != testTodoCollaboration ]]; then
             photo="$RUNNER_TEMP/avatar-fixture.png"
             python3 TogetherKeepiOS/Tests/make_avatar_fixture.py "$photo" | tee "$evidence/avatar-fixture.log"
             xcrun simctl addmedia "$simulator" "$photo"
           fi
+          tests=TogetherKeepiOSUITests/CollaborationTests
+          if [[ -n "$UI_TEST" ]]; then tests="$tests/$UI_TEST"; fi
           xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination "id=$simulator" -parallel-testing-enabled NO \
-            -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:TogetherKeepiOSUITests/CollaborationTests/$UI_TEST" \
+            -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:$tests" \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test | tee "$evidence/xcodebuild.log"
       - name: Export screenshots
         if: always()

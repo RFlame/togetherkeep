@@ -105,6 +105,68 @@ final class CollaborationTests: XCTestCase {
         app.sheets["删除此 Todo？"].buttons["删除 Todo"].tap()
         XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
         screenshot("06-owner-deleted-todo")
+        try logout(app)
+    }
+
+    @MainActor
+    func testStaleTitleConflict() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let owner = try await register("ConflictOwner-\(suffix)")
+        let guestName = "ConflictGuest-\(suffix)"
+        let guest = try await register(guestName)
+        let originalTitle = "Conflict Board"
+        let board = try await request("/todos", token: owner, body: ["title": originalTitle])
+        let id = try XCTUnwrap(board["id"] as? String)
+        let path = "/todos/\(id)"
+        let invitation = try await request(path + "/invite", token: owner, body: [:])
+        _ = try await request("/join", token: guest, body: ["code": try XCTUnwrap(invitation["code"] as? String)])
+
+        let app = launchApp()
+        try login(app, username: guestName)
+        let initialCard = app.buttons["todo.card." + originalTitle]
+        try require(initialCard.waitForExistence(timeout: 10), "The original card should be visible")
+        initialCard.tap()
+        try editTitle(app)
+        app.textFields["Todo 标题"].typeText(" local draft")
+        app.terminate()
+        try await Task.sleep(for: .seconds(65))
+
+        let remoteTitle = "Title changed elsewhere"
+        let acquired = try await request(path + "/lock", token: owner, body: [:])
+        let lease = try XCTUnwrap(acquired["lease"] as? String)
+        let acquiredTodo = try XCTUnwrap(acquired["todo"] as? [String: Any])
+        let staleVersion = try XCTUnwrap(acquiredTodo["titleVersion"] as? Int)
+        _ = try await request(path + "/edit-title", token: owner, body: [
+            "title": remoteTitle, "version": staleVersion, "lease": lease, "requestId": UUID().uuidString
+        ])
+
+        let newerLease = try await request(path + "/lock", token: guest, body: [:])
+        let guestLease = try XCTUnwrap(newerLease["lease"] as? String)
+        let staleResponse = try await request(path + "/edit-title", token: guest, body: [
+            "title": originalTitle + " local draft", "version": staleVersion,
+            "lease": guestLease, "requestId": UUID().uuidString
+        ], status: 409)
+        XCTAssertEqual(staleResponse["error"] as? String, "标题已更新，请查看最新版并确认草稿")
+        _ = try await request(path + "/unlock", token: guest, body: ["lease": guestLease])
+
+        app.launch()
+        let remoteCard = app.buttons["todo.card." + remoteTitle]
+        try require(remoteCard.waitForExistence(timeout: 10), "The newer server title should be visible")
+        remoteCard.tap()
+        try editTitle(app)
+        try require(app.staticTexts["标题已有新版本"].waitForExistence(timeout: 8), "The stale draft should show a version conflict")
+        XCTAssertTrue(app.staticTexts[remoteTitle].exists)
+        XCTAssertEqual(app.textFields["Todo 标题"].value as? String, originalTitle + " local draft")
+        XCTAssertFalse(app.buttons["完成"].isEnabled)
+        screenshot("title-conflict-before-accepting-version")
+        app.buttons["确认按下方草稿保存"].tap()
+        app.buttons["完成"].tap()
+        try require(app.navigationBars[originalTitle + " local draft"].waitForExistence(timeout: 10),
+                    "Saving after accepting the new version should update the detail title")
+        screenshot("title-conflict-resolved")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        try logout(app)
     }
 
     @MainActor
@@ -210,6 +272,8 @@ final class CollaborationTests: XCTestCase {
         let afterPhotoLogin = try await profile(token)
         XCTAssertTrue(afterPhotoLogin["avatar"] as? String == avatarURL, "The saved avatar should survive login")
         screenshot("profile-uploaded-avatar-after-relogin")
+        app.buttons["取消"].tap()
+        try logout(app)
     }
 
     @MainActor
