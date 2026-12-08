@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 
 final class CollaborationTests: XCTestCase {
@@ -169,6 +170,46 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(genderPicker.label.contains("女") || (genderPicker.value as? String) == "女")
         XCTAssertFalse(app.buttons["移除头像"].exists)
         screenshot("profile-after-relogin")
+
+        app.buttons["选择照片"].tap()
+        let photo = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Photo,")).firstMatch
+        try require(photo.waitForExistence(timeout: 12), "Simulator photo fixture missing:\n\(app.debugDescription)")
+        screenshot("profile-photo-picker")
+        photo.tap()
+        let add = app.buttons["Add"]
+        if add.exists { add.tap() }
+        try require(app.buttons["移除头像"].waitForExistence(timeout: 12), "The selected photo should appear in the draft")
+        let beforeUpload = try await profile(token)
+        XCTAssertTrue(beforeUpload["avatar"] is NSNull)
+        screenshot("profile-selected-avatar")
+        app.buttons["保存"].tap()
+        let uploadedDismissal = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+        )
+        await fulfillment(of: [uploadedDismissal], timeout: 12)
+
+        let uploaded = try await profile(token)
+        let avatarURL = try XCTUnwrap(uploaded["avatar"] as? String)
+        let jpegPrefix = "data:image/jpeg;base64,"
+        try require(avatarURL.hasPrefix(jpegPrefix), "The client should upload a JPEG data URL")
+        let jpeg = try XCTUnwrap(Data(base64Encoded: String(avatarURL.dropFirst(jpegPrefix.count))))
+        let image = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        let metadata = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [String: Any])
+        let width = try XCTUnwrap(metadata[kCGImagePropertyPixelWidth as String] as? Int)
+        let height = try XCTUnwrap(metadata[kCGImagePropertyPixelHeight as String] as? Int)
+        XCTAssertTrue([256, 512].contains(width))
+        XCTAssertEqual(width * 3, height * 4)
+        XCTAssertLessThanOrEqual(jpeg.count, 256 * 1024)
+        print("Stored avatar: \(width)x\(height) JPEG, \(jpeg.count) bytes")
+
+        try logout(app)
+        try login(app, username: username)
+        try openProfile(app)
+        try require(app.buttons["移除头像"].exists, "The uploaded avatar should be present after login")
+        let afterPhotoLogin = try await profile(token)
+        XCTAssertEqual(afterPhotoLogin["avatar"] as? String, avatarURL)
+        screenshot("profile-uploaded-avatar-after-relogin")
     }
 
     @MainActor

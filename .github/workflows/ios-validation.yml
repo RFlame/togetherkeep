@@ -71,6 +71,11 @@ jobs:
           printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
+          if [[ "$UI_TEST" == testOwnProfile ]]; then
+            photo="$RUNNER_TEMP/avatar-fixture.png"
+            python3 TogetherKeepiOS/Tests/make_avatar_fixture.py "$photo" | tee "$evidence/avatar-fixture.log"
+            xcrun simctl addmedia "$simulator" "$photo"
+          fi
           xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination "id=$simulator" -parallel-testing-enabled NO \
             -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:TogetherKeepiOSUITests/CollaborationTests/$UI_TEST" \
