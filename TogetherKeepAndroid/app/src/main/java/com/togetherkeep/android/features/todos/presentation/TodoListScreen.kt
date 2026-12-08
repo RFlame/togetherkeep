@@ -191,7 +191,9 @@ private fun Board(model: TodoListViewModel) {
         Segment("列表", !model.cards) { model.switchView(false) }
     }
     Spacer(Modifier.height(10.dp))
-    val lists = model.snapshot?.todos.orEmpty().filter { model.filter == Filter.ALL || (model.filter == Filter.SHARED) == it.shared }
+    val lists = model.snapshot?.todos.orEmpty()
+        .filter { model.filter == Filter.ALL || (model.filter == Filter.SHARED) == it.shared }
+        .sortedBy { it.isComplete }
     if (lists.isEmpty()) {
         Spacer(Modifier.height(26.dp))
         Text(if (model.snapshot == null) "正在读取清单…" else if (model.filter == Filter.SHARED) "还没有协作 Todo" else "暂无 Todo", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -223,9 +225,10 @@ private fun Segment(label: String, selected: Boolean, select: () -> Unit) {
 
 private fun kind(todo: Todo) = if (todo.shared) "协作 · " + todo.members.size + " 人" else "仅自己"
 private fun progress(todo: Todo) = if (todo.items.isEmpty()) "暂无事项" else "" + todo.completed + "/" + todo.items.size
+private fun Todo.itemsForDisplay() = items.sortedBy { it.done }
 
 private fun boardProgress(todo: Todo): String =
-    if (todo.items.isNotEmpty() && todo.completed == todo.items.size) "已完成 · " + progress(todo) else progress(todo)
+    if (todo.isComplete) "已完成 · " + progress(todo) else progress(todo)
 
 @Composable
 private fun TodoCard(model: TodoListViewModel, todo: Todo) {
@@ -237,7 +240,7 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) {
             Text(if (todo.blocked) todo.lock!!.name + "正在编辑 · 只读" else kind(todo), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        todo.items.take(3).forEach { item ->
+        todo.itemsForDisplay().take(3).forEach { item ->
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).toggleable(value = item.done, enabled = !todo.blocked && !model.busy,
                 role = Role.Checkbox, onValueChange = { model.check(todo, item) }), verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +298,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
     LockNote(todo)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f)) {
-            items(todo.items, key = { it.id }) { item ->
+            items(todo.itemsForDisplay(), key = { it.id }) { item ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).semantics { contentDescription = "完成状态，" + item.title }.toggleable(item.done,
                         enabled = !todo.blocked && !model.busy, role = Role.Checkbox, onValueChange = { model.check(todo, item) }),

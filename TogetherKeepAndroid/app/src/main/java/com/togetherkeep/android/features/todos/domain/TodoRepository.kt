@@ -12,6 +12,7 @@ data class Todo(val id: String, val title: String, val ownerId: String, val memb
     val shared get() = members.size > 1
     val completed get() = items.count { it.done }
     val blocked get() = lock?.mine == false
+    val isComplete get() = items.isNotEmpty() && items.all { it.done }
 }
 data class Snapshot(val user: Member, val todos: List<Todo>)
 data class Lease(val token: String, val todo: Todo)
