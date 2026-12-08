@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE }
+enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE, PROFILE }
 enum class Filter(val label: String) { ALL("全部"), PERSONAL("个人"), SHARED("协作") }
 
 class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
@@ -30,6 +30,8 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var offline by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var invitation by mutableStateOf(""); private set
+    var profile by mutableStateOf<Profile?>(null); private set
+    var profileDraft by mutableStateOf<Profile?>(null); private set
     val service get() = repository.endpoint
     val todo get() = snapshot?.todos?.find { it.id == selected }
     private val network = Mutex()
@@ -85,6 +87,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         repository.clearSession()
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
+        profile = null; profileDraft = null
     }
     private fun handle(e: Exception, quiet: Boolean = false) {
         if (e is ApiFailure && e.status == 401 && repository.signedIn) reset()
@@ -121,6 +124,41 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun switchView(value: Boolean) { cards = value; repository.cards = value }
     fun show(id: String) { selected = id; page = Page.DETAIL; message = ""; invitation = "" }
     fun board() { page = Page.BOARD; message = ""; invitation = "" }
+    fun openProfile() = action(false) {
+        profile = repository.profile()
+        profileDraft = null
+        offline = false
+        page = Page.PROFILE
+    }
+    fun editProfile() {
+        if (!busy) profileDraft = profile
+    }
+    fun changeProfile(draft: Profile) {
+        if (!busy && profileDraft != null) profileDraft = draft
+    }
+    fun backFromProfile() {
+        if (busy) return
+        message = ""
+        if (profileDraft != null) profileDraft = null
+        else {
+            profile = null
+            board()
+        }
+    }
+    fun saveProfile() = action(false) {
+        val original = profile ?: return@action
+        val draft = profileDraft ?: return@action
+        val name = draft.name.trim()
+        if (name.isEmpty()) {
+            message = "请输入姓名"
+            return@action
+        }
+        val saved = repository.updateProfile(original, draft.copy(name = name))
+        profile = saved
+        profileDraft = null
+        offline = false
+        snapshot = snapshot?.let { it.copy(user = it.user.copy(name = saved.name)) }
+    }
     fun create(title: String) = action { show(repository.create(title.trim())) }
     fun join(code: String) = action { show(repository.join(code.trim())) }
     fun invite() {

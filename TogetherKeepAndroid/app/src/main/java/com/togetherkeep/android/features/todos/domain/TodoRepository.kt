@@ -3,6 +3,7 @@ package com.togetherkeep.android.features.todos.domain
 import java.util.UUID
 
 data class Member(val id: String, val name: String)
+data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
 data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int, val createdAt: Long?) {
     val title get() = text.lineSequence().first()
@@ -29,6 +30,8 @@ interface TodoRepository {
     suspend fun logout()
     fun clearSession()
     suspend fun refresh(): Snapshot
+    suspend fun profile(): Profile
+    suspend fun updateProfile(original: Profile, edited: Profile): Profile
     suspend fun create(title: String): String
     suspend fun join(code: String): String
     suspend fun invite(id: String): String

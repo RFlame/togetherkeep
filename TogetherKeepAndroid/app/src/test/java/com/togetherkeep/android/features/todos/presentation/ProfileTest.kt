@@ -1,0 +1,115 @@
+package com.togetherkeep.android.features.todos.presentation
+
+import com.togetherkeep.android.features.todos.domain.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProfileTest {
+    private val original = Profile("旧姓名", null, null)
+    private val replacement = Profile("新姓名", "new-avatar", "other")
+    private val repository = ProfileRepository(original)
+    private lateinit var model: TodoListViewModel
+
+    @Before fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        model = TodoListViewModel(repository)
+        model.openProfile()
+    }
+
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test fun legacyAccountCanEditAndCancelWithoutSaving() {
+        assertEquals(Page.PROFILE, model.page)
+        assertEquals(original, model.profile)
+        model.editProfile()
+        assertEquals(original, model.profileDraft)
+        model.changeProfile(replacement)
+        model.backFromProfile()
+        assertNull(model.profileDraft)
+        assertEquals(original, model.profile)
+        assertEquals(0, repository.updates)
+    }
+
+    @Test fun failedSaveKeepsPublishedProfileAndAllowsRetryOrCancel() {
+        model.editProfile()
+        model.changeProfile(replacement)
+        repository.reject = true
+        model.saveProfile()
+        assertEquals(original, repository.saved)
+        assertEquals(original, model.profile)
+        assertEquals(replacement, model.profileDraft)
+        assertEquals("资料保存失败", model.message)
+        model.backFromProfile()
+        assertEquals(original, model.profile)
+        assertNull(model.profileDraft)
+    }
+
+    @Test fun savedResponseBecomesVisibleAndReloadsAfterSignIn() {
+        model.editProfile()
+        model.changeProfile(replacement.copy(name = " 新姓名 "))
+        model.saveProfile()
+        assertEquals(replacement, model.profile)
+        assertNull(model.profileDraft)
+        model.signOut()
+        assertEquals(Page.LOGIN, model.page)
+        assertNull(model.profile)
+        model.authenticate(repository.endpoint, "account", "password", false)
+        model.openProfile()
+        assertEquals(replacement, model.profile)
+    }
+
+    @Test fun expiredSessionClearsSavedProfileAndDraft() {
+        model.editProfile()
+        model.changeProfile(replacement)
+        repository.expired = true
+        model.saveProfile()
+        assertEquals(Page.LOGIN, model.page)
+        assertNull(model.profile)
+        assertNull(model.profileDraft)
+    }
+
+    private class ProfileRepository(var saved: Profile) : TodoRepository {
+        override val endpoint = "http://localhost"
+        override var signedIn = true
+        override var cards = true
+        var updates = 0
+        var reject = false
+        var expired = false
+
+        override fun cached() = Snapshot(Member("account", saved.name), emptyList())
+        override suspend fun authenticate(endpoint: String, name: String, password: String, register: Boolean) {
+            signedIn = true
+        }
+        override suspend fun logout() = clearSession()
+        override fun clearSession() { signedIn = false }
+        override suspend fun refresh() = cached()
+        override suspend fun profile() = saved
+        override suspend fun updateProfile(original: Profile, edited: Profile): Profile {
+            updates++
+            if (expired) throw ApiFailure(401, "会话已过期")
+            if (reject) throw ApiFailure(400, "资料保存失败")
+            saved = edited
+            return saved
+        }
+        override suspend fun create(title: String): String = error("Unexpected create")
+        override suspend fun join(code: String): String = error("Unexpected join")
+        override suspend fun invite(id: String): String = error("Unexpected invite")
+        override suspend fun remove(id: String, userId: String): Unit = error("Unexpected remove")
+        override suspend fun acquire(id: String): Lease = error("Unexpected acquire")
+        override suspend fun renew(id: String, lease: String): Unit = error("Unexpected renew")
+        override suspend fun release(id: String, lease: String): Unit = error("Unexpected release")
+        override suspend fun save(draft: Draft): Unit = error("Unexpected save")
+        override suspend fun check(id: String, item: String, done: Boolean): Unit = error("Unexpected check")
+        override fun draft(id: String, item: String?): Draft? = error("Unexpected draft")
+        override fun store(draft: Draft): Unit = error("Unexpected store")
+        override fun discard(id: String, item: String?): Unit = error("Unexpected discard")
+    }
+}
