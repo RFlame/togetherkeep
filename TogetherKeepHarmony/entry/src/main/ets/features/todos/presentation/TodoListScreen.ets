@@ -133,7 +133,7 @@ export struct TodoListScreen {
         }
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
       .onClick(() => { this.model.open(todo.id) })
-      ForEach(todo.items.slice(0,3), (record: Item) => {
+      ForEach(this.model.previewItems(todo), (record: Item) => {
         Divider().color($r('app.color.line'))
         this.check(todo, record, true)
       }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
@@ -201,7 +201,7 @@ export struct TodoListScreen {
     if (this.model.draft) {
       this.action('继续本机草稿', () => { this.model.resume() })
     }
-    ForEach(todo.items, (record: Item) => {
+    ForEach(this.model.orderedItems(todo), (record: Item) => {
       Row({ space: 8 }) {
         this.check(todo, record, false)
         Column({ space: 4 }) {
@@ -287,7 +287,11 @@ export struct TodoListScreen {
         if (this.model.error) { this.notice(this.model.error) }
         if (this.model.page === 'auth') { this.auth() }
         else if (this.model.page === 'board') { this.board() }
-        else if (this.model.page === 'detail' && this.model.current()) { this.detail(this.model.current()!) }
+        else if (this.model.page === 'detail' && this.model.current()) {
+          // Rebuild the detail builder when its by-value snapshot changes.
+          ForEach([this.model.current()!], (todo: Todo) => { this.detail(todo) },
+            (todo: Todo) => JSON.stringify(todo))
+        }
         else if (this.model.page === 'editor') { this.edit() }
         else if (this.model.page === 'read' && this.model.current()) { this.read(this.model.current()!) }
         else if (this.model.page === 'members' && this.model.current()) { this.members(this.model.current()!) }
