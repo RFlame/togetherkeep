@@ -140,7 +140,7 @@ final class CollaborationTests: XCTestCase {
 
         try openProfile(app)
         app.buttons["移除头像"].tap()
-        let genderPicker = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "性别")).firstMatch
+        let genderPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "性别")).firstMatch
         try require(genderPicker.waitForExistence(timeout: 8), "The gender picker should exist")
         genderPicker.tap()
         app.buttons["女"].tap()
