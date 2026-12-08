@@ -21,6 +21,7 @@ final class CollaborationTests: XCTestCase {
         _ = try await request("/join", token: guest, body: ["code": code])
         _ = try await request(path + "/items", token: owner, body: ["text": "Owner item", "requestId": UUID().uuidString])
         _ = try await request(path + "/items", token: guest, body: ["text": "Guest item", "requestId": UUID().uuidString])
+        _ = try await request("/todos", token: guest, body: ["title": "Empty Board"])
         let ownerLock = try await request(path + "/lock", token: owner, body: [:])
         let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
 
@@ -29,6 +30,9 @@ final class CollaborationTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let emptyCard = app.descendants(matching: .any)["todo.card.Empty Board"].firstMatch
+        XCTAssertTrue(emptyCard.exists)
+        XCTAssertNotEqual(card.frame.minX, emptyCard.frame.minX)
         XCTAssertTrue(app.staticTexts["协作人 · " + ownerName].exists || card.label.contains(ownerName))
         screenshot("01-board-collaborators")
         card.tap()
@@ -61,6 +65,7 @@ final class CollaborationTests: XCTestCase {
         _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterSave])
 
         editTitle(app)
+        app.textFields["Todo 标题"].typeText(" unsaved")
         app.terminate()
         try await Task.sleep(for: .seconds(65))
         let afterTermination = try await request(path + "/lock", token: owner, body: [:])
@@ -71,8 +76,10 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
         savedCard.tap()
         editTitle(app)
+        XCTAssertEqual(app.textFields["Todo 标题"].value as? String, title + " updated unsaved")
         screenshot("04-editor-after-lease-expiry")
         app.buttons["取消"].tap()
+        app.buttons["放弃修改"].tap()
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].waitForExistence(timeout: 8))
         app.buttons["todo.deleteItem.Guest item"].tap()
         app.buttons["删除事项"].tap()
@@ -82,7 +89,8 @@ final class CollaborationTests: XCTestCase {
         screenshot("05-guest-deleted-own-item")
         let guestTokenState = try await request("/state", token: guest, method: "GET", body: nil)
         let guestTodos = try XCTUnwrap(guestTokenState["todos"] as? [[String: Any]])
-        let guestItems = try XCTUnwrap(guestTodos.first?["items"] as? [[String: Any]])
+        let sharedTodo = try XCTUnwrap(guestTodos.first { $0["id"] as? String == id })
+        let guestItems = try XCTUnwrap(sharedTodo["items"] as? [[String: Any]])
         XCTAssertEqual(guestItems.compactMap { $0["text"] as? String }, ["Owner item"])
 
         app.navigationBars.firstMatch.buttons.firstMatch.tap()

@@ -24,7 +24,7 @@ struct ProfileAvatar: View {
 
 struct ProfileScreen: View {
     let model: TodoListModel
-    let original: Member
+    @State private var original: Member
     @State private var name: String
     @State private var avatar: String?
     @State private var gender: String?
@@ -34,7 +34,7 @@ struct ProfileScreen: View {
 
     init(model: TodoListModel, profile: Member) {
         self.model = model
-        original = profile
+        _original = State(initialValue: profile)
         _name = State(initialValue: profile.name)
         _avatar = State(initialValue: profile.avatar)
         _gender = State(initialValue: profile.gender)
