@@ -22,8 +22,6 @@ final class CollaborationTests: XCTestCase {
         _ = try await request(path + "/items", token: owner, body: ["text": "Owner item", "requestId": UUID().uuidString])
         _ = try await request(path + "/items", token: guest, body: ["text": "Guest item", "requestId": UUID().uuidString])
         _ = try await request("/todos", token: guest, body: ["title": "Empty Board"])
-        let ownerLock = try await request(path + "/lock", token: owner, body: [:])
-        let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
 
         let app = launchApp()
         try login(app, username: guestName)
@@ -39,6 +37,8 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].exists)
+        let ownerLock = try await request(path + "/lock", token: owner, body: [:])
+        let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
         app.buttons["Todo 操作"].tap()
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
         app.buttons["编辑标题"].tap()
