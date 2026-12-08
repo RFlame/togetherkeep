@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import com.togetherkeep.android.features.todos.domain.Profile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +161,7 @@ private fun encodeAvatar(resolver: ContentResolver, uri: Uri): String {
         ?: throw IOException("Unreadable image")
     val scale = AvatarPixels.toFloat() / maxOf(bitmap.width, bitmap.height)
     val scaled = if (scale < 1) {
-        Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
+        bitmap.scale((bitmap.width * scale).toInt().coerceAtLeast(1),
             (bitmap.height * scale).toInt().coerceAtLeast(1), true)
     } else bitmap
     return try {
