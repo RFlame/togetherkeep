@@ -140,7 +140,9 @@ final class CollaborationTests: XCTestCase {
 
         try openProfile(app)
         app.buttons["移除头像"].tap()
-        app.buttons["性别"].tap()
+        let genderPicker = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "性别")).firstMatch
+        try require(genderPicker.waitForExistence(timeout: 8), "The gender picker should exist")
+        genderPicker.tap()
         app.buttons["女"].tap()
         app.textFields["姓名"].tap()
         app.textFields["姓名"].typeText(" Saved")
@@ -164,7 +166,7 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: username)
         try openProfile(app)
         XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
-        XCTAssertTrue(app.buttons["性别"].label.contains("女") || (app.buttons["性别"].value as? String) == "女")
+        XCTAssertTrue(genderPicker.label.contains("女") || (genderPicker.value as? String) == "女")
         XCTAssertFalse(app.buttons["移除头像"].exists)
         screenshot("profile-after-relogin")
     }
