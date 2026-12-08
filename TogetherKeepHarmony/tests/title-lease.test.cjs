@@ -1,0 +1,271 @@
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const { randomUUID } = require('node:crypto')
+const { once } = require('node:events')
+const { mkdtempSync, readFileSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const path = require('node:path')
+const { createInterface } = require('node:readline')
+const test = require('node:test')
+
+const sdk = process.env.DEVECO_SDK_HOME || '/Applications/DevEco-Studio.app/Contents/sdk'
+const service = process.env.TOGETHERKEEP_SERVICE
+const todoIntegration = { skip: !service && 'Set TOGETHERKEEP_SERVICE to the candidate server.py' }
+const profileIntegration = { skip: !(service && process.env.TOGETHERKEEP_PROFILE_TEST) &&
+  'Set TOGETHERKEEP_SERVICE and TOGETHERKEEP_PROFILE_TEST for a service with the profile contract' }
+const ts = require(path.join(sdk, 'default/openharmony/ets/build-tools/ets-loader/node_modules/typescript'))
+const feature = path.join(__dirname, '../entry/src/main/ets/features/todos')
+
+function loadModule(file, imports = {}) {
+  const source = readFileSync(path.join(feature, file), 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true }
+  })
+  const exports = {}
+  // Adapt ArkUI observation and the system UUID generator for the Node host.
+  new Function('exports', 'require', 'ObservedV2', 'Trace', outputText)(exports, (name) => {
+    assert.ok(Object.hasOwn(imports, name), name)
+    return imports[name]
+  }, () => {}, () => {})
+  return exports
+}
+
+const domain = loadModule('domain/TodoRepository.ets')
+const { TodoListModel } = loadModule('presentation/TodoListModel.ets', {
+  '@kit.ArkTS': { util: { generateRandomUUID: randomUUID } },
+  '../domain/TodoRepository': domain
+})
+
+async function setup(t) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'togetherkeep-title-lease-'))
+  const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
+  const child = spawn(python, ['-u', service,
+    '--port', '0', '--db', path.join(directory, 'test.sqlite3')], {
+    stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true
+  })
+  const closed = once(child, 'close')
+  const lines = createInterface({ input: child.stdout })
+  t.after(async () => {
+    lines.close()
+    child.kill()
+    await closed.catch(() => {})
+    rmSync(directory, { recursive: true, force: true })
+  })
+  const [line] = await Promise.race([
+    once(lines, 'line'),
+    closed.then(([code]) => { throw new Error('Test service exited with code ' + code) })
+  ])
+  const endpoint = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
+  assert.ok(endpoint, line)
+
+  async function connect(username) {
+    const drafts = new Map()
+    let cache = []
+    const posts = []
+    const repo = {
+      endpoint, session: undefined, dropTitleReply: '', legacy: false,
+      viewMode: () => 'cards',
+      loadCache: () => structuredClone(cache),
+      storeCache: (todos) => { cache = structuredClone(todos) },
+      getState: async () => {
+        const state = await repo.post('/state')
+        if (repo.legacy) for (const todo of state.todos) delete todo.titleVersion
+        return state
+      },
+      draft: (id, title = false) => structuredClone(drafts.get(id + ':' + title)),
+      storeDraft: (draft) => drafts.set(draft.todoId + ':' + (draft.itemId === domain.TITLE_DRAFT_KEY), structuredClone(draft)),
+      discardDraft: (id, title = false) => drafts.delete(id + ':' + title),
+      forgetSession: () => { repo.session = undefined },
+      getProfile: () => repo.post('/me'),
+      updateProfile: (update) => repo.post('/me', update, 'PATCH'),
+      async post(route, body, method = body === undefined ? 'GET' : 'POST') {
+        if (body !== undefined) posts.push({ route, body: structuredClone(body) })
+        const loss = route.endsWith('/edit-title') ? repo.dropTitleReply : ''
+        if (loss) repo.dropTitleReply = ''
+        if (loss === 'before') throw new Error('simulated request timeout')
+        const response = await fetch(endpoint + route, {
+          method,
+          body: JSON.stringify(body),
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (repo.session?.token || '') }
+        })
+        const result = await response.json()
+        if (!response.ok) throw new domain.ServiceError(response.status, result.error)
+        if (loss === 'after') throw new Error('simulated response timeout')
+        if (repo.legacy && route.endsWith('/lock')) delete result.todo.titleVersion
+        return result
+      }
+    }
+    repo.session = await repo.post('/register', { username, password: 'test-password' })
+    return { repo, model: new TodoListModel(repo), posts }
+  }
+
+  const owner = await connect('Owner')
+  const peer = await connect('Peer')
+  await owner.model.createOrJoin('Original', false)
+  const id = owner.model.current().id
+  const route = '/todos/' + id + '/'
+  await owner.model.invite()
+  await peer.model.createOrJoin(owner.model.code, true)
+  return { owner, peer, id, route }
+}
+
+function lastTitleRequest(client, route) {
+  return client.posts.filter((post) => post.route === route + 'edit-title').at(-1).body
+}
+
+test('leaving after an unsent save immediately releases the lease and keeps a fenced replay', todoIntegration, async (t) => {
+  const { owner, peer, id, route } = await setup(t)
+  await owner.model.editTitle()
+  owner.model.changeText('Unsent title')
+  owner.repo.dropTitleReply = 'before'
+  await owner.model.save()
+  const original = lastTitleRequest(owner, route)
+  const pending = owner.repo.draft(id, true)
+  assert.equal(pending.pending, true)
+  assert.equal((await peer.repo.getState()).todos[0].lock.name, 'Owner')
+
+  await owner.model.leaveDraft(false)
+  assert.equal(owner.model.page, 'detail')
+  assert.deepEqual(owner.repo.draft(id, true), pending)
+  await peer.model.editTitle()
+  assert.equal(peer.model.page, 'editor')
+  peer.model.changeText('New title')
+  await peer.model.save()
+
+  await owner.model.editTitle()
+  await owner.model.save()
+  assert.deepEqual(lastTitleRequest(owner, route), original)
+  assert.equal(owner.model.conflict, 'New title')
+  assert.equal(owner.model.editingText, 'Unsent title')
+  assert.equal((await peer.repo.getState()).todos[0].title, 'New title')
+  await owner.model.leaveDraft(false)
+})
+
+test('a lost successful response replays the exact request and leaves the new session lease active', todoIntegration, async (t) => {
+  const { owner, peer, id, route } = await setup(t)
+  await owner.model.editTitle()
+  owner.model.changeText('Committed title')
+  owner.repo.dropTitleReply = 'after'
+  await owner.model.save()
+  const original = lastTitleRequest(owner, route)
+  const pending = owner.repo.draft(id, true)
+  assert.equal(pending.pending, true)
+  await peer.model.editTitle()
+  const peerLease = peer.model.draft.lease
+
+  await owner.model.leaveDraft(false)
+  assert.deepEqual(owner.repo.draft(id, true), pending)
+  assert.deepEqual(owner.posts.at(-1), { route: route + 'unlock', body: { lease: original.lease } })
+  assert.equal((await peer.repo.getState()).todos[0].lock.mine, true)
+
+  await owner.model.editTitle()
+  await owner.model.save()
+  assert.deepEqual(lastTitleRequest(owner, route), original)
+  assert.equal(owner.repo.draft(id, true), undefined)
+  assert.equal(owner.model.page, 'detail')
+  const current = (await peer.repo.getState()).todos[0]
+  assert.equal(current.title, 'Committed title')
+  assert.equal(current.titleVersion, original.version + 1)
+  assert.equal(current.lock.mine, true)
+  await peer.repo.post(route + 'renew', { lease: peerLease })
+  await peer.model.leaveDraft(true)
+})
+
+test('a lock reply without titleVersion releases its lease on both opening and recovery', todoIntegration, async (t) => {
+  const { owner, peer, id, route } = await setup(t)
+  assert.equal(owner.model.current().titleVersion, 1)
+  owner.repo.legacy = true
+  await owner.model.editTitle()
+  assert.equal(owner.model.page, 'detail')
+  assert.equal(owner.repo.draft(id, true), undefined)
+  assert.equal(owner.model.current().titleVersion, undefined)
+  assert.match(owner.model.error, /不支持编辑标题/)
+  assert.equal((await peer.repo.getState()).todos[0].lock, null)
+
+  owner.repo.legacy = false
+  await owner.model.editTitle()
+  owner.model.changeText('Draft during rollback')
+  const previous = owner.repo.draft(id, true)
+  await owner.repo.post(route + 'unlock', { lease: previous.lease })
+  owner.repo.legacy = true
+  await owner.model.save()
+  assert.match(owner.model.error, /不支持编辑标题/)
+  assert.deepEqual(owner.repo.draft(id, true), { ...previous, lease: '' })
+  assert.equal((await peer.repo.getState()).todos[0].lock, null)
+})
+
+test('one session edits the title and the other can take over after cancellation', todoIntegration, async (t) => {
+  const { owner, peer } = await setup(t)
+  await Promise.all([owner.model.editTitle(), peer.model.editTitle()])
+  const [first, second] = owner.model.page === 'editor' ? [owner, peer] : [peer, owner]
+  assert.equal(first.model.page, 'editor')
+  assert.equal(second.model.page, 'detail')
+  assert.match(second.model.error, /正在编辑/)
+  await first.model.leaveDraft(true)
+  await second.model.editTitle()
+  assert.equal(second.model.page, 'editor')
+  second.model.changeText('Second session')
+  await second.model.save()
+  assert.equal((await first.repo.getState()).todos[0].title, 'Second session')
+  assert.equal((await first.repo.getState()).todos[0].lock, null)
+})
+
+test('deletion uses the creator of each record', todoIntegration, async (t) => {
+  const { owner, peer, route } = await setup(t)
+  await peer.model.start()
+  peer.model.changeText('Peer entry')
+  await peer.model.save()
+  const todo = peer.model.current()
+  const record = todo.items[0]
+  assert.equal(peer.model.collaborators(todo), 'Owner')
+  assert.equal(peer.model.canDelete(record.creatorId), true)
+  assert.equal(owner.model.canDelete(record.creatorId), false)
+  await owner.model.delete(todo, record)
+  assert.equal((await owner.repo.getState()).todos[0].items.length, 1)
+  await assert.rejects(owner.repo.post(route + 'delete-item',
+    { itemId: record.id, requestId: randomUUID() }), { status: 403 })
+  await assert.rejects(peer.repo.post(route + 'delete', { requestId: randomUUID() }), { status: 403 })
+  await peer.model.delete(todo, record)
+  assert.deepEqual(peer.model.current().items, [])
+  await owner.model.delete(todo)
+  assert.deepEqual((await peer.repo.getState()).todos, [])
+})
+
+test('profile edits are committed only on success and survive login', profileIntegration, async (t) => {
+  const { owner, peer } = await setup(t)
+  const { model, repo, posts } = owner
+  await model.openAccount()
+  const original = structuredClone(model.profile)
+  assert.equal(original.name, 'Owner')
+  assert.equal(original.avatar, null)
+  assert.equal(original.gender, null)
+  model.editProfile()
+  model.profileName = 'Discarded'
+  model.cancelProfile()
+  assert.deepEqual(model.profile, original)
+  assert.equal(posts.some((post) => post.route === '/me'), false)
+
+  model.editProfile()
+  model.profileName = 'Updated'
+  model.profileGender = 'female'
+  model.profileAvatar = 'data:image/png;base64,invalid'
+  await model.saveProfile()
+  assert.equal(model.page, 'profile')
+  assert.notEqual(model.error, '')
+  assert.deepEqual(model.profile, original)
+  assert.deepEqual((await repo.getProfile()).user, original)
+
+  const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRNgAAAAASUVORK5CYII='
+  model.profileAvatar = avatar
+  await model.saveProfile()
+  const updated = { id: original.id, name: 'Updated', avatar, gender: 'female' }
+  assert.equal(model.page, 'account', model.error)
+  assert.deepEqual(model.profile, updated)
+  await assert.rejects(peer.repo.updateProfile({ userId: original.id, name: 'Overwrite' }), { status: 400 })
+  await model.logout()
+  assert.equal(model.profile, undefined)
+  repo.session = await repo.post('/login', { username: 'Owner', password: 'test-password' })
+  const relogged = new TodoListModel(repo)
+  await relogged.openAccount()
+  assert.deepEqual(relogged.profile, updated)
+})

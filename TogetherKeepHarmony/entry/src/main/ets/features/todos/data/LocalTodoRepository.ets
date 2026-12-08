@@ -5,7 +5,8 @@ import { http } from '@kit.NetworkKit'
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { buffer, util } from '@kit.ArkTS'
-import { Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, Todo, TodoRepository } from '../domain/TodoRepository'
+import { Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, TITLE_DRAFT_KEY, Todo, TodoRepository } from '../domain/TodoRepository'
+import { ProfileReply, ProfileUpdate } from '../domain/TodoRepository'
 
 export class LocalTodoRepository implements TodoRepository {
   private readonly filesDir: string
@@ -57,16 +58,16 @@ export class LocalTodoRepository implements TodoRepository {
     }
     this.session = undefined
   }
-  private async request<T>(path: string, body?: Payload): Promise<T> {
+  private async request<T>(path: string, method: http.RequestMethod, body?: string): Promise<T> {
     const client = http.createHttp()
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (this.session) headers['Authorization'] = 'Bearer ' + this.session.token
       const options: http.HttpRequestOptions = {
-        method: body === undefined ? http.RequestMethod.GET : http.RequestMethod.POST,
+        method: method,
         header: headers, connectTimeout: 5000, readTimeout: 8000, usingCache: false,
         expectDataType: http.HttpDataType.STRING,
-        extraData: body === undefined ? undefined : JSON.stringify(body)
+        extraData: body
       }
       const response = await client.request(this.endpoint + path, options)
       const content = response.result as string
@@ -78,8 +79,14 @@ export class LocalTodoRepository implements TodoRepository {
       return JSON.parse(content) as T
     } finally { client.destroy() }
   }
-  getState(): Promise<Snapshot> { return this.request<Snapshot>('/state') }
-  post<T>(path: string, body: Payload): Promise<T> { return this.request<T>(path, body) }
+  getState(): Promise<Snapshot> { return this.request<Snapshot>('/state', http.RequestMethod.GET) }
+  getProfile(): Promise<ProfileReply> { return this.request<ProfileReply>('/me', http.RequestMethod.GET) }
+  updateProfile(update: ProfileUpdate): Promise<ProfileReply> {
+    return this.request<ProfileReply>('/me', http.RequestMethod.PATCH, JSON.stringify(update))
+  }
+  post<T>(path: string, body: Payload): Promise<T> {
+    return this.request<T>(path, http.RequestMethod.POST, JSON.stringify(body))
+  }
   private file(name: string): string {
     if (!this.session) throw new Error('请先登录')
     const identity = new util.TextEncoder().encodeInto(JSON.stringify([this.endpoint, this.session.user.id]))
@@ -114,15 +121,18 @@ export class LocalTodoRepository implements TodoRepository {
     return fs.accessSync(file) ? JSON.parse(fs.readTextSync(file)) as Todo[] : []
   }
   storeCache(todos: Todo[]): void { this.writeFile(this.file('cache'), JSON.stringify(todos)) }
-  draft(todoId: string): Draft | undefined {
-    const file = this.file('draft-' + encodeURIComponent(todoId))
+  private draftFile(todoId: string, title: boolean): string {
+    return this.file((title ? 'title-draft-' : 'draft-') + encodeURIComponent(todoId))
+  }
+  draft(todoId: string, title: boolean = false): Draft | undefined {
+    const file = this.draftFile(todoId, title)
     return fs.accessSync(file) ? JSON.parse(fs.readTextSync(file)) as Draft : undefined
   }
   storeDraft(draft: Draft): void {
-    this.writeFile(this.file('draft-' + encodeURIComponent(draft.todoId)), JSON.stringify(draft))
+    this.writeFile(this.draftFile(draft.todoId, draft.itemId === TITLE_DRAFT_KEY), JSON.stringify(draft))
   }
-  discardDraft(todoId: string): void {
-    const file = this.file('draft-' + encodeURIComponent(todoId))
+  discardDraft(todoId: string, title: boolean = false): void {
+    const file = this.draftFile(todoId, title)
     if (fs.accessSync(file)) fs.unlinkSync(file)
   }
   viewMode(): string { return this.storage.getSync('view-mode','cards') as string }

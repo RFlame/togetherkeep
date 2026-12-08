@@ -20,6 +20,12 @@ hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-dae
 
 默认产物为 `entry/build/default/outputs/default/entry-default-unsigned.hap`。真机运行需要在 DevEco Studio 中配置项目签名。对外部署服务时可在登录页使用 HTTPS 地址。
 
+## 标题和个人资料
+
+- 在 Todo 详情选择「编辑标题」。编辑使用与事项相同的协作锁。保存或取消会释放锁，断线后锁自动过期，草稿保留在本机。删除入口分别显示给 Todo 和事项的创建者。创建者不明的历史事项没有单独删除入口。
+- 从面板的「账号」查看个人资料，或选择「编辑个人资料」修改姓名、头像和性别。头像接受不超过 256 KiB 的 JPEG 或 PNG，登录继续使用原用户名。
+- 运行联测前，将 `TOGETHERKEEP_SERVICE` 设为待测后端提交中的 `service/server.py`，将 `DEVECO_SDK_HOME` 设为 DevEco 的 SDK 目录。Todo 联测运行 `node --test TogetherKeepHarmony/tests/title-lease.test.cjs`。个人资料联测另设 `TOGETHERKEEP_PROFILE_TEST=1`，运行 `node --test --test-name-pattern="profile edits" TogetherKeepHarmony/tests/title-lease.test.cjs`。可用 `PYTHON` 指定 Python 路径。
+
 ## 记录与协作
 
 - 从「新建」创建私人 Todo，在详情页点「添加事项」，输入多行后点「完成」保存一条记录。点圆圈可切换事项完成状态。
