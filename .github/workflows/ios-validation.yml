@@ -56,7 +56,7 @@ jobs:
           git -C "$RUNNER_TEMP/test-backend" rev-parse HEAD | tee "$evidence/backend-sha.txt"
           python3 -u "$RUNNER_TEMP/test-backend/service/server.py" --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health
           simulator=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -74,17 +74,27 @@ jobs:
           xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination "id=$simulator" -parallel-testing-enabled NO \
             -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:TogetherKeepiOSUITests/CollaborationTests/$UI_TEST" \
-            CODE_SIGNING_ALLOWED=NO test | tee "$evidence/xcodebuild.log"
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test | tee "$evidence/xcodebuild.log"
       - name: Export screenshots
         if: always()
         run: |
           evidence="$RUNNER_TEMP/ios-evidence"
           if [[ -d "$evidence/smoke.xcresult" ]]; then
+            xcrun xcresulttool get test-results summary --path "$evidence/smoke.xcresult" | tee "$evidence/test-summary.json"
             xcrun xcresulttool export attachments --path "$evidence/smoke.xcresult" --output-path "$evidence/screenshots"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
-          path: ${{ runner.temp }}/ios-evidence
+          path: |
+            ${{ runner.temp }}/ios-evidence
+            !${{ runner.temp }}/ios-evidence/smoke.xcresult
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xcresult-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/ios-evidence/smoke.xcresult
+          if-no-files-found: ignore
           retention-days: 14

@@ -26,7 +26,7 @@ final class CollaborationTests: XCTestCase {
         let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
 
         let app = launchApp()
-        login(app, username: guestName)
+        try login(app, username: guestName)
         XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
@@ -95,7 +95,7 @@ final class CollaborationTests: XCTestCase {
 
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
         logout(app)
-        login(app, username: ownerName)
+        try login(app, username: ownerName)
         XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
         savedCard.tap()
         XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
@@ -119,7 +119,7 @@ final class CollaborationTests: XCTestCase {
         _ = try await request("/me", token: token, method: "PATCH", body: ["avatar": avatar])
 
         let app = launchApp()
-        login(app, username: username)
+        try login(app, username: username)
         openProfile(app)
         app.textFields["姓名"].tap()
         app.textFields["姓名"].typeText(" Cancelled")
@@ -161,7 +161,7 @@ final class CollaborationTests: XCTestCase {
         let protected = try await profile(token)
         XCTAssertEqual(protected["name"] as? String, username + " Saved")
         logout(app)
-        login(app, username: username)
+        try login(app, username: username)
         openProfile(app)
         XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
         XCTAssertTrue(app.buttons["性别"].label.contains("女") || (app.buttons["性别"].value as? String) == "女")
@@ -177,7 +177,7 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func login(_ app: XCUIApplication, username: String) {
+    private func login(_ app: XCUIApplication, username: String) throws {
         let address = app.textFields["服务地址"]
         XCTAssertTrue(address.waitForExistence(timeout: 8))
         address.tap()
@@ -190,8 +190,14 @@ final class CollaborationTests: XCTestCase {
         app.secureTextFields["密码"].tap()
         app.secureTextFields["密码"].typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.buttons["board.account"].waitForExistence(timeout: 10))
+        guard app.buttons["board.account"].waitForExistence(timeout: 15) else {
+            screenshot("login-failure")
+            XCTFail("Unable to open the board after login. UI hierarchy:\n\(app.debugDescription)")
+            throw SmokeError.loginFailed
+        }
     }
+
+    private enum SmokeError: Error { case loginFailed }
 
     @MainActor
     private func launchApp() -> XCUIApplication {

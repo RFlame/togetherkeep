@@ -18,7 +18,6 @@ struct ProfileAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .accessibilityHidden(true)
     }
 }
 
@@ -44,7 +43,7 @@ struct ProfileScreen: View {
         Form {
             Section("头像") {
                 HStack {
-                    ProfileAvatar(value: avatar, size: 52)
+                    ProfileAvatar(value: avatar, size: 52).accessibilityHidden(true)
                     PhotosPicker("选择照片", selection: $photo, matching: .images)
                     if loadingPhoto { ProgressView() }
                 }
