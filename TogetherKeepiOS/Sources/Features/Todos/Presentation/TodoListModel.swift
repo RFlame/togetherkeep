@@ -6,11 +6,12 @@ enum BoardFilter: String, CaseIterable {
 }
 
 enum TodoSheet: Identifiable, Equatable {
-    case create, join, members(String), editor(String), read(String, String)
+    case create, join, profile, members(String), editor(String), read(String, String)
     var id: String {
         switch self {
         case .create: return "create"
         case .join: return "join"
+        case .profile: return "profile"
         case .members(let id): return "members-" + id
         case .editor(let key): return "editor-" + key
         case .read(let todo, let item): return "read-" + todo + "/" + item
@@ -29,7 +30,7 @@ final class TodoListModel {
     private var refreshSerial = 0
     private var lastAppliedRefresh = 0
     private var sessionGeneration = 0
-    var conflict: TodoItem?
+    var conflict: (text: String, version: Int)?
     var filter = BoardFilter.all
     var sheet: TodoSheet?
     var path: [String] = []
@@ -103,6 +104,7 @@ final class TodoListModel {
     }
 
     func observe() async {
+        await loadProfile()
         while account != nil && !Task.isCancelled {
             await refresh()
             if Task.isCancelled { return }
@@ -120,6 +122,14 @@ final class TodoListModel {
         }
     }
 
+    private func loadProfile() async {
+        let generation = sessionGeneration
+        let serial = lastAppliedRefresh
+        guard !busy, let profile = try? await repository.profile(), !Task.isCancelled, !busy,
+              generation == sessionGeneration, serial == lastAppliedRefresh, account?.id == profile.id else { return }
+        account = profile
+    }
+
     func refresh() async {
         guard account != nil else { return }
         refreshSerial += 1
@@ -130,6 +140,9 @@ final class TodoListModel {
             guard !Task.isCancelled, serial > lastAppliedRefresh, generation == sessionGeneration else { return }
             lastAppliedRefresh = serial
             syncMessage = nil
+            if let account, latest.user.id == account.id, latest.user.name != account.name {
+                self.account = Member(id: account.id, name: latest.user.name, avatar: account.avatar, gender: account.gender)
+            }
             if latest.todos != todos {
                 todos = latest.todos
                 repository.cache(todos)
@@ -139,6 +152,26 @@ final class TodoListModel {
             guard !Task.isCancelled, serial == refreshSerial, generation == sessionGeneration else { return }
             if let failure = error as? ServiceError, failure.status == 401 { handle(error) }
             else { syncMessage = "等待同步 · 正在重试" }
+        }
+    }
+
+    func openProfile() async {
+        await perform {
+            let profile = try await repository.profile()
+            guard account?.id == profile.id else { return }
+            account = profile
+            sheet = .profile
+        }
+    }
+
+    func saveProfile(name: String, avatar: String?, gender: String?) async {
+        await perform {
+            let saved = try await repository.updateProfile(name: name, avatar: avatar, gender: gender)
+            guard account?.id == saved.id else { return }
+            lastAppliedRefresh = refreshSerial
+            account = saved
+            sheet = nil
+            await refresh()
         }
     }
 
@@ -166,6 +199,33 @@ final class TodoListModel {
         await perform { try await repository.remove(member, from: todo); await refresh() }
     }
 
+    func canDelete(_ creator: String?) -> Bool {
+        guard let creator, !creator.isEmpty else { return false }
+        return creator == account?.id
+    }
+
+    func delete(_ todo: Todo, item: TodoItem?) async {
+        await perform {
+            guard canDelete(item == nil ? todo.ownerId : item?.creatorId) else { return }
+            do { try await repository.delete(todo.id, item: item?.id) }
+            catch { await refresh(); throw error }
+            lastAppliedRefresh = refreshSerial
+            if let item {
+                if let index = todos.firstIndex(where: { $0.id == todo.id }) {
+                    todos[index].items.removeAll { $0.id == item.id }
+                }
+                draftMap.removeValue(forKey: Draft.key(todo.id, item.id))
+            } else {
+                todos.removeAll { $0.id == todo.id }
+                draftMap = draftMap.filter { $0.value.todoId != todo.id }
+                if path.last == todo.id { path.removeLast() }
+            }
+            repository.cache(todos)
+            repository.store(draftMap)
+            await refresh()
+        }
+    }
+
     func toggle(_ todo: Todo, _ item: TodoItem) async {
         await perform {
             guard !todo.readOnly else { return }
@@ -187,21 +247,30 @@ final class TodoListModel {
     }
 
     func open(_ todo: Todo, item: TodoItem?) async {
+        await open(todo, key: item?.id)
+    }
+
+    func editTitle(_ todo: Todo) async {
+        await open(todo, key: Draft.titleKey)
+    }
+
+    private func open(_ todo: Todo, key itemId: String?) async {
         await perform {
             conflict = nil
             lease = nil
-            let key = Draft.key(todo.id, item?.id)
+            let key = Draft.key(todo.id, itemId)
             if let saved = draftMap[key], saved.submitted {
                 sheet = .editor(key)
                 return
             }
-            var entry = draftMap[key] ?? Draft(todoId: todo.id, itemId: item?.id, version: item?.version, text: item?.text ?? "")
-            if let item {
-                if todo.readOnly { sheet = .read(todo.id, item.id); return }
+            var entry = draftMap[key] ?? Draft(todoId: todo.id, itemId: itemId, text: "")
+            if let itemId {
+                if !entry.isTitle && todo.readOnly { sheet = .read(todo.id, itemId); return }
                 do { try await acquire(for: &entry, openingCleanItem: draftMap[key] == nil) }
                 catch let failure as ServiceError where failure.status == 423 {
                     await refresh()
-                    sheet = .read(todo.id, item.id)
+                    if entry.isTitle { throw failure }
+                    if self.todo(todo.id) != nil { sheet = .read(todo.id, itemId) }
                     return
                 }
             }
@@ -212,9 +281,16 @@ final class TodoListModel {
 
     private func acquire(for entry: inout Draft, openingCleanItem: Bool = false) async throws {
         let receipt = try await repository.acquire(entry.todoId)
-        guard let latest = receipt.todo.items.first(where: { $0.id == entry.itemId }) else {
+        lastAppliedRefresh = refreshSerial
+        let latest: (text: String, version: Int)?
+        if entry.isTitle {
+            latest = receipt.todo.titleVersion.map { (receipt.todo.title, $0) }
+        } else {
+            latest = receipt.todo.items.first(where: { $0.id == entry.itemId }).map { ($0.text, $0.version) }
+        }
+        guard let latest else {
             try? await repository.release(entry.todoId, lease: receipt.lease)
-            throw ServiceError(status: 404, message: "这条事项已不存在")
+            throw ServiceError(status: 404, message: entry.isTitle ? "当前服务尚不支持编辑标题" : "这条事项已不存在")
         }
         lease = receipt.lease
         renewAt = Date().addingTimeInterval(20)
@@ -252,10 +328,11 @@ final class TodoListModel {
             do { try await repository.submit(entry) }
             catch {
                 if let failure = error as? ServiceError, (400..<500).contains(failure.status) {
+                    let attemptedLease = entry.submittedLease
                     entry.submitted = false
                     entry.submittedLease = nil
                     if [403, 409, 423].contains(failure.status) {
-                        if let held = lease { try? await repository.release(entry.todoId, lease: held) }
+                        if let held = lease ?? attemptedLease { try? await repository.release(entry.todoId, lease: held) }
                         lease = nil
                     }
                     store(entry)
@@ -273,13 +350,13 @@ final class TodoListModel {
     func leave(keepingDraft: Bool) async {
         await perform {
             guard let entry = draft else { closeEditor(); return }
-            let held = lease
+            let held = lease ?? entry.submittedLease
             if !keepingDraft && !entry.submitted {
                 draftMap.removeValue(forKey: entry.id)
                 repository.store(draftMap)
             }
-            closeEditor()
             if let held { try? await repository.release(entry.todoId, lease: held) }
+            closeEditor()
             await refresh()
         }
     }

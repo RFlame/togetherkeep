@@ -1,0 +1,78 @@
+name: iOS validation
+
+on:
+  pull_request:
+    paths:
+      - 'TogetherKeepiOS/**'
+      - '.github/workflows/ios-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TODO_BACKEND_SHA: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Record versions and run model tests
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-evidence"
+          {
+            git rev-parse HEAD
+            xcodebuild -version
+            xcrun simctl list devices available
+          } | tee "$RUNNER_TEMP/ios-evidence/environment.txt"
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift \
+            TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
+            -o "$RUNNER_TEMP/ios-model-tests"
+          "$RUNNER_TEMP/ios-model-tests" | tee "$RUNNER_TEMP/ios-evidence/model-tests.log"
+      - name: Build and run collaboration smoke test
+        shell: bash
+        run: |
+          evidence="$RUNNER_TEMP/ios-evidence"
+          git fetch --no-tags --depth=1 origin "$TODO_BACKEND_SHA"
+          git worktree add --detach "$RUNNER_TEMP/todo-backend" "$TODO_BACKEND_SHA"
+          git -C "$RUNNER_TEMP/todo-backend" rev-parse HEAD | tee "$evidence/todo-backend-sha.txt"
+          python3 -u "$RUNNER_TEMP/todo-backend/service/server.py" --db "$RUNNER_TEMP/todo.sqlite3" > "$evidence/todo-backend.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health
+          simulator=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in reversed(runtimes):
+              for device in runtimes[runtime]:
+                  if runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit()
+          sys.exit("No iPhone simulator available")
+          ')
+          printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
+          xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
+            -destination "id=$simulator" -parallel-testing-enabled NO \
+            -resultBundlePath "$evidence/todo.xcresult" -only-testing:TogetherKeepiOSUITests/CollaborationTests/testTodoCollaboration \
+            CODE_SIGNING_ALLOWED=NO test | tee "$evidence/todo-xcodebuild.log"
+      - name: Export screenshots
+        if: always()
+        run: |
+          evidence="$RUNNER_TEMP/ios-evidence"
+          if [[ -d "$evidence/todo.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$evidence/todo.xcresult" --output-path "$evidence/todo-screenshots"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-validation-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/ios-evidence
+          retention-days: 14

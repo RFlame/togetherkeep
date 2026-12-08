@@ -125,10 +125,15 @@ private final class TestRepository: TodoRepository {
     func store(_ drafts: [String: Draft]) { fatalError("Unexpected draft write") }
     func signIn(username: String, password: String, registering: Bool) async throws { fatalError("Unexpected sign-in") }
     func signOut() { fatalError("Unexpected sign-out") }
+    func profile() async throws -> Member { TodoDisplayOrderTests.owner }
+    func updateProfile(name: String, avatar: String?, gender: String?) async throws -> Member {
+        fatalError("Unexpected profile update")
+    }
     func create(_ title: String) async throws -> String { fatalError("Unexpected create") }
     func join(_ code: String) async throws -> String { fatalError("Unexpected join") }
     func invite(_ todo: String) async throws -> String { fatalError("Unexpected invite") }
     func remove(_ member: String, from todo: String) async throws { fatalError("Unexpected member removal") }
+    func delete(_ todo: String, item: String?) async throws { fatalError("Unexpected deletion") }
     func acquire(_ todo: String) async throws -> Lease { fatalError("Unexpected lock acquisition") }
     func renew(_ todo: String, lease: String) async throws { fatalError("Unexpected lock renewal") }
     func release(_ todo: String, lease: String) async throws { fatalError("Unexpected lock release") }

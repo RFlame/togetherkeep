@@ -68,7 +68,9 @@ final class ServiceTodoRepository: TodoRepository {
         pendingCreation = nil
     }
 
-    private func request<T: Decodable>(_ path: String, body: [String: Any]? = nil, authenticated: Bool = true) async throws -> T {
+    private func request<T: Decodable>(
+        _ path: String, body: [String: Any]? = nil, authenticated: Bool = true, method: String = "POST"
+    ) async throws -> T {
         guard let base = URL(string: endpoint), ["http", "https"].contains(base.scheme?.lowercased()), base.host != nil,
               base.user == nil, base.password == nil, base.query == nil, base.fragment == nil else {
             throw ServiceError(status: 0, message: "请输入有效的 HTTP 或 HTTPS 服务地址")
@@ -80,7 +82,7 @@ final class ServiceTodoRepository: TodoRepository {
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
         if let body {
-            request.httpMethod = "POST"
+            request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
@@ -91,6 +93,19 @@ final class ServiceTodoRepository: TodoRepository {
             throw ServiceError(status: status, message: json?["error"] as? String ?? "服务返回错误（\(status)）")
         }
         return try decoder.decode(T.self, from: data)
+    }
+
+    func profile() async throws -> Member {
+        let response: ProfileResponse = try await request("/me")
+        return response.user
+    }
+
+    func updateProfile(name: String, avatar: String?, gender: String?) async throws -> Member {
+        let response: ProfileResponse = try await request(
+            "/me", body: ["name": name, "avatar": avatar as Any? ?? NSNull(), "gender": gender as Any? ?? NSNull()],
+            method: "PATCH"
+        )
+        return response.user
     }
 
     func snapshot() async throws -> BoardState { try await request("/state") }
@@ -117,6 +132,13 @@ final class ServiceTodoRepository: TodoRepository {
         let _: Acknowledged = try await request("/todos/\(todo)/remove-member", body: ["userId": member])
     }
 
+    func delete(_ todo: String, item: String?) async throws {
+        let action = item == nil ? "delete" : "delete-item"
+        var body = ["requestId": "\(action):\(todo):\(item ?? "")"]
+        body["itemId"] = item
+        let _: Acknowledged = try await request("/todos/\(todo)/\(action)", body: body)
+    }
+
     func acquire(_ todo: String) async throws -> Lease { try await request("/todos/\(todo)/lock", body: [:]) }
 
     func renew(_ todo: String, lease: String) async throws {
@@ -132,15 +154,16 @@ final class ServiceTodoRepository: TodoRepository {
     }
 
     func submit(_ draft: Draft) async throws {
-        var body: [String: Any] = ["text": draft.text, "requestId": draft.requestId]
+        var body: [String: Any] = [draft.isTitle ? "title" : "text": draft.text, "requestId": draft.requestId]
         if let itemId = draft.itemId {
             guard let lease = draft.submittedLease, let version = draft.version else {
                 throw ServiceError(status: 409, message: "请重新获取编辑权限")
             }
-            body["itemId"] = itemId
+            if !draft.isTitle { body["itemId"] = itemId }
             body["lease"] = lease
             body["version"] = version
-            let _: Acknowledged = try await request("/todos/\(draft.todoId)/edit", body: body)
+            let action = draft.isTitle ? "edit-title" : "edit"
+            let _: Acknowledged = try await request("/todos/\(draft.todoId)/\(action)", body: body)
         } else {
             let _: ItemID = try await request("/todos/\(draft.todoId)/items", body: body)
         }

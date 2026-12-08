@@ -34,7 +34,7 @@ struct TodoListScreen: View {
                                     Button("新建 Todo") { model.sheet = .create }
                                 }.padding(.top, 40)
                             } else if cards {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 10)], alignment: .leading, spacing: 10) {
+                                TodoWaterfall {
                                     ForEach(model.visibleTodos) { BoardCard(model: model, todo: $0) }
                                 }
                             } else {
@@ -62,16 +62,17 @@ struct TodoListScreen: View {
                     }
                     .refreshable { await model.refresh() }
                     .background(paper)
-                    .navigationTitle("Todo 面板")
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             Menu {
-                                Text(account.name)
+                                Button("个人资料", systemImage: "person.crop.circle") { Task { await model.openProfile() } }
                                 Button("用邀请码加入", systemImage: "person.badge.plus") { model.error = nil; model.sheet = .join }
                                 Button("退出登录", role: .destructive) { model.signOut() }
-                            } label: { Image(systemName: "person.crop.circle") }
+                            } label: { ProfileAvatar(value: account.avatar, size: 24) }
                             .disabled(model.busy)
                             .accessibilityLabel("账户与加入协作")
+                            .accessibilityIdentifier("board.account")
                         }
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("新建 Todo", systemImage: "plus") { model.error = nil; model.sheet = .create }
@@ -87,6 +88,8 @@ struct TodoListScreen: View {
                         switch sheet {
                         case .create: TodoInput(model: model, joining: false)
                         case .join: TodoInput(model: model, joining: true)
+                        case .profile:
+                            if let profile = model.account { ProfileScreen(model: model, profile: profile) }
                         case .members(let id): MembersScreen(model: model, id: id)
                         case .editor: EditorScreen(model: model).interactiveDismissDisabled()
                         case .read(let id, let itemId): ReadScreen(model: model, id: id, itemId: itemId)
@@ -103,6 +106,38 @@ struct TodoListScreen: View {
         .task(id: phase == .active ? model.account?.id : nil) {
             guard phase == .active, model.account != nil else { return }
             await model.observe()
+        }
+    }
+}
+
+private struct TodoWaterfall: Layout {
+    private let minimumWidth: CGFloat = 146
+    private let spacing: CGFloat = 10
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (height: CGFloat, positions: [CGPoint], columnWidth: CGFloat) {
+        let columns = max(1, Int((width + spacing) / (minimumWidth + spacing)))
+        let columnWidth = max(0, (width - CGFloat(columns - 1) * spacing) / CGFloat(columns))
+        let proposal = ProposedViewSize(width: columnWidth, height: nil)
+        var heights = Array(repeating: CGFloat.zero, count: columns)
+        let positions = subviews.map { card in
+            let column = heights.indices.min { heights[$0] < heights[$1] } ?? 0
+            let origin = CGPoint(x: CGFloat(column) * (columnWidth + spacing), y: heights[column])
+            heights[column] += card.sizeThatFits(proposal).height + spacing
+            return origin
+        }
+        return (max(0, (heights.max() ?? 0) - spacing), positions, columnWidth)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? minimumWidth
+        return CGSize(width: width, height: arrange(width: width, subviews: subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let layout = arrange(width: bounds.width, subviews: subviews)
+        for (card, origin) in zip(subviews, layout.positions) {
+            card.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                       anchor: .topLeading, proposal: ProposedViewSize(width: layout.columnWidth, height: nil))
         }
     }
 }
@@ -174,9 +209,13 @@ private struct BoardCard: View {
                     }
                     Text(todo.title).font(.headline).lineLimit(2)
                     membership(todo)
+                    let collaborators = todo.collaborators(viewer: model.account?.id)
+                    if !collaborators.isEmpty {
+                        Text("协作人 · " + collaborators).font(.caption).foregroundStyle(.secondary)
+                    }
                     CreationTime(createdAt: todo.createdAt)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).padding(.bottom, 6)
+            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title).padding(.bottom, 6)
             Divider()
             if todo.items.isEmpty {
                 Text("暂无事项").font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -199,9 +238,8 @@ private struct BoardCard: View {
                 NavigationLink("查看全部 \(todo.items.count) 项", value: todo.id).font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
             }
-            Spacer(minLength: 0)
         }
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(12).frame(maxWidth: .infinity, alignment: .topLeading)
         .background(surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.18)) }
     }
@@ -210,6 +248,8 @@ private struct BoardCard: View {
 private struct DetailScreen: View {
     let model: TodoListModel
     let id: String
+    @State private var deletingTodo = false
+    @State private var deletingItem: TodoItem?
 
     var body: some View {
         if let todo = model.todo(id) { detail(todo) }
@@ -247,6 +287,13 @@ private struct DetailScreen: View {
                                 Image(systemName: todo.readOnly ? "lock" : "chevron.right").font(.caption).foregroundStyle(.secondary)
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }.disabled(model.busy)
+                        if model.canDelete(item.creatorId) {
+                            Button(role: .destructive) { deletingItem = item } label: {
+                                Label("删除事项", systemImage: "trash").labelStyle(.iconOnly)
+                                    .frame(minWidth: 44, minHeight: 44)
+                            }.accessibilityIdentifier("todo.deleteItem." + item.title)
+                                .disabled(model.busy || todo.readOnly)
+                        }
                     }.buttonStyle(.plain)
                     Divider()
                 }
@@ -262,7 +309,31 @@ private struct DetailScreen: View {
                     model.invitation = nil; model.error = nil; model.sheet = .members(todo.id)
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                if todo.titleVersion != nil {
+                    Menu {
+                        Button("编辑标题", systemImage: "pencil") { Task { await model.editTitle(todo) } }
+                        if model.canDelete(todo.ownerId) {
+                            Button(role: .destructive) { deletingTodo = true } label: {
+                                Label("删除 Todo", systemImage: "trash")
+                            }.disabled(todo.readOnly)
+                        }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("Todo 操作")
+                    .disabled(model.busy)
+                }
+            }
         }
+        .confirmationDialog("删除此 Todo？", isPresented: $deletingTodo, titleVisibility: .visible) {
+            Button("删除 Todo", role: .destructive) { Task { await model.delete(todo, item: nil) } }
+            Button("取消", role: .cancel) {}
+        } message: { Text("此 Todo、其中的事项和协作邀请将一并删除。") }
+        .confirmationDialog("删除此事项？", isPresented: Binding(
+            get: { deletingItem != nil }, set: { if !$0 { deletingItem = nil } }
+        ), titleVisibility: .visible, presenting: deletingItem) { item in
+            Button("删除事项", role: .destructive) { Task { await model.delete(todo, item: item) } }
+            Button("取消", role: .cancel) {}
+        } message: { item in Text(item.title) }
         .safeAreaInset(edge: .bottom) {
             Button { Task { await model.open(todo, item: nil) } } label: {
                 Label(todo.readOnly ? "写一条草稿" : "添加事项", systemImage: "plus")
@@ -441,7 +512,7 @@ private struct EditorScreen: View {
                     Divider()
                     if let latest = model.conflict {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("这条事项已有新版本").font(.headline)
+                            Text(entry.isTitle ? "标题已有新版本" : "这条事项已有新版本").font(.headline)
                             ScrollView { Text(latest.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
                                 .frame(maxHeight: 110)
                             Button("确认按下方草稿保存") { model.acceptMerge() }.font(.subheadline.bold())
@@ -453,19 +524,27 @@ private struct EditorScreen: View {
                     } else if let lock = todo.lock, !lock.mine {
                         Text(lock.name + "正在编辑，草稿已保留。").font(.caption).foregroundStyle(ochre)
                     }
-                    ZStack(alignment: .topLeading) {
-                        if entry.text.isEmpty { Text("写下你要做的事…").foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5) }
-                        TextEditor(text: Binding(get: { model.draft?.text ?? "" }, set: model.changeText))
-                            .focused($focused).scrollContentBackground(.hidden)
-                            .disabled(model.busy || entry.submitted)
-                            .accessibilityLabel("事项正文")
+                    if entry.isTitle {
+                        TextField("Todo 标题", text: Binding(get: { model.draft?.text ?? "" }, set: { value in
+                            if value.unicodeScalars.count <= 120 { model.changeText(value) }
+                        }))
+                        .textFieldStyle(.roundedBorder).focused($focused).disabled(model.busy || entry.submitted)
+                    } else {
+                        ZStack(alignment: .topLeading) {
+                            if entry.text.isEmpty { Text("写下你要做的事…").foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5) }
+                            TextEditor(text: Binding(get: { model.draft?.text ?? "" }, set: model.changeText))
+                                .focused($focused).scrollContentBackground(.hidden)
+                                .disabled(model.busy || entry.submitted)
+                                .accessibilityLabel("事项正文")
+                        }
                     }
                 }.padding().background(paper)
-                .navigationTitle(entry.itemId == nil ? "添加事项" : "编辑事项").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(entry.isTitle ? "编辑标题" : (entry.itemId == nil ? "添加事项" : "编辑事项"))
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("取消") {
-                            let savedText = todo.items.first(where: { $0.id == entry.itemId })?.text ?? ""
+                            let savedText = entry.isTitle ? todo.title : (todo.items.first(where: { $0.id == entry.itemId })?.text ?? "")
                             if entry.submitted || entry.text == savedText {
                                 Task { await model.leave(keepingDraft: entry.submitted) }
                             } else { confirmExit = true }
