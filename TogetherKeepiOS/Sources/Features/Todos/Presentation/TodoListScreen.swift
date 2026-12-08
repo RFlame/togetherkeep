@@ -11,7 +11,7 @@ struct TodoListScreen: View {
 
     var body: some View {
         Group {
-            if let account = model.account {
+            if model.account != nil {
                 NavigationStack(path: $model.path) {
                     ScrollView {
                         VStack(spacing: 16) {
@@ -70,12 +70,8 @@ struct TodoListScreen: View {
                                 Button("用邀请码加入", systemImage: "person.badge.plus") { model.error = nil; model.sheet = .join }
                                 Button("退出登录", role: .destructive) { model.signOut() }
                             } label: {
-                                Label {
-                                    Text("账户与加入协作")
-                                } icon: {
-                                    ProfileAvatar(value: account.avatar, size: 24)
-                                }
-                                .labelStyle(.iconOnly)
+                                Label("账户与加入协作", systemImage: "person.crop.circle")
+                                    .labelStyle(.iconOnly)
                             }
                             .disabled(model.busy)
                             .accessibilityLabel("账户与加入协作")

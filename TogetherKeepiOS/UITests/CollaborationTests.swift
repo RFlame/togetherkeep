@@ -58,6 +58,11 @@ final class CollaborationTests: XCTestCase {
 
         try editTitle(app)
         app.textFields["Todo 标题"].typeText(" updated")
+        // Keep the iOS editor in front past the original lease's expiry.
+        try await Task.sleep(for: .seconds(65))
+        _ = try await request(path + "/lock", token: owner, body: [:], status: 423)
+        XCTAssertTrue(app.textFields["Todo 标题"].exists)
+        screenshot("03-editor-held-after-initial-expiry")
         app.buttons["完成"].tap()
         try require(app.navigationBars[title + " updated"].waitForExistence(timeout: 10), "The saved title should appear")
         screenshot("03-saved-title")
