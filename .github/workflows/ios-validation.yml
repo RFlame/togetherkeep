@@ -12,7 +12,7 @@ permissions:
 jobs:
   ios:
     name: iOS / ${{ matrix.suite }}
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -23,7 +23,7 @@ jobs:
             test: testTodoCollaboration
           - suite: profile
             backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
-            test: testOwnProfile
+            test: testAvatarUpload testOwnProfile
           - suite: combined
             backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
             second_backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
@@ -97,10 +97,16 @@ jobs:
             xcrun simctl addmedia "$simulator" "$photo"
           fi
           tests=TogetherKeepiOSUITests/CollaborationTests
-          if [[ -n "$UI_TEST" ]]; then tests="$tests/$UI_TEST"; fi
+          if [[ -n "$UI_TEST" ]]; then
+            read -r -a cases <<< "$UI_TEST"
+            selection=()
+            for test_case in "${cases[@]}"; do selection+=("-only-testing:$tests/$test_case"); done
+          else
+            selection=("-only-testing:$tests")
+          fi
           xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination "id=$simulator" -parallel-testing-enabled NO \
-            -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:$tests" \
+            -resultBundlePath "$evidence/smoke.xcresult" "${selection[@]}" \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test | tee "$evidence/xcodebuild.log"
       - name: Export screenshots
         if: always()

@@ -206,7 +206,10 @@ final class CollaborationTests: XCTestCase {
         let genderPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "性别")).firstMatch
         try require(genderPicker.waitForExistence(timeout: 8), "The gender picker should exist")
         genderPicker.tap()
-        app.buttons["女"].tap()
+        let femaleRow = app.cells.containing(.button, identifier: "女").firstMatch
+        try require(femaleRow.waitForExistence(timeout: 8), "The female option should appear in the gender menu")
+        screenshot("profile-gender-menu")
+        try tapCenter(app, element: femaleRow)
         app.textFields["姓名"].tap()
         app.textFields["姓名"].typeText(" Saved")
         app.buttons["保存"].tap()
@@ -232,7 +235,18 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(genderPicker.label.contains("女") || (genderPicker.value as? String) == "女")
         XCTAssertFalse(app.buttons["移除头像"].exists)
         screenshot("profile-after-relogin")
+        app.buttons["取消"].tap()
+        try logout(app)
+    }
 
+    @MainActor
+    func testAvatarUpload() async throws {
+        continueAfterFailure = false
+        let username = "Avatar-\(UUID().uuidString.prefix(8))"
+        let token = try await register(username)
+        let app = launchApp()
+        try login(app, username: username)
+        try openProfile(app)
         app.buttons["选择照片"].tap()
         let photo = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Photo,")).firstMatch
@@ -336,9 +350,14 @@ final class CollaborationTests: XCTestCase {
     private func tapToolbarMenu(_ app: XCUIApplication, button: XCUIElement) throws {
         try require(button.waitForExistence(timeout: 8), "The toolbar menu should exist")
         // SwiftUI toolbar menus may expose bounds even when XCTest cannot resolve a hit point.
+        try tapCenter(app, element: button)
+    }
+
+    @MainActor
+    private func tapCenter(_ app: XCUIApplication, element: XCUIElement) throws {
         let window = app.windows.firstMatch
-        let frame = button.frame
-        try require(!frame.isEmpty && window.frame.contains(frame), "The toolbar menu should be on screen")
+        let frame = element.frame
+        try require(!frame.isEmpty && window.frame.contains(frame), "The control should be on screen")
         let center = CGVector(dx: frame.midX - window.frame.minX, dy: frame.midY - window.frame.minY)
         window.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
     }
