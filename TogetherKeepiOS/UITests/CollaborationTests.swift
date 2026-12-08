@@ -39,32 +39,32 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].exists)
         let ownerLock = try await request(path + "/lock", token: owner, body: [:])
         let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
-        app.buttons["Todo 操作"].tap()
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
         app.buttons["编辑标题"].tap()
         let busyMessage = app.staticTexts[ownerName + "正在编辑"]
-        XCTAssertTrue(busyMessage.waitForExistence(timeout: 8))
+        try require(busyMessage.waitForExistence(timeout: 8), "The competing lease should be reported")
         XCTAssertFalse(app.textFields["Todo 标题"].exists)
         screenshot("02-competing-title-lock")
 
         _ = try await request(path + "/unlock", token: owner, body: ["lease": ownerLease])
-        editTitle(app)
+        try editTitle(app)
         app.buttons["取消"].tap()
         XCTAssertTrue(app.buttons["Todo 操作"].waitForExistence(timeout: 8))
         let afterCancel = try await request(path + "/lock", token: owner, body: [:])
         let leaseAfterCancel = try XCTUnwrap(afterCancel["lease"] as? String)
         _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterCancel])
 
-        editTitle(app)
+        try editTitle(app)
         app.textFields["Todo 标题"].typeText(" updated")
         app.buttons["完成"].tap()
-        XCTAssertTrue(app.navigationBars[title + " updated"].waitForExistence(timeout: 10))
+        try require(app.navigationBars[title + " updated"].waitForExistence(timeout: 10), "The saved title should appear")
         screenshot("03-saved-title")
         let afterSave = try await request(path + "/lock", token: owner, body: [:])
         let leaseAfterSave = try XCTUnwrap(afterSave["lease"] as? String)
         _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterSave])
 
-        editTitle(app)
+        try editTitle(app)
         app.textFields["Todo 标题"].typeText(" unsaved")
         app.terminate()
         try await Task.sleep(for: .seconds(65))
@@ -75,7 +75,7 @@ final class CollaborationTests: XCTestCase {
         let savedCard = app.descendants(matching: .any)["todo.card." + title + " updated"].firstMatch
         XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
         savedCard.tap()
-        editTitle(app)
+        try editTitle(app)
         XCTAssertEqual(app.textFields["Todo 标题"].value as? String, title + " updated unsaved")
         screenshot("04-editor-after-lease-expiry")
         app.buttons["取消"].tap()
@@ -94,12 +94,12 @@ final class CollaborationTests: XCTestCase {
         XCTAssertEqual(guestItems.compactMap { $0["text"] as? String }, ["Owner item"])
 
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
-        logout(app)
+        try logout(app)
         try login(app, username: ownerName)
         XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
         savedCard.tap()
         XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
-        app.buttons["Todo 操作"].tap()
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["删除 Todo"].tap()
         app.buttons["删除 Todo"].tap()
         XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
@@ -120,7 +120,7 @@ final class CollaborationTests: XCTestCase {
 
         let app = launchApp()
         try login(app, username: username)
-        openProfile(app)
+        try openProfile(app)
         app.textFields["姓名"].tap()
         app.textFields["姓名"].typeText(" Cancelled")
         app.buttons["取消"].tap()
@@ -128,7 +128,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertEqual(cancelled["name"] as? String, username)
         XCTAssertEqual(cancelled["avatar"] as? String, avatar)
 
-        openProfile(app)
+        try openProfile(app)
         app.textFields["姓名"].tap()
         app.textFields["姓名"].typeText(String(repeating: "x", count: 45))
         app.buttons["保存"].tap()
@@ -138,7 +138,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertEqual(rejected["avatar"] as? String, avatar)
         app.buttons["取消"].tap()
 
-        openProfile(app)
+        try openProfile(app)
         app.buttons["移除头像"].tap()
         app.buttons["性别"].tap()
         app.buttons["女"].tap()
@@ -160,9 +160,9 @@ final class CollaborationTests: XCTestCase {
         _ = try await request("/me", token: other, method: "PATCH", body: ["userId": userID, "name": "Changed"], status: 400)
         let protected = try await profile(token)
         XCTAssertEqual(protected["name"] as? String, username + " Saved")
-        logout(app)
+        try logout(app)
         try login(app, username: username)
-        openProfile(app)
+        try openProfile(app)
         XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
         XCTAssertTrue(app.buttons["性别"].label.contains("女") || (app.buttons["性别"].value as? String) == "女")
         XCTAssertFalse(app.buttons["移除头像"].exists)
@@ -170,10 +170,10 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func editTitle(_ app: XCUIApplication) {
-        app.buttons["Todo 操作"].tap()
+    private func editTitle(_ app: XCUIApplication) throws {
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["编辑标题"].tap()
-        XCTAssertTrue(app.textFields["Todo 标题"].waitForExistence(timeout: 8))
+        try require(app.textFields["Todo 标题"].waitForExistence(timeout: 8), "The title editor should open")
     }
 
     @MainActor
@@ -201,7 +201,7 @@ final class CollaborationTests: XCTestCase {
         }
     }
 
-    private enum SmokeError: Error { case loginFailed }
+    private enum SmokeError: Error { case loginFailed, missingUI }
 
     @MainActor
     private func launchApp() -> XCUIApplication {
@@ -212,17 +212,35 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func openProfile(_ app: XCUIApplication) {
-        app.buttons["board.account"].tap()
+    private func openProfile(_ app: XCUIApplication) throws {
+        try tapToolbarMenu(app, button: app.buttons["board.account"])
         app.buttons["个人资料"].tap()
-        XCTAssertTrue(app.textFields["姓名"].waitForExistence(timeout: 8))
+        try require(app.textFields["姓名"].waitForExistence(timeout: 8), "The profile editor should open")
     }
 
     @MainActor
-    private func logout(_ app: XCUIApplication) {
-        app.buttons["board.account"].tap()
+    private func logout(_ app: XCUIApplication) throws {
+        try tapToolbarMenu(app, button: app.buttons["board.account"])
         app.buttons["退出登录"].tap()
-        XCTAssertTrue(app.textFields["用户名"].waitForExistence(timeout: 8))
+        try require(app.textFields["用户名"].waitForExistence(timeout: 8), "The login screen should return")
+    }
+
+    @MainActor
+    private func tapToolbarMenu(_ app: XCUIApplication, button: XCUIElement) throws {
+        try require(button.waitForExistence(timeout: 8), "The toolbar menu should exist")
+        // SwiftUI toolbar menus may expose bounds even when XCTest cannot resolve a hit point.
+        let window = app.windows.firstMatch
+        let frame = button.frame
+        try require(!frame.isEmpty && window.frame.contains(frame), "The toolbar menu should be on screen")
+        let center = CGVector(dx: frame.midX - window.frame.minX, dy: frame.midY - window.frame.minY)
+        window.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
+    }
+
+    private func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        guard condition() else {
+            XCTFail(message)
+            throw SmokeError.missingUI
+        }
     }
 
     @MainActor
