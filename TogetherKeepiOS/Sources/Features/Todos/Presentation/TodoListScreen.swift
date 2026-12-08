@@ -223,7 +223,9 @@ private struct DetailScreen: View {
                     }.buttonStyle(.plain)
                     Divider()
                 }
-            }.padding()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
         }
         .background(paper)
         .navigationTitle(todo.title)
