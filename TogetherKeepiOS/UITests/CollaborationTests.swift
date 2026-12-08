@@ -248,22 +248,7 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: username)
         try openProfile(app)
         app.buttons["选择照片"].tap()
-        let photos = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label BEGINSWITH[c] %@ AND NOT (label CONTAINS[c] %@)", "Photo,", ", Photo,"
-        ))
-        let deadline = ContinuousClock.now + .seconds(90)
-        var visibleTile = visiblePhoto(in: app, query: photos)
-        while visibleTile == nil && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .seconds(1))
-            visibleTile = visiblePhoto(in: app, query: photos)
-        }
-        guard let photo = visibleTile else {
-            screenshot("profile-photo-picker-unavailable")
-            XCTFail("No individual photo tile was visible:\n\(app.debugDescription)")
-            throw SmokeError.missingUI
-        }
-        screenshot("profile-photo-picker")
-        try tapCenter(app, element: photo)
+        try await pickFixturePhoto(in: app)
         let add = app.buttons["Add"]
         if add.exists { add.tap() }
         try require(app.buttons["移除头像"].waitForExistence(timeout: 12), "The selected photo should appear in the draft")
@@ -304,13 +289,39 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func visiblePhoto(in app: XCUIApplication, query: XCUIElementQuery) -> XCUIElement? {
-        guard !app.staticTexts["Loading..."].exists else { return nil }
-        let bounds = app.windows.firstMatch.frame
-        return query.allElementsBoundByIndex.first { element in
-            let frame = element.frame
-            return !frame.isEmpty && bounds.contains(frame)
+    private func pickFixturePhoto(in app: XCUIApplication) async throws {
+        // The system photo picker runs out of process. Match the visible fixture
+        // from the screen because its accessibility snapshots can disappear.
+        let deadline = ContinuousClock.now + .seconds(120)
+        while ContinuousClock.now < deadline {
+            let shot = XCUIScreen.main.screenshot()
+            if let image = shot.image.cgImage, let center = avatarFixtureLocation(in: image) {
+                screenshot("profile-photo-picker", shot: shot)
+                app.coordinate(withNormalizedOffset: center).tap()
+                return
+            }
+            try await Task.sleep(for: .seconds(1))
         }
+        screenshot("profile-photo-picker-unavailable")
+        XCTFail("The orange fixture was not visible in the system photo picker")
+        throw SmokeError.missingUI
+    }
+
+    private func avatarFixtureLocation(in image: CGImage) -> CGVector? {
+        let width = image.width
+        let height = image.height
+        let tile = width / 3
+        for y in stride(from: height / 5, to: height * 3 / 4, by: tile / 10) {
+            for column in 0..<3 {
+                let x = column * tile
+                let region = CGRect(x: x + 4, y: y + 4, width: tile - 8, height: tile - 8)
+                if let thumbnail = image.cropping(to: region), matchesAvatarFixture(thumbnail) {
+                    return CGVector(dx: CGFloat(region.midX) / CGFloat(width),
+                                    dy: CGFloat(region.midY) / CGFloat(height))
+                }
+            }
+        }
+        return nil
     }
 
     private func matchesAvatarFixture(_ image: CGImage) -> Bool {
@@ -418,8 +429,8 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func screenshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    private func screenshot(_ name: String, shot: XCUIScreenshot? = nil) {
+        let attachment = XCTAttachment(screenshot: shot ?? XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
