@@ -48,6 +48,7 @@ final class TodoListModel {
 
     var visibleTodos: [Todo] {
         todos.filter { filter == .all || (filter == .shared) == $0.shared }
+            .withCompletedLast(where: \.isComplete)
     }
 
     func todo(_ id: String) -> Todo? { todos.first { $0.id == id } }
