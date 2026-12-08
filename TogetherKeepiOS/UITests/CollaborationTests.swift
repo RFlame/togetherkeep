@@ -301,8 +301,8 @@ final class CollaborationTests: XCTestCase {
     private func login(_ app: XCUIApplication, username: String) throws {
         let address = app.textFields["服务地址"]
         XCTAssertTrue(address.waitForExistence(timeout: 8))
-        address.tap()
         if let previous = address.value as? String, previous != endpoint {
+            address.tap()
             address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
             address.typeText(endpoint)
         }
@@ -310,8 +310,14 @@ final class CollaborationTests: XCTestCase {
         app.textFields["用户名"].typeText(username)
         app.secureTextFields["密码"].tap()
         app.secureTextFields["密码"].typeText(password)
-        app.buttons["login.submit"].tap()
-        guard app.buttons["board.account"].waitForExistence(timeout: 15) else {
+        let submit = app.buttons["login.submit"]
+        let account = app.buttons["board.account"]
+        submit.tap()
+        if !account.waitForExistence(timeout: 15), app.staticTexts["The request timed out."].exists {
+            print("Simulator sign-in request timed out; retrying once")
+            submit.tap()
+        }
+        guard account.waitForExistence(timeout: 15) else {
             screenshot("login-failure")
             XCTFail("Unable to open the board after login. UI hierarchy:\n\(app.debugDescription)")
             throw SmokeError.loginFailed
