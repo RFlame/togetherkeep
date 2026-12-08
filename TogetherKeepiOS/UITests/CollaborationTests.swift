@@ -38,7 +38,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["Todo 操作"].tap()
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
         app.buttons["编辑标题"].tap()
-        let busyMessage = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "正在编辑")).firstMatch
+        let busyMessage = app.staticTexts[ownerName + "正在编辑"]
         XCTAssertTrue(busyMessage.waitForExistence(timeout: 8))
         XCTAssertFalse(app.textFields["Todo 标题"].exists)
         screenshot("02-competing-title-lock")

@@ -51,7 +51,44 @@ struct TodoDisplayOrderTests {
         expectIDs(updated.displayItems, ["second-open", "third-open", "first-done", "first-open", "second-done"], "remote detail update")
         expectIDs(updated.previewItems, ["second-open", "third-open", "first-done"], "remote preview update")
         precondition(model.todos == remote && repository.cachedBoard() == remote, "display order must preserve stored snapshots")
-        print("Todo display order tests passed")
+
+        precondition(!model.canDelete(nil) && !model.canDelete(collaborator.id) && model.canDelete(owner.id))
+        precondition(complete.collaborators(viewer: owner.id) == collaborator.name)
+        let legacy: Member = decodeFixture(["id": owner.id, "name": owner.name])
+        precondition(legacy.avatar == nil && legacy.gender == nil)
+        await model.openProfile()
+        precondition(model.sheet == .profile && model.account == legacy)
+        model.sheet = nil
+        precondition(repository.profileWrites == 0, "cancelling profile should send no mutation")
+        await model.openProfile()
+        repository.rejectProfile = true
+        await model.saveProfile(original: legacy, name: "Updated", avatar: nil, gender: "female")
+        precondition(model.account == legacy && model.sheet == .profile && model.error != nil)
+        repository.rejectProfile = false
+        await model.saveProfile(original: legacy, name: " Updated ", avatar: nil, gender: "female")
+        precondition(model.account?.name == "Updated" && model.account?.gender == "female" && model.sheet == nil)
+
+        let editable: Todo = decodeFixture([
+            "id": "editable", "title": "Original", "titleVersion": 1, "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]], "items": []
+        ])
+        repository.serverTodos.append(editable)
+        await model.refresh()
+        repository.rejectLock = true
+        await model.editTitle(editable)
+        precondition(model.sheet == nil && model.error != nil && model.draftMap.isEmpty)
+        repository.rejectLock = false
+        await model.editTitle(editable)
+        precondition(model.draft?.text == "Original" && model.draft?.version == 1 && model.lease != nil)
+        model.changeText("Draft title")
+        await model.leave(keepingDraft: true)
+        precondition(repository.releasedLeases == ["test-lease"] && model.draft == nil)
+        await model.editTitle(editable)
+        precondition(model.draft?.text == "Draft title")
+        await model.save()
+        precondition(repository.submittedDraft?.text == "Draft title" && repository.submittedDraft?.submittedLease == "test-lease")
+        precondition(model.draftMap.isEmpty && model.sheet == nil && model.lease == nil)
+        print("Todo display order, title lease and profile model tests passed")
     }
 
     static func todo(_ id: String, _ items: [TodoItem], shared: Bool = false) -> Todo {
@@ -99,7 +136,14 @@ private final class TestRepository: TodoRepository {
     let session: Session? = Session(token: "test", user: TodoDisplayOrderTests.owner)
     var serverTodos: [Todo]
     var checkValues: [Bool] = []
+    var storedProfile = TodoDisplayOrderTests.owner
+    var profileWrites = 0
+    var rejectProfile = false
+    var rejectLock = false
+    var releasedLeases: [String] = []
+    var submittedDraft: Draft?
     private var cachedTodos: [Todo]
+    private var draftValues: [String: Draft] = [:]
 
     init(todos: [Todo]) {
         serverTodos = todos
@@ -107,7 +151,7 @@ private final class TestRepository: TodoRepository {
     }
 
     func snapshot() async throws -> BoardState {
-        BoardState(user: TodoDisplayOrderTests.owner, todos: serverTodos)
+        BoardState(user: storedProfile, todos: serverTodos)
     }
 
     func check(_ todo: String, item: String, done: Bool) async throws {
@@ -121,21 +165,27 @@ private final class TestRepository: TodoRepository {
 
     func cachedBoard() -> [Todo] { cachedTodos }
     func cache(_ todos: [Todo]) { cachedTodos = todos }
-    func drafts() -> [String: Draft] { [:] }
-    func store(_ drafts: [String: Draft]) { fatalError("Unexpected draft write") }
+    func drafts() -> [String: Draft] { draftValues }
+    func store(_ drafts: [String: Draft]) { draftValues = drafts }
     func signIn(username: String, password: String, registering: Bool) async throws { fatalError("Unexpected sign-in") }
     func signOut() { fatalError("Unexpected sign-out") }
-    func profile() async throws -> Member { TodoDisplayOrderTests.owner }
+    func profile() async throws -> Member { storedProfile }
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member {
-        fatalError("Unexpected profile update")
+        profileWrites += 1
+        if rejectProfile { throw ServiceError(status: 400, message: "Profile rejected") }
+        storedProfile = Member(id: original.id, name: name, avatar: avatar, gender: gender)
+        return storedProfile
     }
     func create(_ title: String) async throws -> String { fatalError("Unexpected create") }
     func join(_ code: String) async throws -> String { fatalError("Unexpected join") }
     func invite(_ todo: String) async throws -> String { fatalError("Unexpected invite") }
     func remove(_ member: String, from todo: String) async throws { fatalError("Unexpected member removal") }
     func delete(_ todo: String, item: String?) async throws { fatalError("Unexpected deletion") }
-    func acquire(_ todo: String) async throws -> Lease { fatalError("Unexpected lock acquisition") }
+    func acquire(_ todo: String) async throws -> Lease {
+        if rejectLock { throw ServiceError(status: 423, message: "Todo locked") }
+        return Lease(lease: "test-lease", todo: serverTodos.first { $0.id == todo }!)
+    }
     func renew(_ todo: String, lease: String) async throws { fatalError("Unexpected lock renewal") }
-    func release(_ todo: String, lease: String) async throws { fatalError("Unexpected lock release") }
-    func submit(_ draft: Draft) async throws { fatalError("Unexpected draft submission") }
+    func release(_ todo: String, lease: String) async throws { releasedLeases.append(lease) }
+    func submit(_ draft: Draft) async throws { submittedDraft = draft }
 }
