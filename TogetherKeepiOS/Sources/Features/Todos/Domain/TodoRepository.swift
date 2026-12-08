@@ -101,7 +101,7 @@ protocol TodoRepository: AnyObject {
     func signOut()
     func snapshot() async throws -> BoardState
     func profile() async throws -> Member
-    func updateProfile(name: String, avatar: String?, gender: String?) async throws -> Member
+    func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member
     func create(_ title: String) async throws -> String
     func join(_ code: String) async throws -> String
     func invite(_ todo: String) async throws -> String

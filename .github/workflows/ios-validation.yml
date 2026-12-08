@@ -11,10 +11,22 @@ permissions:
 
 jobs:
   ios:
+    name: iOS / ${{ matrix.suite }}
     runs-on: macos-15
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: todo
+            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+            test: testTodoCollaboration
+          - suite: profile
+            backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
+            test: testOwnProfile
     env:
-      TODO_BACKEND_SHA: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+      BACKEND_SHA: ${{ matrix.backend }}
+      UI_TEST: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,14 +47,14 @@ jobs:
             TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
             -o "$RUNNER_TEMP/ios-model-tests"
           "$RUNNER_TEMP/ios-model-tests" | tee "$RUNNER_TEMP/ios-evidence/model-tests.log"
-      - name: Build and run collaboration smoke test
+      - name: Build and run Simulator smoke test
         shell: bash
         run: |
           evidence="$RUNNER_TEMP/ios-evidence"
-          git fetch --no-tags --depth=1 origin "$TODO_BACKEND_SHA"
-          git worktree add --detach "$RUNNER_TEMP/todo-backend" "$TODO_BACKEND_SHA"
-          git -C "$RUNNER_TEMP/todo-backend" rev-parse HEAD | tee "$evidence/todo-backend-sha.txt"
-          python3 -u "$RUNNER_TEMP/todo-backend/service/server.py" --db "$RUNNER_TEMP/todo.sqlite3" > "$evidence/todo-backend.log" 2>&1 &
+          git fetch --no-tags --depth=1 origin "$BACKEND_SHA"
+          git worktree add --detach "$RUNNER_TEMP/test-backend" "$BACKEND_SHA"
+          git -C "$RUNNER_TEMP/test-backend" rev-parse HEAD | tee "$evidence/backend-sha.txt"
+          python3 -u "$RUNNER_TEMP/test-backend/service/server.py" --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health
@@ -61,18 +73,18 @@ jobs:
           xcrun simctl bootstatus "$simulator" -b
           xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination "id=$simulator" -parallel-testing-enabled NO \
-            -resultBundlePath "$evidence/todo.xcresult" -only-testing:TogetherKeepiOSUITests/CollaborationTests/testTodoCollaboration \
-            CODE_SIGNING_ALLOWED=NO test | tee "$evidence/todo-xcodebuild.log"
+            -resultBundlePath "$evidence/smoke.xcresult" "-only-testing:TogetherKeepiOSUITests/CollaborationTests/$UI_TEST" \
+            CODE_SIGNING_ALLOWED=NO test | tee "$evidence/xcodebuild.log"
       - name: Export screenshots
         if: always()
         run: |
           evidence="$RUNNER_TEMP/ios-evidence"
-          if [[ -d "$evidence/todo.xcresult" ]]; then
-            xcrun xcresulttool export attachments --path "$evidence/todo.xcresult" --output-path "$evidence/todo-screenshots"
+          if [[ -d "$evidence/smoke.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$evidence/smoke.xcresult" --output-path "$evidence/screenshots"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-validation-${{ github.event.pull_request.head.sha }}
+          name: ios-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
           path: ${{ runner.temp }}/ios-evidence
           retention-days: 14

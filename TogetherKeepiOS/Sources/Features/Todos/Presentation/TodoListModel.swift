@@ -85,6 +85,7 @@ final class TodoListModel {
             sessionGeneration += 1
             restoreAccount()
             account = repository.session?.user
+            if let profile = try? await repository.profile(), account?.id == profile.id { account = profile }
             await refresh()
         }
     }
@@ -159,14 +160,18 @@ final class TodoListModel {
         await perform {
             let profile = try await repository.profile()
             guard account?.id == profile.id else { return }
+            lastAppliedRefresh = refreshSerial
             account = profile
             sheet = .profile
         }
     }
 
-    func saveProfile(name: String, avatar: String?, gender: String?) async {
+    func saveProfile(original: Member, name: String, avatar: String?, gender: String?) async {
         await perform {
-            let saved = try await repository.updateProfile(name: name, avatar: avatar, gender: gender)
+            guard account?.id == original.id else { return }
+            let saved = try await repository.updateProfile(
+                original: original, name: name.trimmingCharacters(in: .whitespacesAndNewlines), avatar: avatar, gender: gender
+            )
             guard account?.id == saved.id else { return }
             lastAppliedRefresh = refreshSerial
             account = saved

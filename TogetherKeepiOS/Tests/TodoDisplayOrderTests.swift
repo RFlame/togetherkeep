@@ -126,7 +126,7 @@ private final class TestRepository: TodoRepository {
     func signIn(username: String, password: String, registering: Bool) async throws { fatalError("Unexpected sign-in") }
     func signOut() { fatalError("Unexpected sign-out") }
     func profile() async throws -> Member { TodoDisplayOrderTests.owner }
-    func updateProfile(name: String, avatar: String?, gender: String?) async throws -> Member {
+    func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member {
         fatalError("Unexpected profile update")
     }
     func create(_ title: String) async throws -> String { fatalError("Unexpected create") }

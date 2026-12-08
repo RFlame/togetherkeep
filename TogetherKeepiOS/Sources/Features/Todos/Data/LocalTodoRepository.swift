@@ -100,11 +100,13 @@ final class ServiceTodoRepository: TodoRepository {
         return response.user
     }
 
-    func updateProfile(name: String, avatar: String?, gender: String?) async throws -> Member {
-        let response: ProfileResponse = try await request(
-            "/me", body: ["name": name, "avatar": avatar as Any? ?? NSNull(), "gender": gender as Any? ?? NSNull()],
-            method: "PATCH"
-        )
+    func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member {
+        var changes: [String: Any] = [:]
+        if name != original.name { changes["name"] = name }
+        if avatar != original.avatar { changes["avatar"] = avatar as Any? ?? NSNull() }
+        if gender != original.gender { changes["gender"] = gender as Any? ?? NSNull() }
+        guard !changes.isEmpty else { return original }
+        let response: ProfileResponse = try await request("/me", body: changes, method: "PATCH")
         return response.user
     }
 

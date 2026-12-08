@@ -24,6 +24,7 @@ struct ProfileAvatar: View {
 
 struct ProfileScreen: View {
     let model: TodoListModel
+    let original: Member
     @State private var name: String
     @State private var avatar: String?
     @State private var gender: String?
@@ -33,6 +34,7 @@ struct ProfileScreen: View {
 
     init(model: TodoListModel, profile: Member) {
         self.model = model
+        original = profile
         _name = State(initialValue: profile.name)
         _avatar = State(initialValue: profile.avatar)
         _gender = State(initialValue: profile.gender)
@@ -53,7 +55,7 @@ struct ProfileScreen: View {
                 if let photoError { Text(photoError).foregroundStyle(.red) }
             }
             Section("个人资料") {
-                TextField("姓名", text: $name).textContentType(.name)
+                TextField("姓名", text: $name).textContentType(.name).textInputAutocapitalization(.never)
                 Picker("性别", selection: $gender) {
                     Text("未设置").tag(nil as String?)
                     Text("男").tag("male" as String?)
@@ -71,7 +73,7 @@ struct ProfileScreen: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("保存") {
-                    Task { await model.saveProfile(name: name, avatar: avatar, gender: gender) }
+                    Task { await model.saveProfile(original: original, name: name, avatar: avatar, gender: gender) }
                 }
                 .disabled(model.busy || loadingPhoto || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

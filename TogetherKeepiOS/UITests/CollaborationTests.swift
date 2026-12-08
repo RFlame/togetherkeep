@@ -24,8 +24,7 @@ final class CollaborationTests: XCTestCase {
         let ownerLock = try await request(path + "/lock", token: owner, body: [:])
         let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
 
-        let app = XCUIApplication()
-        app.launch()
+        let app = launchApp()
         login(app, username: guestName)
         XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
@@ -39,7 +38,8 @@ final class CollaborationTests: XCTestCase {
         app.buttons["Todo 操作"].tap()
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
         app.buttons["编辑标题"].tap()
-        XCTAssertTrue(app.buttons["Todo 操作"].waitForExistence(timeout: 5))
+        let busyMessage = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "正在编辑")).firstMatch
+        XCTAssertTrue(busyMessage.waitForExistence(timeout: 8))
         XCTAssertFalse(app.textFields["Todo 标题"].exists)
         screenshot("02-competing-title-lock")
 
@@ -80,6 +80,85 @@ final class CollaborationTests: XCTestCase {
         let removedPredicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: removed)
         await fulfillment(of: [removedPredicate], timeout: 8)
         screenshot("05-guest-deleted-own-item")
+        let guestTokenState = try await request("/state", token: guest, method: "GET", body: nil)
+        let guestTodos = try XCTUnwrap(guestTokenState["todos"] as? [[String: Any]])
+        let guestItems = try XCTUnwrap(guestTodos.first?["items"] as? [[String: Any]])
+        XCTAssertEqual(guestItems.compactMap { $0["text"] as? String }, ["Owner item"])
+
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        logout(app)
+        login(app, username: ownerName)
+        XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
+        savedCard.tap()
+        XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
+        app.buttons["Todo 操作"].tap()
+        app.buttons["删除 Todo"].tap()
+        app.buttons["删除 Todo"].tap()
+        XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
+        screenshot("06-owner-deleted-todo")
+    }
+
+    @MainActor
+    func testOwnProfile() async throws {
+        continueAfterFailure = false
+        let username = "Profile-\(UUID().uuidString.prefix(8))"
+        let token = try await register(username)
+        let legacy = try await profile(token)
+        XCTAssertEqual(legacy["name"] as? String, username)
+        XCTAssertTrue(legacy["avatar"] is NSNull)
+        XCTAssertTrue(legacy["gender"] is NSNull)
+        let avatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+gLJ0AAAAASUVORK5CYII="
+        _ = try await request("/me", token: token, method: "PATCH", body: ["avatar": avatar])
+
+        let app = launchApp()
+        login(app, username: username)
+        openProfile(app)
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(" Cancelled")
+        app.buttons["取消"].tap()
+        let cancelled = try await profile(token)
+        XCTAssertEqual(cancelled["name"] as? String, username)
+        XCTAssertEqual(cancelled["avatar"] as? String, avatar)
+
+        openProfile(app)
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(String(repeating: "x", count: 45))
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.staticTexts["姓名为空或超过长度限制"].waitForExistence(timeout: 8))
+        let rejected = try await profile(token)
+        XCTAssertEqual(rejected["name"] as? String, username)
+        XCTAssertEqual(rejected["avatar"] as? String, avatar)
+        app.buttons["取消"].tap()
+
+        openProfile(app)
+        app.buttons["移除头像"].tap()
+        app.buttons["性别"].tap()
+        app.buttons["女"].tap()
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(" Saved")
+        app.buttons["保存"].tap()
+        let dismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+        )
+        await fulfillment(of: [dismissed], timeout: 10)
+        XCTAssertTrue(app.buttons["board.account"].waitForExistence(timeout: 10))
+        let saved = try await profile(token)
+        XCTAssertEqual(saved["name"] as? String, username + " Saved")
+        XCTAssertEqual(saved["gender"] as? String, "female")
+        XCTAssertTrue(saved["avatar"] is NSNull)
+
+        let other = try await register("Other-\(UUID().uuidString.prefix(8))")
+        let userID = try XCTUnwrap(saved["id"] as? String)
+        _ = try await request("/me", token: other, method: "PATCH", body: ["userId": userID, "name": "Changed"], status: 400)
+        let protected = try await profile(token)
+        XCTAssertEqual(protected["name"] as? String, username + " Saved")
+        logout(app)
+        login(app, username: username)
+        openProfile(app)
+        XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
+        XCTAssertTrue(app.buttons["性别"].label.contains("女") || (app.buttons["性别"].value as? String) == "女")
+        XCTAssertFalse(app.buttons["移除头像"].exists)
+        screenshot("profile-after-relogin")
     }
 
     @MainActor
@@ -102,8 +181,30 @@ final class CollaborationTests: XCTestCase {
         app.textFields["用户名"].typeText(username)
         app.secureTextFields["密码"].tap()
         app.secureTextFields["密码"].typeText(password)
-        app.buttons["登录"].tap()
+        app.buttons["login.submit"].tap()
         XCTAssertTrue(app.buttons["board.account"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-service.endpoint", endpoint]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func openProfile(_ app: XCUIApplication) {
+        app.buttons["board.account"].tap()
+        app.buttons["个人资料"].tap()
+        XCTAssertTrue(app.textFields["姓名"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    private func logout(_ app: XCUIApplication) {
+        app.buttons["board.account"].tap()
+        app.buttons["退出登录"].tap()
+        XCTAssertTrue(app.textFields["用户名"].waitForExistence(timeout: 8))
     }
 
     @MainActor
@@ -119,15 +220,22 @@ final class CollaborationTests: XCTestCase {
         return try XCTUnwrap(receipt["token"] as? String)
     }
 
-    private func request(_ path: String, token: String? = nil, body: [String: Any]) async throws -> [String: Any] {
+    private func profile(_ token: String) async throws -> [String: Any] {
+        let receipt = try await request("/me", token: token, method: "GET", body: nil)
+        return try XCTUnwrap(receipt["user"] as? [String: Any])
+    }
+
+    private func request(
+        _ path: String, token: String? = nil, method: String = "POST", body: [String: Any]?, status expectedStatus: Int = 200
+    ) async throws -> [String: Any] {
         var request = URLRequest(url: try XCTUnwrap(URL(string: endpoint + path)))
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = try XCTUnwrap((response as? HTTPURLResponse)?.statusCode)
-        XCTAssertEqual(status, 200, "\(path): \(String(decoding: data, as: UTF8.self))")
+        XCTAssertEqual(status, expectedStatus, "\(path): \(String(decoding: data, as: UTF8.self))")
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 }

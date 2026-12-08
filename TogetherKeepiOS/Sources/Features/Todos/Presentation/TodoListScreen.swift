@@ -390,6 +390,7 @@ private struct LoginScreen: View {
                         if model.busy { Spacer(); ProgressView() }
                     }
                 }
+                .accessibilityIdentifier("login.submit")
                 .disabled(model.busy || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty ||
                           (register && (password.count < 6 || password.count > 128 || username.count > 40)))
             }
