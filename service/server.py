@@ -20,6 +20,7 @@ SESSION_SECONDS = 30 * 24 * 3600
 INVITE_SECONDS = 24 * 3600
 HASH_ROUNDS = 310000
 AVATAR_MAX_BYTES = 256 * 1024
+MAX_MEMBERS = 50
 PROFILE_FIELDS = ('name', 'avatar', 'gender')
 AVATAR_SIGNATURES = {
     'data:image/jpeg;base64': b'\xff\xd8\xff',
@@ -53,11 +54,37 @@ CREATE TABLE IF NOT EXISTS user_profiles(
  user_id TEXT PRIMARY KEY REFERENCES users(id), name TEXT, avatar TEXT, gender TEXT);
 """
 
+COLLAB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS member_joined(
+ todo TEXT NOT NULL, user_id TEXT NOT NULL, joined_at INTEGER NOT NULL, PRIMARY KEY(todo,user_id));
+CREATE TABLE IF NOT EXISTS todo_archives(
+ todo TEXT NOT NULL, user_id TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(todo,user_id));
+CREATE TABLE IF NOT EXISTS targeted_invites(
+ id TEXT PRIMARY KEY, todo TEXT NOT NULL, inviter TEXT NOT NULL, invitee TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+ responded_at INTEGER, UNIQUE(todo,invitee));
+CREATE INDEX IF NOT EXISTS invites_by_invitee ON targeted_invites(invitee,status);
+CREATE INDEX IF NOT EXISTS invites_by_todo ON targeted_invites(todo);
+CREATE INDEX IF NOT EXISTS archives_by_user ON todo_archives(user_id);
+CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
+"""
+
+# Select avatar presence for JSON responses without reading the image into each snapshot.
+PERSON_COLUMNS = 'u.id,COALESCE(p.name,u.name) AS name,p.avatar IS NOT NULL AS has_avatar'
+PERSON_JOIN = 'JOIN users u ON u.id={key} LEFT JOIN user_profiles p ON p.user_id=u.id '
+
+
+def person(row):
+    return {'id': row['id'], 'name': row['name'],
+            'avatarUrl': '/users/' + row['id'] + '/avatar' if row['has_avatar'] else None}
+
 
 class Problem(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, code=None, **details):
         super().__init__(message)
         self.status = status
+        self.code = code
+        self.details = details
 
 
 def digest(value):
@@ -77,6 +104,29 @@ def field(body, key, limit, label, strip=True):
 
 def new_id():
     return str(uuid.uuid4())
+
+
+def invalid_invitees(user_ids):
+    return Problem(400, '部分协作人不可用', 'invalid_invitee', invalidUserIds=user_ids)
+
+
+def missing_invite():
+    return Problem(404, '邀请不存在或已处理', 'invite_not_found')
+
+
+def uses_collab_errors(method, path, body):
+    parts = path.split('/') if method == 'GET' else path.strip('/').split('/')
+    if method == 'GET':
+        return path in ('/collaborators/recent', '/invites') or (
+            len(parts) == 4 and parts[1] == 'users' and bool(parts[2]) and parts[3] == 'avatar')
+    if method != 'POST':
+        return False
+    if path == '/todos':
+        return isinstance(body, dict) and 'invitees' in body
+    if len(parts) == 3:
+        return ((parts[0] == 'todos' and parts[2] in ('invites', 'archive', 'unarchive')) or
+                (parts[0] == 'invites' and parts[2] in ('accept', 'decline')))
+    return len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw'
 
 
 def profile_avatar(value):
@@ -104,7 +154,7 @@ class Database:
         self.path = str(path)
         with contextlib.closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + COLLAB_SCHEMA)
             with db:
                 db.execute('BEGIN IMMEDIATE')
                 for table, additions in (
@@ -142,9 +192,16 @@ class Database:
             if path == '/me' and method in ('GET', 'PATCH'):
                 return caller.profile(body if method == 'PATCH' else {})
             if method == 'GET':
+                if path == '/collaborators/recent':
+                    return caller.recent_collaborators()
+                if path == '/invites':
+                    return caller.incoming_invites()
                 parts = path.split('/')
-                if len(parts) == 4 and parts[1] == 'users' and parts[2] and parts[3] == 'profile':
-                    return caller.collaborator_profile(parts[2])
+                if len(parts) == 4 and parts[1] == 'users' and parts[2]:
+                    if parts[3] == 'profile':
+                        return caller.collaborator_profile(parts[2])
+                    if parts[3] == 'avatar':
+                        return caller.avatar(parts[2])
             if method == 'POST':
                 return caller.change(path, body)
             raise Problem(404, '接口不存在')
@@ -188,6 +245,7 @@ class AccountRequest:
         self.uid = user['id']
         self.session = session
         self.now = now
+        self.now_ms = int(now * 1000)
 
     def profile(self, changes):
         if changes.keys() - PROFILE_FIELDS:
@@ -229,12 +287,73 @@ class AccountRequest:
                                'WHERE l.todo=? AND l.until>? AND s.until>?',
                                (tid, self.now, self.now)).fetchone()
 
+    def avatar(self, user_id):
+        row = self.db.execute(
+            'SELECT p.avatar FROM user_profiles p WHERE p.user_id=? AND p.avatar IS NOT NULL AND ('
+            'p.user_id=? OR EXISTS (SELECT 1 FROM members mine JOIN members theirs ON theirs.todo=mine.todo '
+            'WHERE mine.user_id=? AND theirs.user_id=p.user_id) OR EXISTS ('
+            'SELECT 1 FROM targeted_invites i JOIN todos t ON t.id=i.todo '
+            'WHERE i.status=\'pending\' AND i.expires_at>? AND ('
+            '(i.inviter=? AND i.invitee=p.user_id) OR (i.invitee=? AND i.inviter=p.user_id))))',
+            (user_id, self.uid, self.uid, self.now_ms, self.uid, self.uid),
+        ).fetchone()
+        if row is None:
+            raise Problem(404, '头像不存在', 'avatar_not_found')
+        prefix, encoded = row['avatar'].split(',', 1)
+        return prefix.split(':', 1)[1].split(';', 1)[0], base64.b64decode(encoded)
+
+    def recent_collaborators(self):
+        rows = self.db.execute(
+            f'SELECT {PERSON_COLUMNS},MAX(t.created_at) AS lastCollaboratedAt '
+            'FROM members mine JOIN todos t ON t.id=mine.todo JOIN members theirs ON theirs.todo=t.id '
+            + PERSON_JOIN.format(key='theirs.user_id') +
+            'WHERE mine.user_id=? AND theirs.user_id<>? GROUP BY u.id '
+            'ORDER BY lastCollaboratedAt DESC,name,u.id LIMIT 20',
+            (self.uid, self.uid),
+        )
+        return {'collaborators': [dict(person(row), lastCollaboratedAt=row['lastCollaboratedAt']) for row in rows]}
+
+    def incoming_invites(self):
+        rows = self.db.execute(
+            f'SELECT {PERSON_COLUMNS},i.id AS invite_id,t.id AS todo_id,t.title,i.created_at,i.expires_at '
+            'FROM targeted_invites i JOIN todos t ON t.id=i.todo ' + PERSON_JOIN.format(key='i.inviter') +
+            "WHERE i.invitee=? AND i.status='pending' AND i.expires_at>? ORDER BY i.created_at DESC,i.rowid DESC",
+            (self.uid, self.now_ms),
+        )
+        return {'invites': [{'id': row['invite_id'], 'todo': {'id': row['todo_id'], 'title': row['title']},
+                             'inviter': person(row), 'createdAt': row['created_at'], 'expiresAt': row['expires_at']}
+                            for row in rows]}
+
+    def invite_details(self, row):
+        status = row['status']
+        if status == 'pending' and row['expires_at'] <= self.now_ms:
+            status = 'expired'
+        return {'id': row['invite_id'], 'invitee': person(row), 'inviterId': row['inviter'], 'status': status,
+                'createdAt': row['created_at'], 'expiresAt': row['expires_at'], 'respondedAt': row['responded_at']}
+
+    def todo_invites(self, tid, invitee=None):
+        query = (
+            f'SELECT {PERSON_COLUMNS},i.id AS invite_id,i.inviter,i.status,i.created_at,i.expires_at,i.responded_at '
+            'FROM targeted_invites i ' + PERSON_JOIN.format(key='i.invitee') +
+            "WHERE i.todo=? AND i.status<>'accepted'"
+        )
+        if invitee is not None:
+            return self.invite_details(self.db.execute(query + ' AND i.invitee=?', (tid, invitee)).fetchone())
+        rows = self.db.execute(query + ' ORDER BY i.created_at DESC,i.rowid DESC', (tid,))
+        return [self.invite_details(row) for row in rows]
+
     def snapshot(self, todo):
         tid = todo['id']
-        members = self.db.execute('SELECT u.id,COALESCE(p.name,u.name) AS name '
-                                  'FROM members m JOIN users u ON m.user_id=u.id '
-                                  'LEFT JOIN user_profiles p ON p.user_id=u.id '
-                                  'WHERE m.todo=? ORDER BY m.rowid', (tid,))
+        members = self.db.execute(
+            f'SELECT {PERSON_COLUMNS},j.joined_at FROM members m ' + PERSON_JOIN.format(key='m.user_id') +
+            'LEFT JOIN member_joined j ON j.todo=m.todo AND j.user_id=m.user_id WHERE m.todo=? ORDER BY m.rowid',
+            (tid,),
+        )
+        creator = self.db.execute(f'SELECT {PERSON_COLUMNS} FROM users u '
+                                  'LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=?',
+                                  (todo['owner'],)).fetchone()
+        archive = self.db.execute('SELECT archived_at FROM todo_archives WHERE todo=? AND user_id=?',
+                                  (tid, self.uid)).fetchone()
         items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt,creator AS creatorId FROM items '
                                 'WHERE todo=? ORDER BY rowid', (tid,))
         lease = self.active_lease(tid)
@@ -242,7 +361,10 @@ class AccountRequest:
                 'mine': lease['session'] == self.session} if lease else None
         return {'id': tid, 'title': todo['title'], 'titleVersion': todo['title_version'],
                 'ownerId': todo['owner'], 'createdAt': todo['created_at'],
-                'members': [dict(row) for row in members],
+                'creator': person(creator),
+                'members': [dict(person(row), joinedAt=row['joined_at']) for row in members],
+                'invites': self.todo_invites(tid),
+                'archivedByMe': archive is not None, 'archivedAt': archive['archived_at'] if archive else None,
                 'items': [dict(row, done=bool(row['done'])) for row in items], 'lock': lock}
 
     def state(self):
@@ -259,12 +381,39 @@ class AccountRequest:
         if path == '/join':
             return self.join(body)
         parts = path.strip('/').split('/')
+        if len(parts) == 3 and parts[0] == 'invites' and parts[2] in ('accept', 'decline'):
+            return self.respond_to_invite(parts[1], parts[2])
+        if len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw':
+            self.member_todo(parts[1])
+            deleted = self.db.execute("DELETE FROM targeted_invites WHERE todo=? AND id=? AND status='pending' "
+                                      'AND expires_at>?', (parts[1], parts[3], self.now_ms))
+            if not deleted.rowcount:
+                raise missing_invite()
+            return {}
         if len(parts) != 3 or parts[0] != 'todos':
             raise Problem(404, '接口不存在')
         _, tid, action = parts
         if action in ('delete', 'delete-item'):
             return self.delete(tid, action, body)
         todo = self.member_todo(tid)
+        if action == 'invites':
+            if todo['owner'] != self.uid:
+                raise Problem(403, '仅创建者可以发送邀请')
+            self.require_member_slot(tid)
+            uid = field(body, 'userId', 128, '用户 ID', strip=False)
+            if self.is_member(tid, uid):
+                raise Problem(409, '对方已是成员', 'already_member')
+            if not self.db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone():
+                raise invalid_invitees([uid])
+            self.send_invite(tid, uid)
+            return {'invite': self.todo_invites(tid, uid)}
+        if action in ('archive', 'unarchive'):
+            archived = action == 'archive'
+            if archived:
+                self.db.execute('INSERT OR IGNORE INTO todo_archives VALUES(?,?,?)', (tid, self.uid, self.now_ms))
+            else:
+                self.db.execute('DELETE FROM todo_archives WHERE todo=? AND user_id=?', (tid, self.uid))
+            return {'archivedByMe': archived}
         if action in ('invite', 'remove-member'):
             return self.manage_members(todo, action, body)
         lease = self.active_lease(tid)
@@ -305,6 +454,53 @@ class AccountRequest:
             raise Problem(403, '你没有访问这张 Todo 的权限')
         return todo
 
+    def is_member(self, tid, uid):
+        return self.db.execute('SELECT 1 FROM members WHERE todo=? AND user_id=?', (tid, uid)).fetchone() is not None
+
+    def require_member_slot(self, tid):
+        # All callers are inside the request's BEGIN IMMEDIATE transaction.
+        count = self.db.execute('SELECT COUNT(*) FROM members WHERE todo=?', (tid,)).fetchone()[0]
+        if count >= MAX_MEMBERS:
+            raise Problem(409, '成员已满（最多 50 人）', 'members_full')
+
+    def add_member(self, tid):
+        self.db.execute('INSERT INTO members VALUES(?,?)', (tid, self.uid))
+        self.db.execute('INSERT OR REPLACE INTO member_joined VALUES(?,?,?)', (tid, self.uid, self.now_ms))
+        # An older server could have removed the prior membership while rolled back.
+        self.db.execute('DELETE FROM todo_archives WHERE todo=? AND user_id=?', (tid, self.uid))
+
+    def send_invite(self, tid, uid):
+        self.db.execute(
+            'INSERT INTO targeted_invites(id,todo,inviter,invitee,created_at,expires_at) VALUES(?,?,?,?,?,?) '
+            "ON CONFLICT(todo,invitee) DO UPDATE SET status='pending',created_at=excluded.created_at,"
+            'expires_at=excluded.expires_at,responded_at=NULL',
+            (new_id(), tid, self.uid, uid, self.now_ms, self.now_ms + INVITE_SECONDS * 1000),
+        )
+
+    def respond_to_invite(self, invite_id, action):
+        invite = self.db.execute('SELECT i.* FROM targeted_invites i JOIN todos t ON t.id=i.todo '
+                                 'WHERE i.id=? AND i.invitee=?', (invite_id, self.uid)).fetchone()
+        if invite is None:
+            raise missing_invite()
+        tid = invite['todo']
+        accepted = action == 'accept'
+        status = 'accepted' if accepted else 'declined'
+        result = {'id': tid} if accepted else {}
+        if invite['status'] == status:
+            if accepted and not self.is_member(tid, self.uid):
+                raise missing_invite()
+            return result
+        if invite['status'] != 'pending':
+            raise missing_invite()
+        if invite['expires_at'] <= self.now_ms:
+            raise Problem(409, '邀请已过期', 'invite_expired')
+        if accepted and not self.is_member(tid, self.uid):
+            self.require_member_slot(tid)
+            self.add_member(tid)
+        self.db.execute('UPDATE targeted_invites SET status=?,responded_at=? WHERE id=?',
+                        (status, None if accepted else self.now_ms, invite_id))
+        return result
+
     def manage_members(self, todo, action, body):
         if todo['owner'] != self.uid:
             raise Problem(403, '仅创建者可以管理成员')
@@ -317,7 +513,11 @@ class AccountRequest:
         uid = field(body, 'userId', 128, '成员 ID')
         if uid == self.uid:
             raise Problem(400, '创建者必须保留在清单中')
-        self.db.execute('DELETE FROM members WHERE todo=? AND user_id=?', (tid, uid))
+        removed = self.db.execute('DELETE FROM members WHERE todo=? AND user_id=?', (tid, uid))
+        if removed.rowcount:
+            self.db.execute('DELETE FROM member_joined WHERE todo=? AND user_id=?', (tid, uid))
+            self.db.execute('DELETE FROM todo_archives WHERE todo=? AND user_id=?', (tid, uid))
+            self.db.execute('DELETE FROM targeted_invites WHERE todo=? AND invitee=?', (tid, uid))
         self.db.execute('DELETE FROM leases WHERE todo=? AND session IN (SELECT token FROM sessions WHERE user_id=?)',
                         (tid, uid))
         return {}
@@ -328,8 +528,11 @@ class AccountRequest:
         if not invite:
             raise Problem(404, '邀请码无效、已使用或已过期')
         tid = invite['todo']
-        joined = self.db.execute('INSERT OR IGNORE INTO members VALUES(?,?)', (tid, self.uid))
-        if joined.rowcount:
+        if not self.is_member(tid, self.uid):
+            self.require_member_slot(tid)
+            self.add_member(tid)
+            self.db.execute("UPDATE targeted_invites SET status='accepted' WHERE todo=? AND invitee=? "
+                            "AND status='pending' AND expires_at>?", (tid, self.uid, self.now_ms))
             self.db.execute('DELETE FROM invitations WHERE code=?', (code,))
         return {'id': tid}
 
@@ -365,6 +568,9 @@ class AccountRequest:
         else:
             self.db.execute('DELETE FROM items WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM invitations WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM targeted_invites WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM todo_archives WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM member_joined WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM leases WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM members WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM todos WHERE id=?', (tid,))
@@ -404,16 +610,38 @@ class AccountRequest:
     def create_todo(self, body):
         title = field(body, 'title', 120, 'Todo 标题')
         rid = field(body, 'requestId', 128, '操作 ID') if 'requestId' in body else None
-        signature = digest(json.dumps(['/todos', title], ensure_ascii=False))
+        content = ['/todos', title]
+        invitees = None
+        if 'invitees' in body:
+            values = body['invitees']
+            if not isinstance(values, list) or len(values) > MAX_MEMBERS or any(
+                    not isinstance(value, str) for value in values):
+                raise Problem(400, 'invitees 必须是最多包含 50 个用户 ID 的数组')
+            invitees = sorted(set(values))
+            content.append(invitees)
+        signature = digest(json.dumps(content, ensure_ascii=False))
         if rid:
             receipt = self.receipt(rid, signature)
             if receipt is not None:
                 return receipt
+        if invitees:
+            placeholders = ','.join('?' for _ in invitees)
+            valid = {row['id'] for row in self.db.execute(
+                f'SELECT id FROM users WHERE id IN ({placeholders}) AND id<>?', (*invitees, self.uid))}
+            invalid = [uid for uid in invitees if uid not in valid]
+            if invalid:
+                raise invalid_invitees(invalid)
         tid = new_id()
         self.db.execute('INSERT INTO todos(id,owner,title,created_at) VALUES(?,?,?,?)',
-                        (tid, self.uid, title, int(self.now * 1000)))
-        self.db.execute('INSERT INTO members VALUES(?,?)', (tid, self.uid))
+                        (tid, self.uid, title, self.now_ms))
+        self.add_member(tid)
         result = {'id': tid}
+        if invitees is not None:
+            if invitees:
+                self.require_member_slot(tid)
+                for uid in invitees:
+                    self.send_invite(tid, uid)
+            result['invites'] = self.todo_invites(tid)
         if rid:
             self.record_receipt(rid, signature, result)
         return result
@@ -453,10 +681,12 @@ class AccountRequest:
 class Handler(BaseHTTPRequestHandler):
     server_version = 'TogetherKeep'
     def handle_request(self):
+        path = ''
+        body = None
         try:
+            path = urlsplit(self.path).path
             self.connection.settimeout(15)
             length = int(self.headers.get('Content-Length', '0'))
-            path = urlsplit(self.path).path
             limit = 360000 if (self.command, path) == ('PATCH', '/me') else 256000
             if not 0 <= length <= limit:
                 raise Problem(413, '请求正文过大')
@@ -469,16 +699,31 @@ class Handler(BaseHTTPRequestHandler):
             status = 200
         except Problem as exc:
             status, response = exc.status, {'error': str(exc)}
+            if uses_collab_errors(self.command, path, body):
+                default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
+                                 409: 'request_conflict', 413: 'request_too_large'}
+                response.update(code=exc.code or default_codes[status], **exc.details)
         except (ValueError, UnicodeError):
             status, response = 400, {'error': '请求格式无效'}
+            if uses_collab_errors(self.command, path, body):
+                response['code'] = 'bad_request'
         except sqlite3.OperationalError as exc:
             print('Database operation:', exc, file=sys.stderr)
             status, response = 503, {'error': '数据服务暂不可用，请重试'}
-        data = json.dumps(response, ensure_ascii=False).encode()
+            if uses_collab_errors(self.command, path, body):
+                response['code'] = 'service_unavailable'
+        cache = 'no-store'
+        if isinstance(response, tuple):
+            content_type, data = response
+            cache = 'private, max-age=300'
+        else:
+            content_type, data = 'application/json; charset=utf-8', json.dumps(response, ensure_ascii=False).encode()
         self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache)
+        if isinstance(response, tuple):
+            self.send_header('ETag', '"' + hashlib.sha256(data).hexdigest() + '"')
         self.end_headers()
         self.wfile.write(data)
 
