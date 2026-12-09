@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
-        google()
+        google {
+            // Kotlin plugin markers and implementations are published to Maven Central.
+            content { excludeGroupByRegex("org[.]jetbrains[.]kotlin([.].*)?") }
+        }
         mavenCentral()
         gradlePluginPortal()
     }

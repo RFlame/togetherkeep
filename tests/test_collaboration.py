@@ -17,6 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'service'))
 from server import Database, Handler, SCHEMA, ThreadingHTTPServer
 
 
+STATE_EXAMPLE = Path(__file__).resolve().parents[1] / 'contracts' / 'state' / 'example.json'
+
+
 class QuietHandler(Handler):
     def log_message(self, *args):
         pass
@@ -65,6 +68,34 @@ class CollaborationAPI(unittest.TestCase):
         self.assertRegex(code, r'\A[0-9A-F]{16}\Z')  # All three QR readers accept this code format.
         self.assertEqual(self.ok('/join', {'code': code.lower()}, self.peer)['id'], self.todo)
         return code
+
+    def assert_contract_example(self, expected, actual, path='$'):
+        self.assertIs(type(actual), type(expected), path)
+        if isinstance(expected, dict):
+            for key, value in expected.items():
+                self.assertIn(key, actual, path)
+                self.assert_contract_example(value, actual[key], f'{path}.{key}')
+        elif isinstance(expected, list):
+            self.assertEqual(len(actual), len(expected), path)
+            for index, (sample, value) in enumerate(zip(expected, actual)):
+                self.assert_contract_example(sample, value, f'{path}[{index}]')
+        else:
+            self.assertEqual(actual, expected, path)
+
+    def test_state_contract_matches_shared_example(self):
+        example = json.loads(STATE_EXAMPLE.read_text(encoding='utf-8'))
+        user = example['user']
+        todo = example['todos'][0]
+        item = todo['items'][0]
+        ids = [user['id'], todo['id'], item['id']]
+
+        with patch('server.new_id', side_effect=ids), patch('server.time') as clock:
+            clock.time.return_value = 1_764_547_200.125
+            token = self.ok('/register', {'username': user['name'], 'password': 'sample-contract'})['token']
+            todo_id = self.ok('/todos', {'title': todo['title']}, token)['id']
+            clock.time.return_value += 2.375
+            self.ok(f'/todos/{todo_id}/items', {'text': item['text'], 'requestId': 'sample-item'}, token)
+            self.assert_contract_example(example, self.ok('/state', token=token))
 
     def test_expired_invite_cannot_grant_membership(self):
         code = self.ok(self.base + 'invite', {}, self.owner)['code']
