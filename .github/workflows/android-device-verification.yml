@@ -56,13 +56,16 @@ jobs:
           # runners (DEAD_OBJECT in SurfaceControl). Use the stable API 36
           # image for the interaction test until that image is fixed.
           for flavor in google_apis google_apis_playstore; do
-            image="system-images;android-36.0;$flavor;x86_64"
+            image="system-images;android-36;$flavor;x86_64"
             if grep -Fq "$image" "$RUNNER_TEMP/sdk-packages.txt"; then
               break
             fi
             image=''
           done
-          test -n "$image"
+          if [[ -z "$image" ]]; then
+            echo "No API 36 x86_64 system image is available in the SDK channel." >&2
+            exit 1
+          fi
           printf 'Using %s\n' "$image" | tee evidence/sdk.txt
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --channel=3 'platform-tools' 'emulator' 'platforms;android-37.0' "$image" | tee -a evidence/sdk.txt
           "$ANDROID_HOME/emulator/emulator" -accel-check | tee -a evidence/kvm.txt
