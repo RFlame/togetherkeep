@@ -67,46 +67,56 @@ export struct MemberAvatar {
 export struct CollaborationLine {
   @Require @Param todo: Todo
   @Require @Param model: TodoListModel
-  @Param diameter: number = 18
+  @Param diameter: number = 17
   @Local lineWidth: number = 0
 
   private avatars(): number {
     const count = Math.min(3, this.model.collaborators(this.todo).length)
-    const available = this.lineWidth - 78
+    const available = this.lineWidth - 75
     // Reserve space for the creator and the count before expanding the avatar group.
     for (let visible = count; visible > 0; visible--) {
-      const extra = this.todo.members.length - 1 > visible ? 22 : 0
-      if (this.diameter + (visible - 1) * (this.diameter - 5) + extra <= available) return visible
+      if (this.groupWidth(visible) <= available) return visible
     }
     return 0
   }
 
+  private facesWidth(visible: number): number {
+    return this.diameter + (visible - 1) * (this.diameter - 6)
+  }
+
+  private groupWidth(visible: number): number {
+    const hidden = this.todo.members.length - 1 - visible
+    return this.facesWidth(visible) + (hidden > 0 ? (hidden > 9 ? 20 : 15) : 0)
+  }
+
   build() {
-    Row({ space: 5 }) {
-      Row({ space: 3 }) {
+    Row({ space: 3 }) {
+      Row({ space: 2 }) {
         MemberAvatar({ user: this.model.creator(this.todo), model: this.model, diameter: this.diameter })
         Text(this.model.memberName(this.model.creator(this.todo)))
-          .fontSize(11).fontColor($r('app.color.collaboration_ink'))
+          .fontSize(10).fontColor($r('app.color.collaboration_ink'))
           .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }.layoutWeight(1).constraintSize({ minWidth: 0 })
       .accessibilityGroup(true).accessibilityText('创建者 ' + this.model.memberName(this.model.creator(this.todo)))
       if (this.todo.members.length > 1) {
-        Row({ space: -5 }) {
-          ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User) => {
-            MemberAvatar({ user: user, model: this.model, diameter: this.diameter, whiteBorder: true })
-          }, (user: User) => user.id)
-          if (this.avatars() > 0 && this.todo.members.length - 1 > this.avatars()) {
-            Text('+' + (this.todo.members.length - 1 - this.avatars()))
-              .fontSize(10).fontColor($r('app.color.collaboration_accent'))
-              .height(this.diameter).padding({ left: 4, right: 3 })
-              .backgroundColor($r('app.color.collaboration_tint')).borderRadius(this.diameter / 2)
-              .border({ width: 1, color: Color.White })
-          }
-        }.accessibilityLevel('no-hide-descendants')
-        Text('共 ' + this.todo.members.length + ' 人').fontSize(11).fontColor($r('app.color.collaboration_ink'))
+        if (this.avatars() > 0) {
+          Stack() {
+            ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User, index: number) => {
+              MemberAvatar({ user: user, model: this.model, diameter: this.diameter, whiteBorder: true })
+                .position({ x: index * (this.diameter - 6), y: 0 })
+            }, (user: User) => user.id)
+            if (this.todo.members.length - 1 > this.avatars()) {
+              Text('+' + (this.todo.members.length - 1 - this.avatars()))
+                .fontSize(9).fontColor($r('app.color.collaboration_accent'))
+                .height(this.diameter).position({ x: this.facesWidth(this.avatars()), y: 0 })
+            }
+          }.width(this.groupWidth(this.avatars())).height(this.diameter).flexShrink(0)
+          .accessibilityLevel('no-hide-descendants')
+        }
+        Text('共 ' + this.todo.members.length + ' 人').fontSize(10).fontColor($r('app.color.collaboration_ink'))
           .maxLines(1).flexShrink(0).accessibilityText(this.model.collaboratorLabel(this.todo))
       } else {
-        Text('仅自己').fontSize(11).fontColor($r('app.color.collaboration_ink')).maxLines(1).flexShrink(0)
+        Text('仅自己').fontSize(10).fontColor($r('app.color.collaboration_ink')).maxLines(1).flexShrink(0)
       }
     }.width('100%').onSizeChange((_before: SizeOptions, after: SizeOptions) => {
       if (typeof after.width === 'number') this.lineWidth = after.width
