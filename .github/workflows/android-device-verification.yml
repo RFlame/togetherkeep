@@ -33,7 +33,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Install API 37 SDK and verify KVM
+      - name: Install Android SDK, API 36 emulator image and verify KVM
         run: |
           mkdir -p evidence "$RUNNER_TEMP/android-validation"
           test -c /dev/kvm
@@ -51,8 +51,12 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --channel=3 --list > "$RUNNER_TEMP/sdk-packages.txt"
+          # The app is built against API 37, but the API 37 emulator image
+          # currently crash-loops SystemUI/SurfaceFlinger on headless hosted
+          # runners (DEAD_OBJECT in SurfaceControl). Use the stable API 36
+          # image for the interaction test until that image is fixed.
           for flavor in google_apis google_apis_playstore; do
-            image="system-images;android-37.0;$flavor;x86_64"
+            image="system-images;android-36.0;$flavor;x86_64"
             if grep -Fq "$image" "$RUNNER_TEMP/sdk-packages.txt"; then
               break
             fi
