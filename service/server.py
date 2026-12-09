@@ -114,7 +114,8 @@ def missing_invite():
     return Problem(404, '邀请不存在或已处理', 'invite_not_found')
 
 
-def uses_collab_errors(method, path, body):
+def collab_path(method, path):
+    """True for collaboration paths, including when the body is unavailable."""
     parts = path.split('/') if method == 'GET' else path.strip('/').split('/')
     if method == 'GET':
         return path in ('/collaborators/recent', '/invites') or (
@@ -122,11 +123,19 @@ def uses_collab_errors(method, path, body):
     if method != 'POST':
         return False
     if path == '/todos':
-        return isinstance(body, dict) and 'invitees' in body
+        return True
     if len(parts) == 3:
         return ((parts[0] == 'todos' and parts[2] in ('invites', 'archive', 'unarchive')) or
                 (parts[0] == 'invites' and parts[2] in ('accept', 'decline')))
     return len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw'
+
+
+def uses_collab_errors(method, path, body):
+    # A parsed POST /todos opts into collaboration codes only with `invitees`.
+    # Oversized requests cannot be parsed, so that branch uses collab_path.
+    if method == 'POST' and path == '/todos':
+        return isinstance(body, dict) and 'invitees' in body
+    return collab_path(method, path)
 
 
 def profile_avatar(value):
@@ -165,6 +174,9 @@ class Database:
                     for column, definition in additions.items():
                         if column not in columns:
                             db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
+                # An older server can delete a Todo without knowing the collaboration tables.
+                for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+                    db.execute(f'DELETE FROM {table} WHERE todo NOT IN (SELECT id FROM todos)')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -385,8 +397,9 @@ class AccountRequest:
             return self.respond_to_invite(parts[1], parts[2])
         if len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw':
             self.member_todo(parts[1])
-            deleted = self.db.execute("DELETE FROM targeted_invites WHERE todo=? AND id=? AND status='pending' "
-                                      'AND expires_at>?', (parts[1], parts[3], self.now_ms))
+            # An expired row is still `pending` in storage; the inviter may withdraw it.
+            deleted = self.db.execute("DELETE FROM targeted_invites WHERE todo=? AND id=? AND status='pending'",
+                                      (parts[1], parts[3]))
             if not deleted.rowcount:
                 raise missing_invite()
             return {}
@@ -531,9 +544,11 @@ class AccountRequest:
         if not self.is_member(tid, self.uid):
             self.require_member_slot(tid)
             self.add_member(tid)
-            self.db.execute("UPDATE targeted_invites SET status='accepted' WHERE todo=? AND invitee=? "
-                            "AND status='pending' AND expires_at>?", (tid, self.uid, self.now_ms))
             self.db.execute('DELETE FROM invitations WHERE code=?', (code,))
+        # Any successful join resolves the targeted invite: it may still be pending
+        # after expiring, or declined before the invitee used this link code.
+        self.db.execute("UPDATE targeted_invites SET status='accepted',responded_at=NULL "
+                        'WHERE todo=? AND invitee=?', (tid, self.uid))
         return {'id': tid}
 
     def require_writable(self, lease):
@@ -689,7 +704,9 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
             limit = 360000 if (self.command, path) == ('PATCH', '/me') else 256000
             if not 0 <= length <= limit:
-                raise Problem(413, '请求正文过大')
+                # The body is not parsed yet, so classify the path instead of the payload.
+                code = 'request_too_large' if collab_path(self.command, path) else None
+                raise Problem(413, '请求正文过大', code)
             body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
             if not isinstance(body, dict):
                 raise Problem(400, '请提交 JSON 对象')
@@ -699,31 +716,44 @@ class Handler(BaseHTTPRequestHandler):
             status = 200
         except Problem as exc:
             status, response = exc.status, {'error': str(exc)}
-            if uses_collab_errors(self.command, path, body):
+            if uses_collab_errors(self.command, path, body) or exc.code == 'request_too_large':
                 default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
-                                 409: 'request_conflict', 413: 'request_too_large'}
+                                 404: 'not_found', 409: 'request_conflict', 413: 'request_too_large',
+                                 423: 'locked'}
                 response.update(code=exc.code or default_codes[status], **exc.details)
         except (ValueError, UnicodeError):
             status, response = 400, {'error': '请求格式无效'}
             if uses_collab_errors(self.command, path, body):
                 response['code'] = 'bad_request'
+        except sqlite3.IntegrityError as exc:
+            print('Database conflict:', exc, file=sys.stderr)
+            status, response = 409, {'error': '数据冲突，请重试'}
+            if uses_collab_errors(self.command, path, body):
+                response['code'] = 'request_conflict'
         except sqlite3.OperationalError as exc:
             print('Database operation:', exc, file=sys.stderr)
             status, response = 503, {'error': '数据服务暂不可用，请重试'}
             if uses_collab_errors(self.command, path, body):
                 response['code'] = 'service_unavailable'
-        cache = 'no-store'
+        cache = 'private, max-age=300' if isinstance(response, tuple) else 'no-store'
+        etag = None
         if isinstance(response, tuple):
             content_type, data = response
-            cache = 'private, max-age=300'
+            etag = '"' + hashlib.sha256(data).hexdigest() + '"'
         else:
             content_type, data = 'application/json; charset=utf-8', json.dumps(response, ensure_ascii=False).encode()
+        if etag is not None and self.headers.get('If-None-Match', '').strip() == etag:
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.send_header('Cache-Control', cache)
+            self.end_headers()
+            return
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', cache)
-        if isinstance(response, tuple):
-            self.send_header('ETag', '"' + hashlib.sha256(data).hexdigest() + '"')
+        if etag is not None:
+            self.send_header('ETag', etag)
         self.end_headers()
         self.wfile.write(data)
 
