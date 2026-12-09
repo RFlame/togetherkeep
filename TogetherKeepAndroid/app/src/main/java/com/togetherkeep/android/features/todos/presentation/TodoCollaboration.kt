@@ -2,7 +2,6 @@ package com.togetherkeep.android.features.todos.presentation
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -108,29 +107,43 @@ internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize:
 }
 
 @Composable
-internal fun TodoActions(model: TodoListViewModel, todo: Todo, content: @Composable (Modifier) -> Unit) {
+internal fun TodoActions(
+    model: TodoListViewModel,
+    todo: Todo,
+    content: @Composable (Modifier, highlighted: Boolean) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     Box(Modifier.fillMaxWidth()) {
-        val lift = if (expanded) Modifier.offset(y = (-4).dp).shadow(6.dp, shape).clip(shape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
-        content(Modifier.fillMaxWidth().then(lift).combinedClickable(
-            enabled = !model.busy,
-            onClick = { model.show(todo.id) },
-            onLongClickLabel = "Todo 操作",
-            onLongClick = { expanded = true }
-        ))
+        val target = Modifier.fillMaxWidth()
+            .offset(y = if (expanded) (-4).dp else 0.dp)
+            .then(if (expanded) Modifier.shadow(6.dp, shape) else Modifier)
+            .combinedClickable(
+                enabled = !model.busy,
+                onClick = { model.show(todo.id) },
+                onLongClickLabel = "Todo 操作",
+                onLongClick = { expanded = true }
+            )
+        // The long-press container color and outline are drawn by the card/row itself:
+        // a background applied here would sit behind an opaque card surface.
+        content(target, expanded)
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("协作") }, onClick = {
                 expanded = false
                 model.show(todo.id, members = true)
             })
-            DropdownMenuItem(text = { Text(if (todo.archivedByMe) "取消归档" else "归档") }, onClick = {
-                expanded = false
-                model.setArchived(todo)
-            })
+            DropdownMenuItem(
+                text = { Text(if (todo.archivedByMe) "取消归档" else "归档") },
+                enabled = !model.busy,
+                trailingIcon = if (model.busy) {
+                    { Text("处理中", style = MaterialTheme.typography.labelSmall) }
+                } else null,
+                onClick = {
+                    expanded = false
+                    model.setArchived(todo)
+                }
+            )
             if (model.canDelete(todo.ownerId) && todo.titleVersion != null) {
                 DropdownMenuItem(text = { Text("删除", color = MaterialTheme.colorScheme.error) },
                     enabled = !todo.blocked && !model.offline, onClick = {
@@ -231,8 +244,8 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
 }
 
 @Composable
-internal fun ReceivedInvitesDialog(model: TodoListViewModel, close: () -> Unit) {
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun ReceivedInvitesDialog(model: TodoListViewModel, initialInviteId: String? = null, close: () -> Unit) {
+    var selectedId by rememberSaveable(initialInviteId) { mutableStateOf(initialInviteId) }
     val selected = model.receivedInvites.find { it.id == selectedId }
     val back = {
         if (!model.busy) {

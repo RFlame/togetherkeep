@@ -38,6 +38,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var cards by mutableStateOf(repository.cards); private set
     var filter by mutableStateOf(Filter.ALL)
     var message by mutableStateOf(""); private set
+    var notice by mutableStateOf(""); private set
     var offline by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var invitation by mutableStateOf(""); private set
@@ -105,6 +106,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         repository.clearSession()
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
+        notice = ""
         openMembersOnDetail = false
         recentCollaborators = null
         invalidInvitees = emptySet()
@@ -124,8 +126,11 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         }
     }
     private fun action(refreshAfter: Boolean = true, failureMessage: String? = null, block: suspend () -> Unit) {
-        if (busy) return
-        busy = true; message = ""
+        if (busy) {
+            message = "正在处理上一个操作，请稍候"
+            return
+        }
+        busy = true; message = ""; notice = ""
         viewModelScope.launch {
             try {
                 network.withLock {
@@ -151,6 +156,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun localNetworkDenied() { message = "连接这台局域网服务器需要附近设备权限，可在系统设置中允许。" }
     fun dismissMessage() { message = "" }
+    fun dismissNotice() { notice = "" }
     fun switchView(value: Boolean) { cards = value; repository.cards = value }
     fun show(id: String, members: Boolean = false) {
         selected = id; page = Page.DETAIL; message = ""; invitation = ""; openMembersOnDetail = members
@@ -170,7 +176,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             show(result.id)
         } else {
             filter = Filter.ALL
-            message = "已发送 ${result.invitationsSent} 个邀请，对方确认后加入"
+            notice = "已发送 ${result.invitationsSent} 个邀请，对方确认后加入"
         }
     }
     fun loadRecentCollaborators() = action(refreshAfter = false) {
@@ -186,21 +192,30 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun withdrawInvite(inviteId: String) = action { repository.withdrawInvite(selected, inviteId) }
     fun sendInvite(userId: String) = action { repository.sendInvite(selected, userId) }
-    fun setArchived(todo: Todo) = action(refreshAfter = false, failureMessage = "操作失败，请重试") {
-        val archived = repository.archive(todo.id, !todo.archivedByMe)
-        val updated = todo.copy(archivedByMe = archived)
-        snapshot = snapshot?.let { state ->
-            state.copy(todos = state.todos.map { if (it.id == todo.id) it.copy(archivedByMe = archived) else it })
+    fun setArchived(todo: Todo) {
+        if (busy) {
+            message = "正在处理上一个操作，请稍候"
+            return
         }
-        if (archived) {
-            repository.setArchiveOrigin(todo.id, filter.name)
-        } else {
-            val origin = repository.archiveOrigin(todo.id)
-            repository.setArchiveOrigin(todo.id, null)
-            filter = Filter.entries.firstOrNull { it.name == origin && it.includes(updated) } ?: Filter.ALL
-            board()
+        // Capture the tab the archive started from before the request: the user may
+        // switch tabs while it is in flight, and unarchive must return to the origin.
+        val origin = filter.name
+        action(refreshAfter = false, failureMessage = "操作失败，请重试") {
+            val archived = repository.archive(todo.id, !todo.archivedByMe)
+            val updated = todo.copy(archivedByMe = archived)
+            snapshot = snapshot?.let { state ->
+                state.copy(todos = state.todos.map { if (it.id == todo.id) it.copy(archivedByMe = archived) else it })
+            }
+            if (archived) {
+                repository.setArchiveOrigin(todo.id, origin)
+            } else {
+                val recorded = repository.archiveOrigin(todo.id)
+                repository.setArchiveOrigin(todo.id, null)
+                filter = Filter.entries.firstOrNull { it.name == recorded && it.includes(updated) } ?: Filter.ALL
+                board()
+            }
+            notice = if (archived) "已归档" else "已取消归档"
         }
-        message = if (archived) "已归档" else "已取消归档"
     }
     fun openProfile() = action(false) {
         profile = repository.profile()

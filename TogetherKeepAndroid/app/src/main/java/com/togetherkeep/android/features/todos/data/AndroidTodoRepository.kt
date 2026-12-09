@@ -208,7 +208,29 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     }
     override suspend fun archive(id: String, archived: Boolean): Boolean {
         val action = if (archived) "archive" else "unarchive"
-        return request("/todos/$id/$action", json()).getBoolean("archivedByMe")
+        val result = request("/todos/$id/$action", json()).getBoolean("archivedByMe")
+        // Keep the cached snapshot in sync: a process killed right after this call must
+        // not resurrect the item into "全部" on an offline restart.
+        patchCachedArchive(id, result)
+        return result
+    }
+
+    private fun patchCachedArchive(id: String, archived: Boolean) {
+        val key = scope + "cache"
+        val raw = prefs.getString(key, null) ?: return
+        val updated = runCatching {
+            val board = JSONObject(raw)
+            val todos = board.getJSONArray("todos")
+            for (index in 0 until todos.length()) {
+                val entry = todos.getJSONObject(index)
+                if (entry.getString("id") == id) {
+                    entry.put("archivedByMe", archived)
+                    break
+                }
+            }
+            board.toString()
+        }.getOrNull() ?: return
+        prefs.edit().putString(key, updated).apply()
     }
     override fun archiveOrigin(id: String): String? = prefs.getString(scope + "archiveOrigin/" + id, null)
     override fun setArchiveOrigin(id: String, origin: String?) {

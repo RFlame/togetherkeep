@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.togetherkeep.android.features.todos.domain.Todo
 import com.togetherkeep.android.features.todos.domain.InviteStatus
 import com.togetherkeep.android.features.todos.domain.TodoItem
+import kotlinx.coroutines.delay
 import java.util.Date
 
 private val light = lightColorScheme(
@@ -89,6 +90,16 @@ fun TodoListScreen(model: TodoListViewModel) {
                         context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
                         TextButton({ context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + context.packageName))) }) { Text("打开局域网权限设置") }
+                    }
+                }
+                if (model.notice.isNotEmpty()) {
+                    LaunchedEffect(model.notice) {
+                        delay(3000)
+                        model.dismissNotice()
+                    }
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(11.dp)) {
+                        Text(model.notice, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
                 if (model.message.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,6 +190,11 @@ private fun Note(text: String) {
 private fun Board(model: TodoListViewModel) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var inviteToOpen by rememberSaveable { mutableStateOf<String?>(null) }
+    val openInvites: (String?) -> Unit = { target ->
+        inviteToOpen = target
+        dialog = "invites"
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         FilledTonalButton({ model.dismissMessage(); dialog = "create" }, enabled = !model.busy) { Text("新建 Todo") }
         Box {
@@ -187,7 +203,16 @@ private fun Board(model: TodoListViewModel) {
                 DropdownMenuItem(text = { Text("个人资料") }, enabled = !model.busy,
                     onClick = { menu = false; model.openProfile() })
                 DropdownMenuItem(text = { Text("通过邀请码加入") }, onClick = { menu = false; dialog = "join" })
-                DropdownMenuItem(text = { Text("协作邀请") }, onClick = { menu = false; dialog = "invites" })
+                DropdownMenuItem(
+                    text = { Text("协作邀请") },
+                    trailingIcon = if (model.receivedInvites.isNotEmpty()) {
+                        {
+                            Text(model.receivedInvites.size.toString(), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    } else null,
+                    onClick = { menu = false; openInvites(null) }
+                )
                 DropdownMenuItem(text = { Text("退出账号 · " + (model.snapshot?.user?.name ?: "")) }, onClick = { menu = false; dialog = "logout" })
             }
         }
@@ -195,7 +220,7 @@ private fun Board(model: TodoListViewModel) {
     model.receivedInvites.firstOrNull()?.let { first ->
         val prompt = "${first.inviter.displayName}邀请你协作「${first.title}」"
         val count = model.receivedInvites.size
-        TextButton({ dialog = "invites" }, Modifier.fillMaxWidth()) {
+        TextButton({ openInvites(if (count == 1) first.id else null) }, Modifier.fillMaxWidth()) {
             Text(if (count == 1) prompt else "$prompt 等 $count 个邀请", maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -205,7 +230,7 @@ private fun Board(model: TodoListViewModel) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Filter.entries.forEach { choice ->
-            Segment(choice.label, model.filter == choice, Modifier.weight(1f)) { model.filter = choice }
+            Segment(choice.label, model.filter == choice, Modifier.weight(1f), enabled = !model.busy) { model.filter = choice }
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -235,7 +260,7 @@ private fun Board(model: TodoListViewModel) {
     if (dialog == "create") {
         CreateTodoDialog(model, close = { dialog = "" })
     }
-    if (dialog == "invites") ReceivedInvitesDialog(model) { dialog = "" }
+    if (dialog == "invites") ReceivedInvitesDialog(model, inviteToOpen) { dialog = ""; inviteToOpen = null }
     if (dialog == "join") {
         EntryDialog("加入协作", "邀请码", "确认加入", close = { dialog = "" }, scanInvite = true) { value ->
             dialog = ""
@@ -248,8 +273,8 @@ private fun Board(model: TodoListViewModel) {
 }
 
 @Composable
-private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifier, select: () -> Unit) {
-    TextButton(select, colors = ButtonDefaults.textButtonColors(
+private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, select: () -> Unit) {
+    TextButton(select, enabled = enabled, colors = ButtonDefaults.textButtonColors(
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     ), contentPadding = PaddingValues(horizontal = 6.dp),
         modifier = modifier.defaultMinSize(minWidth = 42.dp).semantics { selected = active }) {
@@ -275,10 +300,12 @@ private fun CreationTime(createdAt: Long?) {
 }
 
 @Composable
-private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, todo) { target ->
+private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, todo) { target, highlighted ->
     val shape = RoundedCornerShape(16.dp)
-    Column(target.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-        .clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(10.dp)) {
+    Column(target.clip(shape)
+        .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+        .border(1.dp, if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+        .padding(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(boardProgress(todo), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             Text(todo.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -320,8 +347,12 @@ private fun ItemLabel(item: TodoItem, size: Int) = Text(item.title, fontSize = s
 
 @Composable
 private fun ListRow(model: TodoListViewModel, todo: Todo) {
-    TodoActions(model, todo) { target ->
-        Row(target.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    TodoActions(model, todo) { target, highlighted ->
+        val shape = RoundedCornerShape(16.dp)
+        Row(target.then(
+            if (highlighted) Modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer)
+                .border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
+        ).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(todo.title, style = MaterialTheme.typography.titleMedium)
                 CollaborationInfo(model, todo, avatarSize = 14.dp)
