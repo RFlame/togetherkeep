@@ -9,6 +9,36 @@ TogetherKeep 是 Android、iOS 和 HarmonyOS 共用数据的协作 Todo 应用�
 - [可交互设计稿](design/ios-todo-preview.html)
 - [客户端与服务架构](docs/ARCHITECTURE.md)
 
+## 仓库目录与验证
+
+| 目录 | 职责与改动入口 | 验证 |
+| --- | --- | --- |
+| `TogetherKeepAndroid/` | Android 应用，功能代码在 `app/src/main` | 在本目录用 JDK 25、Android SDK 37 执行 `./gradlew :app:assembleDebug`，见 [Android 说明](TogetherKeepAndroid/README.md) |
+| `TogetherKeepiOS/` | iOS 应用，`Sources/` 为功能代码，`Tests/` 为 Swift 模型测试 | 在 macOS 编译模型测试和无签名模拟器版本，见 [iOS 说明](TogetherKeepiOS/README.md)和 [CI 命令](.github/workflows/backend-tests.yml) |
+| `TogetherKeepHarmony/` | HarmonyOS 应用，`entry/` 为客户端模块 | 用 DevEco / HarmonyOS SDK 26.0.1 执行 [HAP 构建](TogetherKeepHarmony/README.md) |
+| `service/` | Python HTTP 服务和 SQLite 持久化 | 从仓库根目录运行 `python3 -m unittest discover -s tests -p 'test_collaboration.py' -v`，见 [服务说明](service/README.md) |
+| `contracts/` | 三端共享的 HTTP 契约入口、样例和兼容性约定 | 从 [共享契约](contracts/README.md)定位服务响应和客户端解码测试 |
+| `bin/`、`templates/` | 独立示例生成器和模板 | 从仓库根目录运行 `python3 -m unittest discover -s tests -p 'test_generator.py' -v` |
+| `tests/` | Python 协作服务和生成器回归测试 | `python3 -m unittest discover -s tests -v` |
+| `docs/`、`design/` | 产品与架构文档、交互设计稿 | 按产品场景查看受影响的文档和设计稿 |
+| `.github/` | GitHub Actions 工作流、影响规则与测试 | `python3 -m unittest discover -s .github/ci -v`，用 `actionlint` 校验工作流 |
+
+三端各自通过数据层消费服务的 HTTP JSON API。各端源码、服务实现和独立的生成器分别维护，应用之间没有源码依赖。调整服务字段或语义时，从 [共享契约](contracts/README.md)核对消费者，再更新服务与受影响客户端的验证。调整某端 UI 或本地存储时，从该端的工程说明入手。
+
+### 按改动影响运行的 CI
+
+PR、`main` 推送和合并队列事件都会提交同一个 **Repository CI** 检查结果。PR 比较 GitHub 合并提交与它的第一父提交，推送比较事件推送前后的两棵树，合并队列比较队列基线和队列提交。重命名按旧路径删除、新路径新增处理。基线不可用、改动无法归类、修改根目录公共配置或 `.github/` 时选择所有检查。
+
+| 改动 | 选择的检查 |
+| --- | --- |
+| 仅一个客户端目录的应用或工程文件 | 对应客户端 |
+| 服务实现或共享契约 | 三个客户端和完整 Python 回归测试 |
+| Python 回归测试目录 | 服务和生成器 |
+| 生成器或模板 | 生成器 |
+| README、各端顶层 README / ARCHITECTURE、服务 README、`docs/`、`design/` | 只运行分派及汇总，平台和 Python 业务检查均跳过 |
+
+检查汇总列出执行结果和跳过原因。Android 编译调试 APK，iOS 在 macOS 运行 Swift 测试并编译模拟器版本，两者都无需启动设备。GitHub 托管环境没有项目所需的 DevEco / HarmonyOS 26.0.1 SDK，命中 HarmonyOS 时汇总和日志会显示「未运行」。该状态不计为 HAP 构建通过。如需核验 HAP，请用上述本地构建入口或由负责人授权隔离且具备相应 SDK 的 runner。公共 PR 在 GitHub 托管 runner 上使用只读仓库权限，不挂载签名或部署凭据，也不在项目的自托管机上执行。
+
 ## 运行应用
 
 三端登录页默认使用 `https://service-dprkqbfy.sealosbja.site`，也可填写自建服务地址。本地联调时，在仓库根目录运行 `python3 service/server.py`，再按设备设置登录页地址。详见[协作服务说明](service/README.md)。

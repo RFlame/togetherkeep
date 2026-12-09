@@ -1,0 +1,171 @@
+name: Repository checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    name: Detect change impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
+      harmony: ${{ steps.paths.outputs.harmony }}
+      backend: ${{ steps.paths.outputs.backend }}
+      generator: ${{ steps.paths.outputs.generator }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify dispatch rules
+        run: python3 -m unittest discover -s .github/ci -v
+      - name: Classify the event diff
+        id: paths
+        run: python3 .github/ci/impact.py
+
+  backend-tests:
+    needs: impact
+    if: needs.impact.outputs.backend == 'true' || needs.impact.outputs.generator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Run collaboration, HTTP contract and generator tests
+        if: needs.impact.outputs.backend == 'true'
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Verify standalone project generation
+        if: needs.impact.outputs.backend == 'false'
+        run: python -m unittest discover -s tests -p 'test_generator.py' -v
+
+  android:
+    name: Android debug build
+    needs: impact
+    if: needs.impact.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Ensure Android SDK 37 is installed
+        shell: bash
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) > /dev/null
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 'platforms;android-37.0'
+          fi
+      - name: Assemble debug APK
+        working-directory: TogetherKeepAndroid
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+  ios:
+    name: iOS build and model tests
+    needs: impact
+    if: needs.impact.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test display ordering
+        run: |
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift \
+            TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
+            -o "$RUNNER_TEMP/ios-model-tests"
+          "$RUNNER_TEMP/ios-model-tests"
+      - name: Test the shared state response with the iOS decoder
+        run: |
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            contracts/state/StateContractTests.swift \
+            -o "$RUNNER_TEMP/ios-state-tests"
+          "$RUNNER_TEMP/ios-state-tests" contracts/state/example.json
+      - name: Build for the iOS Simulator SDK
+        working-directory: TogetherKeepiOS
+        run: |
+          xcodebuild -project TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  repository-ci:
+    name: Repository CI
+    needs: [impact, backend-tests, android, ios]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMPACT_RESULT: ${{ needs.impact.result }}
+      BACKEND_SELECTED: ${{ needs.impact.outputs.backend }}
+      PYTHON_SELECTED: ${{ needs.impact.outputs.backend == 'true' || needs.impact.outputs.generator == 'true' }}
+      PYTHON_RESULT: ${{ needs.backend-tests.result }}
+      ANDROID_SELECTED: ${{ needs.impact.outputs.android }}
+      ANDROID_RESULT: ${{ needs.android.result }}
+      IOS_SELECTED: ${{ needs.impact.outputs.ios }}
+      IOS_RESULT: ${{ needs.ios.result }}
+      HARMONY_SELECTED: ${{ needs.impact.outputs.harmony }}
+    steps:
+      - name: Report executed checks and coverage gaps
+        shell: bash
+        run: |
+          if [[ "$IMPACT_RESULT" != success ]]; then
+            echo "Change impact detection ended with $IMPACT_RESULT." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          failed=0
+          report() {
+            local label=$1 selected=$2 result=$3
+            case "$selected:$result" in
+              true:success) printf '| %s | Passed |\n' "$label" ;;
+              false:skipped) printf '| %s | Skipped (no matching changes) |\n' "$label" ;;
+              *)
+                printf '| %s | %s (selected: %s) |\n' "$label" "$result" "$selected"
+                failed=1
+                ;;
+            esac
+          }
+
+          {
+            echo '| Check | Outcome |'
+            echo '| --- | --- |'
+            if [[ "$BACKEND_SELECTED" == true ]]; then
+              report 'Collaboration, HTTP contract and generator' "$PYTHON_SELECTED" "$PYTHON_RESULT"
+            else
+              report 'Project generator' "$PYTHON_SELECTED" "$PYTHON_RESULT"
+            fi
+            report Android "$ANDROID_SELECTED" "$ANDROID_RESULT"
+            report iOS "$IOS_SELECTED" "$IOS_RESULT"
+            if [[ "$HARMONY_SELECTED" == true ]]; then
+              echo '| HarmonyOS | **Not run** (DevEco / HarmonyOS SDK runner unavailable) |'
+            else
+              echo '| HarmonyOS | Skipped (no matching changes) |'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$HARMONY_SELECTED" == true ]]; then
+            echo "::warning::HarmonyOS build was not run. See TogetherKeepHarmony/README.md for the DevEco SDK and local build command."
+          fi
+          exit "$failed"

@@ -38,6 +38,8 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 每张 Todo 包含 `id,title,ownerId,members,items,lock,createdAt`。成员数组含创建者。事项包含 `id,text,done,version,createdAt`，按追加顺序排列。`version` 表示正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
 
+[共享契约](../contracts/README.md)提供 `GET /state` 的可执行样例、兼容性约定和客户端入口。
+
 `createdAt` 是服务端记录的 Unix 时间戳，单位为毫秒。客户端按设备本地时区显示。启动时服务会自动迁移已有 SQLite 数据库，旧记录的 `createdAt` 为 `null`，客户端也将旧服务响应中缺少该字段的记录显示为创建时间未知。
 
 三端把 `/invite` 返回的 16 位大写十六进制邀请码编码为二维码，格式为 `togetherkeep://invite/<code>`。加入页识别此格式后回填邀请码，用户确认时向当前登录的服务发送 `POST /join`。扫码与手动输入共用同一份邀请。
