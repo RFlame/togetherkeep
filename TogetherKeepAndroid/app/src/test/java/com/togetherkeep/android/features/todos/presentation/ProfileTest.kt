@@ -149,10 +149,20 @@ class ProfileTest {
             saved = edited
             return saved
         }
-        override suspend fun create(title: String): String = error("Unexpected create")
+        override suspend fun create(title: String, invitees: List<String>): CreatedTodo = error("Unexpected create")
+        override suspend fun recentCollaborators(): List<Member> = error("Unexpected recent collaborators")
+        override suspend fun receivedInvites(): List<ReceivedInvite> = error("Unexpected received invites")
+        override suspend fun sendInvite(id: String, userId: String): Unit = error("Unexpected send invite")
+        override suspend fun withdrawInvite(id: String, inviteId: String): Unit = error("Unexpected withdraw invite")
+        override suspend fun respondToInvite(id: String, accept: Boolean): Unit = error("Unexpected invite response")
+        override suspend fun archive(id: String, archived: Boolean): Boolean = error("Unexpected archive")
+        override fun archiveOrigin(id: String): String? = error("Unexpected archive origin")
+        override fun setArchiveOrigin(id: String, origin: String?): Unit = error("Unexpected archive origin")
+        override suspend fun avatar(path: String): android.graphics.Bitmap? = error("Unexpected avatar")
         override suspend fun join(code: String): String = error("Unexpected join")
         override suspend fun invite(id: String): String = error("Unexpected invite")
         override suspend fun remove(id: String, userId: String): Unit = error("Unexpected remove")
+        override suspend fun delete(id: String, itemId: String?): Unit = error("Unexpected delete")
         override suspend fun acquire(id: String): Lease = error("Unexpected acquire")
         override suspend fun renew(id: String, lease: String): Unit = error("Unexpected renew")
         override suspend fun release(id: String, lease: String): Unit = error("Unexpected release")

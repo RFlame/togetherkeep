@@ -180,7 +180,7 @@ private fun Board(model: TodoListViewModel) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton({ dialog = "create" }, enabled = !model.busy) { Text("新建 Todo") }
+        FilledTonalButton({ model.dismissMessage(); dialog = "create" }, enabled = !model.busy) { Text("新建 Todo") }
         Box {
             TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("更多") }
             DropdownMenu(menu, { menu = false }) {
