@@ -235,8 +235,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["列表"].tap()
         let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
         try require(row.waitForExistence(timeout: 8), "The shared board should appear in list mode")
-        row.press(forDuration: 1.0)
-        try require(app.buttons["删除"].waitForExistence(timeout: 5), "The creator should see the destructive action")
+        try longPressMenu(app, on: row, menuItem: app.buttons["删除"], title: title)
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("v1-r3-owner-context-menu")
         try tapMenuItem(app, "归档")
@@ -260,8 +259,8 @@ final class CollaborationTests: XCTestCase {
         screenshot("v1-r3-guest-archive-empty-personal")
         app.buttons["全部"].tap()
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
-        row.press(forDuration: 1.0)
         let collaborate = app.collectionViews.buttons["协作"].firstMatch
+        try longPressMenu(app, on: row, menuItem: collaborate, title: title)
         try require(collaborate.waitForExistence(timeout: 5), "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
         screenshot("v1-r3-guest-context-menu-no-delete")
@@ -786,6 +785,31 @@ final class CollaborationTests: XCTestCase {
         if fromOverflow {
             screenshot("account-actions-from-overflow")
         }
+    }
+
+    @MainActor
+    private func longPressMenu(_ app: XCUIApplication, on element: XCUIElement,
+                               menuItem: XCUIElement, title: String) throws {
+        // Let the list transition settle first: a synthesized press delivered
+        // while the row is still moving can complete as a tap and push the
+        // detail screen instead of opening the context menu.
+        for attempt in 0..<2 {
+            Thread.sleep(forTimeInterval: 0.6)
+            element.press(forDuration: 1.2)
+            if menuItem.waitForExistence(timeout: 5) { return }
+            if app.navigationBars[title].exists {
+                // Known XCUITest race (a long press delivered as a tap): back
+                // out and retry once. The menu action still has to appear, so
+                // the acceptance assertion is unchanged.
+                screenshot("context-menu-navigation-race-\(attempt)")
+                app.navigationBars[title].buttons.firstMatch.tap()
+                _ = element.waitForExistence(timeout: 8)
+                continue
+            }
+            break
+        }
+        try require(menuItem.waitForExistence(timeout: 5),
+                    "The long-press menu should expose the expected action")
     }
 
     @MainActor
