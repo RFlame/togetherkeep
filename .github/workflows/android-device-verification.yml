@@ -121,7 +121,7 @@ jobs:
                 ./gradlew --no-daemon --stacktrace --info -I "$work/plugin-repositories.init.gradle" :app:assembleDebug
               ) 2>&1 | tee "$evidence/$feature-build.txt"
             done
-            sha256sum "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/todo_v14_device.py" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" | tee "$evidence/apk-and-scripts.txt"
+            sha256sum "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/todo_v14_device.py" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/profile_v13_device.py" | tee "$evidence/apk-and-scripts.txt"
             git show "$todo_backend:service/server.py" > "$work/todo-server.py"
             mkdir -p "$evidence/profile" "$evidence/todo"
             git show "$legacy_backend:service/server.py" > "$evidence/profile/legacy-server.py"
@@ -135,7 +135,7 @@ jobs:
           try:
               runpy.run_path(sys.argv[0], run_name="__main__")
           except Exception as error:
-              print(type(error).__name__, file=sys.stderr)
+              print(f"{type(error).__name__}: {error}", file=sys.stderr)
               for frame in traceback.extract_tb(error.__traceback__):
                   print(f"{frame.filename}:{frame.lineno} in {frame.name}", file=sys.stderr)
               raise SystemExit(1)
@@ -237,7 +237,9 @@ jobs:
             "$adb" uninstall "$app_id"
             local clean_status=$?
             if [[ "$clean_status" == 0 ]]; then
-              run_test "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" \
+              # Use the test from the current head (same source as the merged
+              # PR 11 test) so the interaction helpers carry the device fixes.
+              run_test "$root/TogetherKeepAndroid/tests/profile_v13_device.py" \
                 "$evidence/profile" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" \
                 2>&1 | tee "$evidence/profile/results.txt"
               profile_status=${PIPESTATUS[0]}

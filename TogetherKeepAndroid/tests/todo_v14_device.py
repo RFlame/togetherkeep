@@ -98,7 +98,19 @@ class Device:
         self.run("shell", "input", "keyevent", *keys)
 
     def enter(self, value):
-        self.run("shell", "input", "text", value)
+        # Fast key-event input can drop a character on a software-rendered
+        # emulator; verify the focused field and retype instead of failing at
+        # the subsequent login with a misleading 401.
+        for _ in range(3):
+            self.run("shell", "input", "text", value)
+            time.sleep(0.3)
+            focused = [node for node in self.nodes()
+                       if node.get("class") == "android.widget.EditText" and node.get("focused") == "true"]
+            if focused and len(focused[0].get("text", "")) == len(value):
+                return
+            self.run("shell", "input", "keyevent", "KEYCODE_MOVE_END",
+                     *(["KEYCODE_DEL"] * (len(value) + 40)))
+        raise AssertionError(f"Android text input mismatch for {value!r}")
 
     def screenshot(self, name):
         (self.evidence / (name + ".png")).write_bytes(self.run("exec-out", "screencap", "-p"))

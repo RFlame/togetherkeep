@@ -117,18 +117,40 @@ def tap(label, exact=True):
     tap_node(show(label, exact))
 
 
+def field_labels(node):
+    return [child.get("text", "") for child in node if child.get("class") == "android.widget.TextView"]
+
+
 def text_field(label, content=None):
+    # Compose renders the OutlinedTextField label as a child TextView; match
+    # that hint too, otherwise an empty field cannot be addressed by label.
     candidates = [n for n in nodes() if n.get("class") == "android.widget.EditText"
-        and (label in n.get("text", "") or (content is not None and content in n.get("text", "")))]
+        and (label in n.get("text", "") or label in field_labels(n)
+             or (content is not None and content in n.get("text", "")))]
     assert len(candidates) == 1, (label, content, [(n.get("text"), n.get("bounds")) for n in nodes() if n.get("class") == "android.widget.EditText"])
     return candidates[0]
+
+
+def type_text(value):
+    # Fast key-event input can drop a character on a software-rendered
+    # emulator; verify the focused field and retype instead of failing later.
+    for _ in range(3):
+        adb("shell", "input", "text", value)
+        time.sleep(.3)
+        focused = [n.get("text", "") for n in nodes()
+                   if n.get("class") == "android.widget.EditText" and n.get("focused") == "true"]
+        if focused and len(focused[0]) == len(value):
+            return
+        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END",
+            *(["KEYCODE_DEL"] * (len(value) + 40)))
+    raise AssertionError(f"input mismatch: {value!r} -> {focused!r}")
 
 
 def write_field(label, new, existing=None):
     tap_node(text_field(label, existing))
     adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
     adb("shell", "input", "keyevent", *(["KEYCODE_DEL"] * 80))
-    adb("shell", "input", "text", new)
+    type_text(new)
     ime = adb("shell", "dumpsys", "input_method").decode(errors="replace")
     if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
