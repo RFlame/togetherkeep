@@ -62,8 +62,12 @@ export class TodoListModel {
   isSelf(user: User): boolean { return user.id === this.repo.session?.user.id }
   blocked(t: Todo): boolean { return t.lock !== null && !t.lock.mine }
   rows(): Todo[] {
-    return this.todos.filter((t: Todo) => this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
+    const visible = this.todos.filter((t: Todo) =>
+      this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
+    return completedLast(visible, (t: Todo) => t.items.length > 0 && t.items.every((i: Item) => i.done))
   }
+  orderedItems(todo: Todo): Item[] { return completedLast(todo.items, (item: Item) => item.done) }
+  previewItems(todo: Todo): Item[] { return this.orderedItems(todo).slice(0, 3) }
   progress(t: Todo): string { return t.items.length ? t.items.filter((i: Item) => i.done).length + '/' + t.items.length : '暂无事项' }
   canDelete(creator?: string | null): boolean { return !!creator && creator === this.repo.session?.user.id }
   memberName(user: User): string { return user.name?.trim() || '未命名成员' }
@@ -558,4 +562,17 @@ export class TodoListModel {
     this.navigate('board')
     return true
   }
+}
+
+function completedLast<T>(entries: T[], isComplete: (entry: T) => boolean): T[] {
+  const pending: T[] = []
+  const completed: T[] = []
+  for (const entry of entries) {
+    if (isComplete(entry)) {
+      completed.push(entry)
+    } else {
+      pending.push(entry)
+    }
+  }
+  return pending.concat(completed)
 }
