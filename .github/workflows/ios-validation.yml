@@ -2,16 +2,32 @@ name: iOS validation
 
 on:
   pull_request:
-    paths:
-      - 'TogetherKeepiOS/**'
-      - '.github/workflows/ios-validation.yml'
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 jobs:
+  impact:
+    name: Detect iOS smoke test impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      selected: ${{ steps.paths.outputs.ios_smoke }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the event diff
+        id: paths
+        run: python3 .github/ci/impact.py
+
   ios:
     name: iOS / ${{ matrix.suite }}
+    needs: impact
+    if: needs.impact.outputs.selected == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -36,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Record versions and run model tests
         shell: bash
         run: |
@@ -120,7 +136,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
+          name: ios-${{ matrix.suite }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             ${{ runner.temp }}/ios-evidence
             !${{ runner.temp }}/ios-evidence/smoke.xcresult
@@ -128,7 +144,35 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: xcresult-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
+          name: xcresult-${{ matrix.suite }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/ios-evidence/smoke.xcresult
           if-no-files-found: ignore
           retention-days: 14
+
+  ios-validation-gate:
+    name: iOS validation gate
+    needs: [impact, ios]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMPACT_RESULT: ${{ needs.impact.result }}
+      IOS_SELECTED: ${{ needs.impact.outputs.selected }}
+      IOS_RESULT: ${{ needs.ios.result }}
+    steps:
+      - name: Report the Simulator suite results
+        shell: bash
+        run: |
+          case "$IMPACT_RESULT:$IOS_SELECTED:$IOS_RESULT" in
+            success:true:success)
+              echo 'All iOS Simulator suites passed.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            success:false:skipped)
+              echo 'iOS Simulator suites skipped because no matching paths changed.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              printf 'iOS validation failed. Impact: %s. Selected: %s. Matrix: %s.\n' \
+                "$IMPACT_RESULT" "$IOS_SELECTED" "$IOS_RESULT" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac

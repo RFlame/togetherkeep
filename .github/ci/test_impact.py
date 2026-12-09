@@ -10,6 +10,11 @@ import impact
 
 
 class ImpactTests(unittest.TestCase):
+    def test_ios_smoke_preserves_workflow_paths(self):
+        self.assertTrue(impact.ios_smoke_selected(["TogetherKeepiOS/README.md"]))
+        self.assertTrue(impact.ios_smoke_selected([".github/workflows/ios-validation.yml"]))
+        self.assertFalse(impact.ios_smoke_selected(["contracts/state/example.json"]))
+
     def test_directory_ownership(self):
         all_checks = {"android", "ios", "harmony", "backend", "generator"}
         consumers = all_checks - {"generator"}
@@ -59,8 +64,9 @@ class ImpactTests(unittest.TestCase):
             initial = commit("Initial")
             git("checkout", "-qb", "feature")
             (repo / "TogetherKeepiOS").mkdir()
-            # A NUL-delimited diff keeps the newline within the filename.
-            git("mv", "TogetherKeepAndroid/old", "TogetherKeepiOS/new\nname")
+            # Windows forbids newlines in filenames.
+            destination = "new name" if os.name == "nt" else "new\nname"
+            git("mv", "TogetherKeepAndroid/old", "TogetherKeepiOS/" + destination)
             rename = commit("Move Android path to iOS")
             git("rm", "-q", "service/old")
             feature = commit("Delete service path")
@@ -72,18 +78,19 @@ class ImpactTests(unittest.TestCase):
             event_file = repo / "event.json"
             output = repo / "output"
 
-            def selected(event_name, payload, warning=False):
+            def selected(event_name, payload, warning=False, branch_base=""):
                 event_file.write_text(json.dumps(payload), encoding="utf-8")
                 output.write_text("", encoding="utf-8")
                 run = subprocess.run(
                     [sys.executable, str(Path(impact.__file__).resolve())], cwd=repo,
                     env=dict(os.environ, GITHUB_EVENT_NAME=event_name,
-                             GITHUB_EVENT_PATH=str(event_file), GITHUB_OUTPUT=str(output)),
+                             GITHUB_EVENT_PATH=str(event_file), GITHUB_OUTPUT=str(output),
+                             IMPACT_BRANCH_BASE=branch_base),
                     check=True, capture_output=True, text=True,
                 )
                 self.assertEqual("::warning::" in run.stdout, warning, run.stdout)
                 return {line.split("=", 1)[0] for line in output.read_text().splitlines()
-                        if line.endswith("=true")}
+                        if line.endswith("=true") and not line.startswith("ios_smoke=")}
 
             expected = {"android", "ios", "harmony", "backend"}
             self.assertEqual(selected("pull_request", {
@@ -95,6 +102,7 @@ class ImpactTests(unittest.TestCase):
             git("checkout", "-q", "--detach", feature)
             self.assertEqual(selected("push", {"before": rename}), expected)
             self.assertEqual(selected("push", {"before": initial}), expected)
+            self.assertEqual(selected("push", {"before": feature}, branch_base=base), expected)
             self.assertEqual(selected("push", {"before": base}), impact.ALL)
             self.assertEqual(selected("push", {"before": "0" * 40}, warning=True), impact.ALL)
 

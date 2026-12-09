@@ -2,6 +2,7 @@ name: Repository checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches:
       - main
@@ -110,9 +111,52 @@ jobs:
           xcodebuild -project TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
+  harmony:
+    name: Verify HarmonyOS build evidence
+    needs: impact
+    if: >-
+      needs.impact.outputs.harmony == 'true' &&
+      vars.HARMONY_RUNNER_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Wait for the HarmonyOS workflow on the exact head SHA
+        shell: bash
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/harmony.yml/runs"
+          for attempt in {1..90}; do
+            if runs=$(gh api --method GET "$endpoint" -f head_sha="$BUILD_SHA" -f branch="$BUILD_BRANCH"); then
+              run=$(jq -c '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] |
+                max_by(.id) // empty' <<< "$runs")
+              if [[ -n "$run" && $(jq -r .status <<< "$run") == completed ]]; then
+                id=$(jq -r .id <<< "$run")
+                url=$(jq -r .html_url <<< "$run")
+                result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+                  --jq '.jobs[] | select(.name == "HarmonyOS debug build") | .conclusion')
+                printf 'HarmonyOS debug build for `%s`: [%s](%s).\n' \
+                  "$BUILD_SHA" "${result:-missing}" "$url" >> "$GITHUB_STEP_SUMMARY"
+                [[ "$result" == success ]]
+                exit
+              fi
+            fi
+            sleep 20
+          done
+          printf 'No completed HarmonyOS workflow for `%s` before the deadline.\n' \
+            "$BUILD_SHA" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
   repository-ci:
     name: Repository CI
-    needs: [impact, backend-tests, android, ios]
+    needs: [impact, backend-tests, android, ios, harmony]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -126,6 +170,8 @@ jobs:
       IOS_SELECTED: ${{ needs.impact.outputs.ios }}
       IOS_RESULT: ${{ needs.ios.result }}
       HARMONY_SELECTED: ${{ needs.impact.outputs.harmony }}
+      HARMONY_RESULT: ${{ needs.harmony.result }}
+      HARMONY_WAIVED: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:harmony-skip-approved') }}
     steps:
       - name: Report executed checks and coverage gaps
         shell: bash
@@ -158,14 +204,14 @@ jobs:
             fi
             report Android "$ANDROID_SELECTED" "$ANDROID_RESULT"
             report iOS "$IOS_SELECTED" "$IOS_RESULT"
-            if [[ "$HARMONY_SELECTED" == true ]]; then
-              echo '| HarmonyOS | **Not run** (DevEco / HarmonyOS SDK runner unavailable) |'
+            if [[ "$HARMONY_SELECTED:$HARMONY_RESULT:$HARMONY_WAIVED" == true:skipped:true ]]; then
+              echo '| HarmonyOS | Waived by ci:harmony-skip-approved (build skipped) |'
+            elif [[ "$HARMONY_SELECTED:$HARMONY_RESULT" == true:skipped ]]; then
+              echo '| HarmonyOS | **Unverified** (build skipped and no approved waiver) |'
+              failed=1
             else
-              echo '| HarmonyOS | Skipped (no matching changes) |'
+              report HarmonyOS "$HARMONY_SELECTED" "$HARMONY_RESULT"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if [[ "$HARMONY_SELECTED" == true ]]; then
-            echo "::warning::HarmonyOS build was not run. See TogetherKeepHarmony/README.md for the DevEco SDK and local build command."
-          fi
           exit "$failed"
