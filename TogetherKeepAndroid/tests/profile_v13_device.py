@@ -2,6 +2,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import random
 import re
 import struct
 import subprocess as sp
@@ -24,7 +25,8 @@ PASS = "local-test-pass"
 OLD_NAME = "ProfileLegacy"
 OTHER_NAME = "ProfileSecond"
 NEW_NAME = "P" * 40
-PNG = OUTPUT / "avatar.png"
+SMALL_AVATAR = "TogetherKeepAvatar.png"
+LARGE_AVATAR = "TogetherKeepLargeAvatar.png"
 
 
 def adb(*args, timeout=25):
@@ -181,6 +183,9 @@ def member_profile_checks(owner_token, peer_token, saved):
     api(member_path, "PATCH", {"name": "RenamedByPeer"}, peer_token, expected=404)
     first = share_todo("ProfileSharedOne", owner_token, peer_token)
     second = share_todo("ProfileSharedTwo", owner_token, peer_token)
+    assert api(member_path, token=peer_token)["user"] == saved
+    api(member_path, "PATCH", {"name": "RenamedByPeer"}, peer_token, expected=404)
+    assert profile(owner_token) == saved
 
     tap("返回面板")
     app_logout()
@@ -226,15 +231,73 @@ def png_chunk(name, data):
     return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
 
 
-def seed_image():
+def avatar_png(width, height, pixels):
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
+
+
+def seed_image(filename, image):
+    file = OUTPUT / filename
+    file.write_bytes(image)
+    remote = "/sdcard/Pictures/" + filename
+    adb("shell", "mkdir", "-p", "/sdcard/Pictures")
+    adb("push", str(file), remote)
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+        "-d", "file://" + remote)
+
+
+def small_avatar():
     pixels = b"".join(b"\0" + b"".join(bytes((20, 80, 170)) if x < 60 else bytes((235, 150, 40))
         for x in range(120)) for _ in range(120))
-    PNG.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 120, 120, 8, 2, 0, 0, 0))
-        + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
-    adb("shell", "mkdir", "-p", "/sdcard/Pictures")
-    adb("push", str(PNG), "/sdcard/Pictures/TogetherKeepAvatar.png")
-    adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-        "-d", "file:///sdcard/Pictures/TogetherKeepAvatar.png")
+    return avatar_png(120, 120, pixels)
+
+
+def choose_avatar(filename, evidence):
+    tap("选择头像")
+    time.sleep(2)
+    picker_nodes = nodes()
+    (OUTPUT / evidence).write_bytes(adb("exec-out", "cat", "/sdcard/profile-window.xml"))
+    names = [node for node in picker_nodes if filename in
+             (node.get("text", "") + node.get("content-desc", ""))]
+    choices = [node for node in picker_nodes if node.get("clickable") == "true" and
+        (node.get("resource-id", "").endswith(":id/icon_thumbnail") or
+         node.get("content-desc", "").startswith(("Photo", "照片", "Image")))]
+    if names or choices:
+        tap_node((names or choices)[0])
+    else:
+        tap(filename, exact=False)
+    show("头像")
+
+
+def oversized_avatar_checks(token, saved):
+    rng = random.Random(11)
+    pixels = b"".join(b"\0" + rng.randbytes(297 * 3) for _ in range(295))
+    image = avatar_png(297, 295, pixels)
+    assert len(image) > 256 * 1024
+    oversized = "data:image/png;base64," + base64.b64encode(image).decode()
+    invalid = "data:image/png;base64," + base64.b64encode(b"invalid image contents").decode()
+    api("/me", "PATCH", {"avatar": oversized}, token, expected=413)
+    api("/me", "PATCH", {"avatar": invalid}, token, expected=400)
+    assert profile(token) == saved
+    print("Backend refused invalid and oversized submitted images, and retained the saved profile", flush=True)
+
+    adb("shell", "rm", "-f", "/sdcard/Pictures/" + SMALL_AVATAR)
+    width, height = 1280, 1024
+    pixels = b"".join(b"\0" + rng.randbytes(width * 3) for _ in range(height))
+    large_image = avatar_png(width, height, pixels)
+    assert len(large_image) > 256 * 1024
+    seed_image(LARGE_AVATAR, large_image)
+    tap("编辑资料")
+    choose_avatar(LARGE_AVATAR, "picker-large.xml")
+    tap("保存")
+    show("编辑资料", timeout=25)
+    compressed = profile(token)
+    assert compressed["avatar"].startswith("data:image/jpeg;base64,")
+    assert len(base64.b64decode(compressed["avatar"].split(",")[1])) <= 256 * 1024
+    assert compressed == {**saved, "avatar": compressed["avatar"]}
+    shot("09-compressed-avatar.png")
+    print("App compressed a valid oversized source to a compliant JPEG", flush=True)
+    return compressed
 
 
 def exercise():
@@ -251,7 +314,7 @@ def exercise():
         adb("shell", "pm", "grant", APP, "android.permission.ACCESS_LOCAL_NETWORK")
     adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
     adb("shell", "am", "start", "-n", APP + "/.app.MainActivity")
-    seed_image()
+    seed_image(SMALL_AVATAR, small_avatar())
     app_login()
     profile_page()
     show(OLD_NAME)
@@ -283,17 +346,7 @@ def exercise():
     tap("编辑资料")
     write_field("姓名", NEW_NAME, OLD_NAME)
     tap("男")
-    tap("选择头像")
-    time.sleep(2)
-    picker_nodes = nodes()
-    (OUTPUT / "picker.xml").write_bytes(adb("exec-out", "cat", "/sdcard/profile-window.xml"))
-    choices = [n for n in picker_nodes if n.get("clickable") == "true" and
-        (n.get("resource-id", "").endswith(":id/icon_thumbnail") or n.get("content-desc", "").startswith(("Photo", "照片", "Image")))]
-    if choices:
-        tap_node(choices[0])
-    else:
-        tap("TogetherKeepAvatar", exact=False)
-    show("头像")
+    choose_avatar(SMALL_AVATAR, "picker.xml")
     shot("03-edit-avatar.png")
     tap("保存")
     show("编辑资料", timeout=25)
@@ -303,7 +356,7 @@ def exercise():
     saved = profile(old_token)
     assert saved["name"] == NEW_NAME and saved["gender"] == "male"
     assert saved["avatar"].startswith("data:image/png;base64,")
-    assert len(base64.b64decode(saved["avatar"].split(",")[1])) <= 256 * 1024
+    assert base64.b64decode(saved["avatar"].split(",")[1]) == small_avatar()
     tap("返回面板")
     app_logout()
     app_login()
@@ -319,6 +372,7 @@ def exercise():
     assert profile(other_token)["name"] == OTHER_NAME and profile(old_token) == saved
     print("Two-account API verification rejected another account target and preserved both accounts", flush=True)
     member_profile_checks(old_token, other_token, saved)
+    saved = oversized_avatar_checks(old_token, saved)
 
     tap("编辑资料")
     tap("移除头像")
@@ -369,7 +423,8 @@ def main():
         cleanup = [
             ("reverse", "--remove", "tcp:" + PORT),
             ("shell", "pm", "clear", APP),
-            ("shell", "rm", "-f", "/sdcard/Pictures/TogetherKeepAvatar.png", "/sdcard/profile-window.xml"),
+            ("shell", "rm", "-f", "/sdcard/Pictures/" + SMALL_AVATAR,
+             "/sdcard/Pictures/" + LARGE_AVATAR, "/sdcard/profile-window.xml"),
             ("shell", "settings", "delete", "secure", "show_ime_with_hard_keyboard")
             if ime_setting == "null" else
             ("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", ime_setting),

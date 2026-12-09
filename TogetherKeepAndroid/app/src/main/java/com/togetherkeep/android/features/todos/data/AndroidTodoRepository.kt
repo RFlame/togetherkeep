@@ -90,7 +90,9 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
                 if (body != null) {
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    // Optional JSON slash escapes can push an otherwise valid Base64 avatar over the request limit.
+                    val payload = body.toString().replace("\\/", "/")
+                    connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 }
                 val status = connection.responseCode
                 if (status !in 200..299) {

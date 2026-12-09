@@ -21,11 +21,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import com.togetherkeep.android.features.todos.domain.Profile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 private const val AvatarBytes = 256 * 1024
@@ -109,7 +111,7 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
         }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
     }
     if (reading) Text("正在读取头像…")
-    if (avatarError) Text("请选择不超过 256 KiB 的有效 JPEG 或 PNG 图片。", color = MaterialTheme.colorScheme.error)
+    if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
     OutlinedTextField(
         draft.name, { model.changeProfile(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
         label = { Text("姓名") }, supportingText = { Text("1 至 40 个字符") },
@@ -175,7 +177,7 @@ private fun decodeAvatar(avatar: String): Bitmap? {
 }
 
 private fun encodeAvatar(resolver: ContentResolver, uri: Uri): String {
-    val bytes = resolver.openInputStream(uri)?.use { input ->
+    val original = resolver.openInputStream(uri)?.use { input ->
         val buffer = ByteArray(AvatarBytes + 1)
         var size = 0
         while (size < buffer.size) {
@@ -183,16 +185,47 @@ private fun encodeAvatar(resolver: ContentResolver, uri: Uri): String {
             if (count <= 0) break
             size += count
         }
-        if (size > AvatarBytes) throw IOException("Image exceeds avatar size")
         buffer.copyOf(size)
     } ?: throw IOException("Unreadable image")
-    val options = avatarOptions(bytes)
-    val mime = options.outMimeType
-    if (mime != "image/jpeg" && mime != "image/png") throw IOException("Unsupported avatar format")
-    val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    if (original.size <= AvatarBytes) {
+        val options = avatarOptions(original)
+        val mime = options.outMimeType
+        if (mime == "image/jpeg" || mime == "image/png") {
+            val image = BitmapFactory.decodeByteArray(original, 0, original.size, options)
+                ?: throw IOException("Unreadable image")
+            image.recycle()
+            return "data:$mime;base64," + Base64.encodeToString(original, Base64.NO_WRAP)
+        }
+    }
+    return compressAvatar(resolver, uri)
+}
+
+private fun compressAvatar(resolver: ContentResolver, uri: Uri): String {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    options.inSampleSize = avatarSample(options)
+    options.inJustDecodeBounds = false
+    val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         ?: throw IOException("Unreadable image")
-    image.recycle()
-    return "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    val scale = AvatarPixels.toFloat() / maxOf(bitmap.width, bitmap.height)
+    val scaled = if (scale < 1) {
+        bitmap.scale((bitmap.width * scale).toInt().coerceAtLeast(1),
+            (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+    } else bitmap
+    return try {
+        ByteArrayOutputStream().use { output ->
+            for (quality in listOf(90, 75, 60, 45)) {
+                output.reset()
+                if (scaled.compress(Bitmap.CompressFormat.JPEG, quality, output) && output.size() <= AvatarBytes) {
+                    return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                }
+            }
+            throw IOException("Image exceeds avatar size")
+        }
+    } finally {
+        if (scaled !== bitmap) scaled.recycle()
+        bitmap.recycle()
+    }
 }
 
 private fun avatarOptions(bytes: ByteArray): BitmapFactory.Options {
