@@ -24,6 +24,7 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | GET /state | 无 | user, todos |
 | GET /me | 无 | user: id, name, avatar, gender |
 | PATCH /me | name、avatar、gender（均可省略） | user: id, name, avatar, gender |
+| GET /users/{userId}/profile | 无 | user: id, name, avatar, gender |
 | POST /todos | title, requestId（可选） | id |
 | POST /todos/{id}/invite | 空对象 | code |
 | POST /join | code | id |
@@ -51,7 +52,9 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 - `gender` 可为 `male`、`female`、`other` 或 `null`。
 - `avatar` 可为 `null`，或使用 `data:image/jpeg;base64,`、`data:image/png;base64,` 开头的数据 URL。服务检查 Base64 和对应文件签名。解码上限为 256 KiB，超限返回 413。该接口请求正文上限为 360000 字节。
 
-头像和性别仅从本人资料接口返回。历史账号沿用注册姓名，头像和性别默认为 `null`。启动时 SQLite 自动创建资料表，已有账号按需写入；注册、登录和状态接口保持原有响应结构。运行新客户端前先升级共享服务。
+历史账号沿用注册姓名，头像和性别默认为 `null`。启动时 SQLite 自动创建资料表，已有账号按需写入。注册、登录和状态接口保持原有响应结构。运行新客户端前先升级共享服务。
+
+`GET /users/{userId}/profile` 用于读取协作成员的姓名、头像和性别。调用者与目标必须当前至少共享一张 Todo。共同成员关系和资料在同一 SQLite 快照中读取。无共同 Todo 或目标不存在均返回 `404 {"error":"资料不存在"}`。凭据缺失或失效时返回 `401 {"error":"请重新登录"}`。资料响应带 `Cache-Control: no-store`。成员路径只读，本人通过 `GET /me` 和 `PATCH /me` 读取和更新自己的资料。
 
 ## 验证
 

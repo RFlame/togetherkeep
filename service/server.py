@@ -136,6 +136,10 @@ class Database:
                 return caller.state()
             if path == '/me' and method in ('GET', 'PATCH'):
                 return caller.profile(body if method == 'PATCH' else {})
+            if method == 'GET':
+                parts = path.split('/')
+                if len(parts) == 4 and parts[1] == 'users' and parts[2] and parts[3] == 'profile':
+                    return caller.collaborator_profile(parts[2])
             if method == 'POST':
                 return caller.change(path, body)
             raise Problem(404, '接口不存在')
@@ -199,6 +203,19 @@ class AccountRequest:
             self.db.execute('INSERT OR REPLACE INTO user_profiles(user_id,name,avatar,gender) VALUES(?,?,?,?)',
                             (self.uid, values['name'], values['avatar'], values['gender']))
         return {'user': dict(values, id=self.uid, name=values['name'] or self.user['name'])}
+
+    def collaborator_profile(self, user_id):
+        user = self.db.execute(
+            'SELECT u.id,COALESCE(p.name,u.name) AS name,p.avatar,p.gender '
+            'FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id '
+            'WHERE u.id=? AND EXISTS ('
+            'SELECT 1 FROM members mine JOIN members theirs ON theirs.todo=mine.todo '
+            'WHERE mine.user_id=? AND theirs.user_id=u.id)',
+            (user_id, self.uid),
+        ).fetchone()
+        if user is None:
+            raise Problem(404, '资料不存在')
+        return {'user': dict(user)}
 
     def active_lease(self, tid):
         return self.db.execute('SELECT l.*,u.id AS user_id,COALESCE(p.name,u.name) AS name '

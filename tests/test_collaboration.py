@@ -54,6 +54,8 @@ class CollaborationAPI(unittest.TestCase):
         except HTTPError as exc:
             response = exc
         with contextlib.closing(response):
+            if path == '/me' or path.endswith('/profile'):
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
             return response.code, json.load(response)
 
     def ok(self, path, body=None, token=''):
@@ -136,6 +138,45 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual(outcomes, [200, 200])
         profile = self.ok('/me', token=self.owner)['user']
         self.assertEqual((profile['gender'], profile['avatar']), ('other', prefix + exact_limit))
+
+    def test_collaborator_profile_requires_current_membership_in_either_direction(self):
+        owner = self.ok('/me', token=self.owner)['user']
+        peer = self.ok('/me', token=self.peer)['user']
+        owner_path = '/users/' + owner['id'] + '/profile'
+        peer_path = '/users/' + peer['id'] + '/profile'
+        missing = (404, {'error': '资料不存在'})
+        unauthenticated = (401, {'error': '请重新登录'})
+        self.assertEqual(self.call(peer_path), unauthenticated)
+        self.assertEqual(self.call(peer_path, token='invalid-token'), unauthenticated)
+        self.assertEqual(self.call(peer_path, token=self.owner), missing)
+        self.assertEqual(self.call('/users/nonexistent/profile', token=self.owner), missing)
+
+        self.share()
+        avatar = ('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8'
+                  '/x8AAwMCAO+jVUMAAAAASUVORK5CYII=')
+        edits = {'name': 'Collaborator', 'avatar': avatar, 'gender': 'female'}
+        peer = dict(peer, **edits)
+        self.assertEqual(self.call('/me', edits, self.peer, 'PATCH'), (200, {'user': peer}))
+        self.assertEqual(self.ok(owner_path, token=self.peer), {'user': owner})
+        self.assertEqual(self.ok(peer_path, token=self.owner), {'user': peer})
+        for method in ('PATCH', 'POST'):
+            self.assertEqual(self.call(peer_path, {'name': 'Forged'}, self.owner, method)[0], 404)
+        self.assertEqual(self.ok(peer_path, token=self.owner), {'user': peer})
+        snapshot = self.ok('/state', token=self.owner)
+        self.assertEqual(snapshot['user'], {'id': owner['id'], 'name': owner['name']})
+        self.assertEqual(snapshot['todos'][0]['members'][1], {'id': peer['id'], 'name': peer['name']})
+
+        second = self.ok('/todos', {'title': 'Another shared Todo'}, self.owner)['id']
+        second_base = '/todos/' + second + '/'
+        code = self.ok(second_base + 'invite', {}, self.owner)['code']
+        self.ok('/join', {'code': code}, self.peer)
+        self.ok(self.base + 'remove-member', {'userId': peer['id']}, self.owner)
+        self.assertEqual(self.ok(owner_path, token=self.peer), {'user': owner})
+        self.assertEqual(self.ok(peer_path, token=self.owner), {'user': peer})
+        self.ok(second_base + 'remove-member', {'userId': peer['id']}, self.owner)
+        self.assertEqual(self.call(owner_path, token=self.peer), missing)
+        self.assertEqual(self.call(peer_path, token=self.owner), missing)
+        self.assertEqual(self.ok('/me', token=self.peer), {'user': peer})
 
     def test_expired_invite_cannot_grant_membership(self):
         code = self.ok(self.base + 'invite', {}, self.owner)['code']
