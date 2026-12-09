@@ -40,19 +40,25 @@ jobs:
         with:
           persist-credentials: false
       - name: Add Git Bash to the service PATH
-        shell: powershell
+        shell: cmd
         run: |
-          $gitRoot = Split-Path (Split-Path (Get-Command git.exe -ErrorAction Stop).Source)
-          $gitBin = Join-Path $gitRoot 'bin'
-          if (-not (Test-Path (Join-Path $gitBin 'bash.exe'))) {
-            throw "Git Bash was not found under $gitBin"
-          }
-          $gitBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          @echo off
+          for /f "delims=" %%G in ('where git.exe') do (
+            for %%B in ("%%~dpG..\bin") do (
+              if exist "%%~fB\bash.exe" (
+                >> "%GITHUB_PATH%" echo %%~fB
+                exit /b 0
+              )
+            )
+          )
+          echo Git Bash was not found next to a Git installation.
+          exit /b 1
       - name: Assemble debug HAP
+        id: hap
         shell: bash
         run: bash .github/ci/build-harmony.sh 2>&1 | tee "$RUNNER_TEMP/harmony-build.log"
       - name: Summarize build failure
-        if: failure()
+        if: failure() && steps.hap.outcome == 'failure'
         shell: bash
         run: |
           log="$RUNNER_TEMP/harmony-build.log"
