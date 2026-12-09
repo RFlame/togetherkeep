@@ -2,6 +2,8 @@ import { Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
 const AVATAR_COLORS: string[] = ['#426950', '#6b526b', '#3b6476', '#81583d', '#765242', '#476682']
+// UI v1.1: collaborator faces are circular, side by side, 2 vp apart, without overlap or a white border.
+const AVATAR_GAP = 2
 
 function avatarColor(id: string): string {
   let hash = 0
@@ -16,7 +18,6 @@ export struct MemberAvatar {
   @Require @Param user: User
   @Require @Param model: TodoListModel
   @Param diameter: number = 18
-  @Param whiteBorder: boolean = false
   @Local failedUrl: string = ''
   @Local localUri: string = ''
   private request: number = 0
@@ -58,7 +59,6 @@ export struct MemberAvatar {
       }
     }.width(this.diameter).height(this.diameter).borderRadius(this.diameter / 2).clip(true)
     .backgroundColor(avatarColor(this.user.id))
-    .border({ width: this.whiteBorder ? 1 : 0, color: Color.White })
     .accessibilityLevel('no')
   }
 }
@@ -67,13 +67,14 @@ export struct MemberAvatar {
 export struct CollaborationLine {
   @Require @Param todo: Todo
   @Require @Param model: TodoListModel
-  @Param diameter: number = 17
+  // v1.1: the card keeps three side-by-side faces, the +N badge, the count and the creator name at 365 vp width.
+  @Param diameter: number = 14
   @Local lineWidth: number = 0
 
   private avatars(): number {
     const count = Math.min(3, this.model.collaborators(this.todo).length)
     const available = this.lineWidth - 75
-    // Reserve space for the creator and the count before expanding the avatar group.
+    // Reserve space for the creator, the +N badge and the count; drop faces first on narrow cards.
     for (let visible = count; visible > 0; visible--) {
       if (this.groupWidth(visible) <= available) return visible
     }
@@ -81,12 +82,18 @@ export struct CollaborationLine {
   }
 
   private facesWidth(visible: number): number {
-    return this.diameter + (visible - 1) * (this.diameter - 6)
+    // v1.1: visible faces are side by side with a 2 vp gap; no negative overlap.
+    return visible * this.diameter + Math.max(0, visible - 1) * AVATAR_GAP
+  }
+
+  private plusWidth(hidden: number): number {
+    return hidden > 9 ? 18 : 12
   }
 
   private groupWidth(visible: number): number {
     const hidden = this.todo.members.length - 1 - visible
-    return this.facesWidth(visible) + (hidden > 0 ? (hidden > 9 ? 20 : 15) : 0)
+    if (hidden <= 0) return this.facesWidth(visible)
+    return this.facesWidth(visible) + (visible > 0 ? AVATAR_GAP : 0) + this.plusWidth(hidden)
   }
 
   build() {
@@ -99,20 +106,17 @@ export struct CollaborationLine {
       }.layoutWeight(1).constraintSize({ minWidth: 0 })
       .accessibilityGroup(true).accessibilityText('创建者 ' + this.model.memberName(this.model.creator(this.todo)))
       if (this.todo.members.length > 1) {
-        if (this.avatars() > 0) {
-          Stack() {
-            ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User, index: number) => {
-              MemberAvatar({ user: user, model: this.model, diameter: this.diameter, whiteBorder: true })
-                .position({ x: index * (this.diameter - 6), y: 0 })
-            }, (user: User) => user.id)
-            if (this.todo.members.length - 1 > this.avatars()) {
-              Text('+' + (this.todo.members.length - 1 - this.avatars()))
-                .fontSize(9).fontColor($r('app.color.collaboration_accent'))
-                .height(this.diameter).position({ x: this.facesWidth(this.avatars()), y: 0 })
-            }
-          }.width(this.groupWidth(this.avatars())).height(this.diameter).flexShrink(0)
-          .accessibilityLevel('no-hide-descendants')
-        }
+        // v1.1: circular, side-by-side faces with a 2 vp gap, no white border or overlap. +N follows the faces.
+        Row({ space: AVATAR_GAP }) {
+          ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User) => {
+            MemberAvatar({ user: user, model: this.model, diameter: this.diameter })
+          }, (user: User) => user.id)
+          if (this.todo.members.length - 1 > this.avatars()) {
+            Text('+' + (this.todo.members.length - 1 - this.avatars()))
+              .fontSize(9).fontColor($r('app.color.collaboration_accent')).height(this.diameter)
+          }
+        }.width(this.groupWidth(this.avatars())).height(this.diameter).flexShrink(0)
+        .accessibilityLevel('no-hide-descendants')
         Text('共 ' + this.todo.members.length + ' 人').fontSize(10).fontColor($r('app.color.collaboration_ink'))
           .maxLines(1).flexShrink(0).accessibilityText(this.model.collaboratorLabel(this.todo))
       } else {

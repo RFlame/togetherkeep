@@ -269,7 +269,7 @@ export struct TodoListScreen {
     Row({ space: 12 }) {
       Column({ space: 4 }) {
         Text(todo.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-        CollaborationLine({ todo: todo, model: this.model, diameter: 16 })
+        CollaborationLine({ todo: todo, model: this.model, diameter: 13 })
         this.small(creationTime(todo.createdAt))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       this.small(this.model.progress(todo) + ' ›')
