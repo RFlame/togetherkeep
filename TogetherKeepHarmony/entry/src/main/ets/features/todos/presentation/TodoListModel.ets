@@ -1,8 +1,9 @@
 import { util } from '@kit.ArkTS'
 import { Acquired, Created, Draft, Invitation, Item, Payload, ServiceError, TITLE_DRAFT_KEY, Todo, TodoRepository, User } from '../domain/TodoRepository'
 import { Gender, Profile, ProfileUpdate } from '../domain/TodoRepository'
+import { CreatedWithInvitations, DirectedInvitation, IncomingInvitation, RecentCollaborator } from '../domain/TodoRepository'
 
-interface TodoCreation { title: string; requestId: string }
+interface TodoCreation { title: string; requestId: string; recipients: string }
 
 @ObservedV2
 export class TodoListModel {
@@ -23,6 +24,11 @@ export class TodoListModel {
   @Trace online: boolean = false
   @Trace busy: boolean = false
   @Trace error: string = ''
+  @Trace notice: string = ''
+  @Trace recent: RecentCollaborator[] = []
+  @Trace invitees: User[] = []
+  @Trace incoming: IncomingInvitation[] = []
+  @Trace incomingId: string = ''
   @Trace draft: Draft | undefined = undefined
   @Trace editingText: string = ''
   @Trace conflict: string = ''
@@ -38,6 +44,7 @@ export class TodoListModel {
   private pendingCreation: TodoCreation | undefined = undefined
   private memberId: string = ''
   private memberProfileRequest: number = 0
+  private invitationOrigin: string = 'board'
 
   constructor(repository: TodoRepository) {
     this.repo = repository
@@ -58,12 +65,12 @@ export class TodoListModel {
   }
   private path(id: string, action: string): string { return '/todos/' + encodeURIComponent(id) + '/' + action }
   current(): Todo | undefined { return this.todos.find((t: Todo) => t.id === this.selected) }
-  owner(t: Todo): boolean { return this.canDelete(t.ownerId) }
+  owner(t: Todo): boolean { return this.canDelete(t.creator?.id ?? t.ownerId) }
   isSelf(user: User): boolean { return user.id === this.repo.session?.user.id }
   blocked(t: Todo): boolean { return t.lock !== null && !t.lock.mine }
   rows(): Todo[] {
-    const visible = this.todos.filter((t: Todo) =>
-      this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
+    const visible = this.todos.filter((t: Todo) => this.filter === '归档' ? t.archivedByMe === true :
+      !t.archivedByMe && (this.filter === '全部' || this.category(t) === this.filter))
     return completedLast(visible, (t: Todo) => t.items.length > 0 && t.items.every((i: Item) => i.done))
   }
   orderedItems(todo: Todo): Item[] { return completedLast(todo.items, (item: Item) => item.done) }
@@ -71,9 +78,152 @@ export class TodoListModel {
   progress(t: Todo): string { return t.items.length ? t.items.filter((i: Item) => i.done).length + '/' + t.items.length : '暂无事项' }
   canDelete(creator?: string | null): boolean { return !!creator && creator === this.repo.session?.user.id }
   memberName(user: User): string { return user.name?.trim() || '未命名成员' }
-  collaborators(todo: Todo): string {
-    return todo.members.filter((member: User) => member.id !== this.repo.session?.user.id)
-      .map((member: User) => this.memberName(member)).join('、')
+  private category(todo: Todo): string { return todo.members.length > 1 ? '协作' : '个人' }
+  creator(todo: Todo): User {
+    return todo.creator ?? todo.members.find((user: User) => user.id === todo.ownerId) ??
+      (todo.members.length === 1 ? todo.members[0] : { id: todo.ownerId ?? '', name: '未知创建者' })
+  }
+  avatarFile(user: User): Promise<string> {
+    return this.repo.avatarFile ? this.repo.avatarFile(user) : Promise.resolve('')
+  }
+  collaborators(todo: Todo): User[] {
+    const creator = this.creator(todo)
+    return todo.members.filter((member: User) => member.id !== creator.id)
+  }
+  collaboratorLabel(todo: Todo): string {
+    return '协作成员：' + this.collaborators(todo).map((member: User) => this.memberName(member)).join('、') +
+      '，共 ' + todo.members.length + ' 人'
+  }
+  beginCreation(): void {
+    if (this.busy) return
+    this.invitees = []
+    this.pendingCreation = undefined
+    this.navigate('create')
+  }
+  visibleRecent(query: string): RecentCollaborator[] {
+    const search = query.trim().toLowerCase()
+    const matches = this.recent.filter((user: RecentCollaborator) => this.memberName(user).toLowerCase().includes(search))
+    return search ? matches : matches.slice(0, 20)
+  }
+  async choosePeople(forTodo: boolean = false): Promise<void> {
+    if (this.busy) return
+    this.navigate(forTodo ? 'member-pick' : 'choose-people')
+    this.recent = []
+    await this.run(async () => {
+      if (!this.repo.getRecentCollaborators) return
+      try {
+        const result = await this.repo.getRecentCollaborators()
+        const seen = new Set<string>()
+        const members = forTodo ? this.current()?.members ?? [] : []
+        this.recent = result.slice().sort((first: RecentCollaborator, second: RecentCollaborator) =>
+          (second.lastCollaboratedAt ?? 0) - (first.lastCollaboratedAt ?? 0)).filter((user: RecentCollaborator) => {
+          if (this.isSelf(user) || seen.has(user.id) || members.some((member: User) => member.id === user.id)) return false
+          seen.add(user.id)
+          return true
+        }).slice(0, 20)
+      } catch (e) { throw this.collaborationError(e as Error) }
+    })
+  }
+  picked(user: User): boolean { return this.invitees.some((selected: User) => selected.id === user.id) }
+  toggleInvitee(user: User): void {
+    if (this.busy) return
+    if (this.picked(user)) this.invitees = this.invitees.filter((selected: User) => selected.id !== user.id)
+    else this.invitees = this.invitees.concat(user)
+  }
+  openInvitation(invitation: IncomingInvitation): void {
+    if (this.busy) return
+    this.invitationOrigin = this.page
+    this.incomingId = invitation.id
+    this.navigate('invitation')
+  }
+  currentInvitation(): IncomingInvitation | undefined {
+    return this.incoming.find((entry: IncomingInvitation) => entry.id === this.incomingId)
+  }
+  async respond(accept: boolean): Promise<void> {
+    await this.run(async () => {
+      const invitation = this.currentInvitation()
+      if (!invitation || !this.repo.respondToInvitation || invitation.expiresAt <= Date.now()) {
+        throw new Error('操作失败，请重试')
+      }
+      try { await this.repo.respondToInvitation(invitation.id, accept) }
+      catch (e) { throw this.collaborationError(e as Error) }
+      this.incoming = this.incoming.filter((entry: IncomingInvitation) => entry.id !== invitation.id)
+      this.page = accept ? 'board' : this.invitationOrigin
+      if (accept) this.filter = '协作'
+      await this.refresh()
+    })
+  }
+  async manageInvitation(invitation: DirectedInvitation, resend: boolean): Promise<void> {
+    await this.run(async () => {
+      const todo = this.current()
+      if (!todo || (resend && !this.owner(todo))) return
+      if (resend && todo.members.length >= 50) throw new Error('成员已满')
+      if (!this.repo.manageInvitation) throw new Error('操作失败，请重试')
+      try { await this.repo.manageInvitation(this.selected, invitation, resend) }
+      catch (e) { throw this.collaborationError(e as Error) }
+      await this.refresh()
+    })
+  }
+  async sendInvitation(user: User): Promise<void> {
+    await this.run(async () => {
+      const todo = this.current()
+      if (!todo || !this.owner(todo)) return
+      if (todo.members.length >= 50) throw new Error('成员已满')
+      if (!this.repo.sendInvitation) throw new Error('操作失败，请重试')
+      try { await this.repo.sendInvitation(todo.id, user.id) }
+      catch (e) { throw this.collaborationError(e as Error) }
+      this.page = 'members'
+      this.notice = '已发送 1 个邀请，对方确认后加入'
+      await this.refresh()
+    })
+  }
+  private collaborationError(e: Error): Error {
+    if (e instanceof ServiceError) {
+      const message = e.code === 'members_full' ? '成员已满' :
+        (e.code === 'invalid_invitee' ? '部分协作人不可用' : '操作失败，请重试')
+      return new ServiceError(e.status, message, e.code)
+    }
+    return new Error('操作失败，请重试')
+  }
+  openMembers(todo: Todo): void {
+    if (this.busy) return
+    this.open(todo.id)
+    this.navigate('members')
+  }
+  async archive(todo: Todo): Promise<void> {
+    await this.run(async () => {
+      const archived = !todo.archivedByMe
+      try {
+        if (!this.repo.setArchived) throw new Error()
+        const reply = await this.repo.setArchived(todo.id, archived)
+        if (reply.archivedByMe !== archived) throw new Error()
+      } catch (e) {
+        if ((e as ServiceError).status === 401) this.report(e as Error)
+        throw new Error('操作失败，请重试')
+      }
+      if (!archived && this.page === 'detail') {
+        let origin = ''
+        try { origin = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
+        this.filter = origin === this.category(todo) ? origin : '全部'
+        this.selected = ''
+        this.draft = undefined
+        this.page = 'board'
+      }
+      try { this.repo.setArchiveOrigin?.(todo.id, archived ? this.filter : '') } catch (_) {}
+      this.todos = this.todos.map((current: Todo) => current.id === todo.id ?
+        this.copyTodo(current, current.items, archived, archived ? Date.now() : null) : current)
+      this.cacheJSON = ''
+      this.notice = archived ? '已归档' : '已取消归档'
+      await this.refresh()
+    })
+  }
+  private copyTodo(todo: Todo, items: Item[], archived?: boolean, archivedAt?: number | null): Todo {
+    return {
+      id: todo.id, title: todo.title, ownerId: todo.ownerId, creator: todo.creator, members: todo.members,
+      items: items, lock: todo.lock, createdAt: todo.createdAt, titleVersion: todo.titleVersion, invites: todo.invites,
+      archivedByMe: archived ?? todo.archivedByMe,
+      archivedAt: archivedAt === undefined ? todo.archivedAt : archivedAt
+    }
   }
   editingTitle(): boolean { return this.draft?.itemId === TITLE_DRAFT_KEY }
   selectMode(cards: boolean): void {
@@ -86,6 +236,7 @@ export class TodoListModel {
     this.page = page
     this.error = ''
     this.code = ''
+    this.notice = ''
   }
   open(id: string): void {
     if (this.busy) return
@@ -93,6 +244,7 @@ export class TodoListModel {
     this.selected = id
     this.page = 'detail'
     this.error = ''
+    this.notice = ''
     this.draft = undefined
     try { this.draft = this.repo.draft(id) } catch (e) { this.report(e as Error) }
   }
@@ -117,6 +269,12 @@ export class TodoListModel {
   private clearSession(): void {
     this.revision++
     this.pendingCreation = undefined
+    this.filter = '全部'
+    this.notice = ''
+    this.recent = []
+    this.invitees = []
+    this.incoming = []
+    this.incomingId = ''
     this.leaveMemberProfile()
     this.repo.forgetSession()
     this.profile = undefined
@@ -134,6 +292,7 @@ export class TodoListModel {
     this.busy = true
     this.revision++
     this.error = ''
+    this.notice = ''
     try { await work() } catch (e) { this.report(e as Error) } finally { this.busy = false }
   }
   private async refresh(): Promise<void> {
@@ -143,6 +302,8 @@ export class TodoListModel {
       const snapshot = await this.repo.getState()
       if (revision !== this.revision) return
       this.online = true
+      this.incoming = (snapshot.incomingInvitations ?? this.incoming).filter(
+        (invitation: IncomingInvitation) => invitation.expiresAt > Date.now())
       const next = JSON.stringify(snapshot.todos)
       if (next !== this.cacheJSON) {
         this.todos = snapshot.todos
@@ -310,15 +471,30 @@ export class TodoListModel {
       this.filter = '全部'
       this.selected = todo ? todo.id : ''
       this.draft = todo ? this.repo.draft(todo.id) : undefined
-      this.page = todo ? 'detail' : 'board'
+      this.page = todo && !this.notice ? 'detail' : 'board'
+      if (this.page === 'board') this.selected = ''
     })
   }
   private async createTodo(title: string): Promise<Created> {
     const pending = this.pendingCreation
-    const creation: TodoCreation = pending && pending.title === title ? pending : { title: title, requestId: util.generateRandomUUID() }
+    const ids = this.invitees.map((user: User) => user.id).sort()
+    const recipients = JSON.stringify(ids)
+    const creation: TodoCreation = pending && pending.title === title && pending.recipients === recipients ?
+      pending : { title: title, requestId: util.generateRandomUUID(), recipients: recipients }
     this.pendingCreation = creation
-    const result = await this.repo.post<Created>('/todos', { title: title, requestId: creation.requestId })
+    let result: Created
+    if (ids.length) {
+      if (!this.repo.createWithInvitations) throw new Error('操作失败，请重试')
+      let created: CreatedWithInvitations
+      try { created = await this.repo.createWithInvitations(title, creation.requestId, ids) }
+      catch (e) { throw this.collaborationError(e as Error) }
+      this.notice = '已发送 ' + created.invites.length + ' 个邀请，对方确认后加入'
+      result = created
+    } else {
+      result = await this.repo.post<Created>('/todos', { title: title, requestId: creation.requestId })
+    }
     this.pendingCreation = undefined
+    this.invitees = []
     return result
   }
   async invite(): Promise<void> {
@@ -331,21 +507,24 @@ export class TodoListModel {
     })
   }
   async delete(todo: Todo, item?: Item): Promise<void> {
-    if (!this.canDelete(item ? item.creatorId : todo.ownerId)) return
+    if (item ? !this.canDelete(item.creatorId) : !this.owner(todo)) return
     await this.run(async () => {
       const action = item ? 'delete-item' : 'delete'
       const body: Payload = { requestId: action + ':' + todo.id + ':' + (item?.id ?? ''), itemId: item?.id }
       try { await this.repo.post<Object>(this.path(todo.id, action), body) }
-      catch (e) { await this.refresh(); throw e as Error }
+      catch (e) {
+        if (!item) throw this.collaborationError(e as Error)
+        await this.refresh()
+        throw e as Error
+      }
       if (item) {
         this.todos = this.todos.map((current: Todo) => {
           if (current.id !== todo.id) return current
-          return { id: current.id, title: current.title, ownerId: current.ownerId, members: current.members,
-            items: current.items.filter((row: Item) => row.id !== item.id), lock: current.lock,
-            createdAt: current.createdAt, titleVersion: current.titleVersion }
+          return this.copyTodo(current, current.items.filter((row: Item) => row.id !== item.id))
         })
       } else {
         this.todos = this.todos.filter((current: Todo) => current.id !== todo.id)
+        try { this.repo.setArchiveOrigin?.(todo.id, '') } catch (_) {}
         this.selected = ''
         this.page = 'board'
       }
@@ -554,6 +733,10 @@ export class TodoListModel {
   }
   back(): boolean {
     if (this.busy) return true
+    if (this.page === 'choose-people') { this.navigate('create'); return true }
+    if (this.page === 'member-pick') { this.navigate('members'); return true }
+    if (this.page === 'invitation') { this.navigate(this.invitationOrigin); return true }
+    if (this.page === 'account') { this.navigate('more'); return true }
     if (this.page === 'profile') { this.cancelProfile(); return true }
     if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }
     if (this.page === 'editor') { this.leaveDraft(false); return true }

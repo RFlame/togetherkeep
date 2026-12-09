@@ -7,16 +7,21 @@ import { BusinessError } from '@kit.BasicServicesKit'
 import { buffer, util } from '@kit.ArkTS'
 import { Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, TITLE_DRAFT_KEY, Todo, TodoRepository } from '../domain/TodoRepository'
 import { ProfileReply, ProfileUpdate } from '../domain/TodoRepository'
+import { ArchiveReply, CreatedWithInvitations, DirectedInvitation, IncomingInvitationsReply,
+  RecentCollaborator, RecentCollaboratorsReply, User } from '../domain/TodoRepository'
+import { AvatarCache } from './AvatarCache'
 
 export class LocalTodoRepository implements TodoRepository {
   private readonly filesDir: string
   private readonly storage: preferences.Preferences
+  private readonly avatars: AvatarCache
   private readonly alias: Uint8Array = new util.TextEncoder().encodeInto('togetherkeep-session')
   endpoint: string
   session: Session | undefined = undefined
 
   constructor(context: common.Context) {
     this.filesDir = context.filesDir
+    this.avatars = new AvatarCache(context.cacheDir)
     this.storage = preferences.getPreferencesSync(context, { name: 'togetherkeep' })
     this.endpoint = this.storage.getSync('endpoint', 'https://service-dprkqbfy.sealosbja.site') as string
     const query: asset.AssetMap = new Map()
@@ -57,6 +62,7 @@ export class LocalTodoRepository implements TodoRepository {
       if ((error as BusinessError).code !== asset.ErrorCode.NOT_FOUND) throw error as Error
     }
     this.session = undefined
+    this.avatars.clear()
   }
   private async request<T>(path: string, method: http.RequestMethod, body?: string): Promise<T> {
     const client = http.createHttp()
@@ -73,13 +79,66 @@ export class LocalTodoRepository implements TodoRepository {
       const content = response.result as string
       if (response.responseCode < 200 || response.responseCode >= 300) {
         let message = '请求失败（' + response.responseCode + '）'
-        try { message = (JSON.parse(content) as ErrorReply).error || message } catch (_) {}
-        throw new ServiceError(response.responseCode, message)
+        let code = ''
+        try {
+          const error = JSON.parse(content) as ErrorReply
+          message = error.error || message
+          code = error.code ?? ''
+        } catch (_) {}
+        throw new ServiceError(response.responseCode, message, code)
       }
       return JSON.parse(content) as T
     } finally { client.destroy() }
   }
-  getState(): Promise<Snapshot> { return this.request<Snapshot>('/state', http.RequestMethod.GET) }
+  async getState(): Promise<Snapshot> {
+    const snapshot = await this.request<Snapshot>('/state', http.RequestMethod.GET)
+    // Old servers omit archivedByMe. Keep the core snapshot usable without v1 endpoints.
+    if (snapshot.todos.length && snapshot.todos[0].archivedByMe === undefined) return snapshot
+    try {
+      snapshot.incomingInvitations = (await this.request<IncomingInvitationsReply>('/invites', http.RequestMethod.GET)).invites
+    } catch (e) {
+      if ((e as ServiceError).status === 401) throw e as Error
+      // The inbox request can fail independently of the board request.
+    }
+    return snapshot
+  }
+  async getRecentCollaborators(): Promise<RecentCollaborator[]> {
+    try {
+      return (await this.request<RecentCollaboratorsReply>('/collaborators/recent', http.RequestMethod.GET)).collaborators
+    } catch (e) {
+      if ((e as ServiceError).status === 404 && !(e as ServiceError).code) return []
+      throw e as Error
+    }
+  }
+  createWithInvitations(title: string, requestId: string, userIds: string[]): Promise<CreatedWithInvitations> {
+    return this.post<CreatedWithInvitations>('/todos', { title: title, requestId: requestId, invitees: userIds })
+  }
+  async respondToInvitation(id: string, accept: boolean): Promise<void> {
+    await this.post<Object>('/invites/' + encodeURIComponent(id) + (accept ? '/accept' : '/decline'), {})
+  }
+  async manageInvitation(todoId: string, invitation: DirectedInvitation, resend: boolean): Promise<void> {
+    const path = '/todos/' + encodeURIComponent(todoId) + '/invites'
+    if (resend) await this.sendInvitation(todoId, invitation.invitee.id)
+    else await this.post<Object>(path + '/' + encodeURIComponent(invitation.id) + '/withdraw', {})
+  }
+  async sendInvitation(todoId: string, userId: string): Promise<void> {
+    await this.post<Object>('/todos/' + encodeURIComponent(todoId) + '/invites', { userId: userId })
+  }
+  setArchived(todoId: string, archived: boolean): Promise<ArchiveReply> {
+    return this.post<ArchiveReply>('/todos/' + encodeURIComponent(todoId) + (archived ? '/archive' : '/unarchive'), {})
+  }
+  archiveOrigin(todoId: string): string {
+    const path = this.file('archive-origin-' + encodeURIComponent(todoId))
+    return fs.accessSync(path) ? fs.readTextSync(path) : ''
+  }
+  setArchiveOrigin(todoId: string, tab: string): void {
+    const path = this.file('archive-origin-' + encodeURIComponent(todoId))
+    if (tab) this.writeFile(path, tab)
+    else if (fs.accessSync(path)) fs.unlinkSync(path)
+  }
+  avatarFile(user: User): Promise<string> {
+    return this.session ? this.avatars.get(this.session, user) : Promise.resolve('')
+  }
   getProfile(): Promise<ProfileReply> { return this.request<ProfileReply>('/me', http.RequestMethod.GET) }
   getMemberProfile(userId: string): Promise<ProfileReply> {
     return this.request<ProfileReply>('/users/' + encodeURIComponent(userId) + '/profile', http.RequestMethod.GET)
