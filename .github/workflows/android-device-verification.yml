@@ -212,7 +212,11 @@ jobs:
             "$adb" shell settings put global transition_animation_scale 0
             "$adb" shell settings put global animator_duration_scale 0
             "$adb" install "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" 2>&1 | tee "$evidence/todo/install.txt"
-            "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
+            # ACCESS_LOCAL_NETWORK only exists on API 37+; API 36 has no local
+            # network gate, so granting it there would fail with exit 255.
+            if "$adb" shell pm list permissions 2>/dev/null | grep -q 'android.permission.ACCESS_LOCAL_NETWORK'; then
+              "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
+            fi
             local todo_status=0 profile_status=0
             python3 -u "$work/todo-server.py" --port 18787 --db "$work/todo.sqlite" > "$evidence/todo/server.log" 2>&1 &
             backend_pid=$!
