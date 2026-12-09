@@ -1,0 +1,134 @@
+name: iOS validation
+
+on:
+  pull_request:
+    paths:
+      - 'TogetherKeepiOS/**'
+      - '.github/workflows/ios-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS / ${{ matrix.suite }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: todo
+            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+            test: testTodoCollaboration
+          - suite: profile
+            backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
+            test: testAvatarUpload testOwnProfile
+          - suite: combined
+            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
+            second_backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
+            expected_tree: 9a35806d872238c31db641b3e7eca7563133f96b
+    env:
+      BACKEND_SHA: ${{ matrix.backend }}
+      SECOND_BACKEND_SHA: ${{ matrix.second_backend }}
+      EXPECTED_TREE: ${{ matrix.expected_tree }}
+      UI_TEST: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Record versions and run model tests
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios-evidence"
+          {
+            git rev-parse HEAD
+            xcodebuild -version
+            xcrun simctl list devices available
+          } | tee "$RUNNER_TEMP/ios-evidence/environment.txt"
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift \
+            TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
+            -o "$RUNNER_TEMP/ios-model-tests"
+          "$RUNNER_TEMP/ios-model-tests" | tee "$RUNNER_TEMP/ios-evidence/model-tests.log"
+      - name: Build and run Simulator smoke test
+        shell: bash
+        run: |
+          evidence="$RUNNER_TEMP/ios-evidence"
+          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
+            git fetch --no-tags origin "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
+          else
+            git fetch --no-tags --depth=1 origin "$BACKEND_SHA"
+          fi
+          git worktree add --detach "$RUNNER_TEMP/test-backend" "$BACKEND_SHA"
+          git -C "$RUNNER_TEMP/test-backend" rev-parse HEAD | tee "$evidence/backend-sha.txt"
+          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
+            {
+              printf 'Todo commit: %s\nProfile commit: %s\n' "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
+              printf 'Merge base: %s\n' "$(git merge-base "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
+              tree="$(git merge-tree --write-tree "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
+              printf 'Combined tree: %s\n' "$tree"
+              test "$tree" = "$EXPECTED_TREE"
+              git -C "$RUNNER_TEMP/test-backend" read-tree --reset -u "$tree"
+            } | tee "$evidence/combined-backend.txt"
+          fi
+          python3 -u TogetherKeepiOS/Tests/run_candidate_backend.py "$RUNNER_TEMP/test-backend" \
+            --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/health
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          simulator=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sys.argv[1].replace(".", "-")
+          for device in json.load(sys.stdin)["devices"].get(runtime, []):
+              if device["name"].startswith("iPhone"):
+                  print(device["udid"])
+                  sys.exit()
+          sys.exit(f"No available iPhone simulator matching the active Xcode SDK {sys.argv[1]}")
+          ' "$sdk")
+          printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
+          if [[ "$UI_TEST" != testTodoCollaboration ]]; then
+            photo="$RUNNER_TEMP/avatar-fixture.png"
+            python3 TogetherKeepiOS/Tests/make_avatar_fixture.py "$photo" | tee "$evidence/avatar-fixture.log"
+            xcrun simctl addmedia "$simulator" "$photo"
+          fi
+          tests=TogetherKeepiOSUITests/CollaborationTests
+          if [[ -n "$UI_TEST" ]]; then
+            read -r -a cases <<< "$UI_TEST"
+            selection=()
+            for test_case in "${cases[@]}"; do selection+=("-only-testing:$tests/$test_case"); done
+          else
+            selection=("-only-testing:$tests")
+          fi
+          xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
+            -destination "id=$simulator" -parallel-testing-enabled NO \
+            -resultBundlePath "$evidence/smoke.xcresult" "${selection[@]}" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test | tee "$evidence/xcodebuild.log"
+      - name: Export screenshots
+        if: always()
+        run: |
+          evidence="$RUNNER_TEMP/ios-evidence"
+          if [[ -d "$evidence/smoke.xcresult" ]]; then
+            xcrun xcresulttool get test-results summary --path "$evidence/smoke.xcresult" | tee "$evidence/test-summary.json"
+            xcrun xcresulttool export attachments --path "$evidence/smoke.xcresult" --output-path "$evidence/screenshots"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/ios-evidence
+            !${{ runner.temp }}/ios-evidence/smoke.xcresult
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xcresult-${{ matrix.suite }}-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/ios-evidence/smoke.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
