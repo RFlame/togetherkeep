@@ -238,8 +238,7 @@ final class CollaborationTests: XCTestCase {
         try require(app.buttons["删除"].waitForExistence(timeout: 5), "The creator should see the destructive action")
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("v1-r3-owner-context-menu")
-        let archive = app.buttons.matching(identifier: "归档").allElementsBoundByIndex.last
-        try XCTUnwrap(archive).tap()
+        try tapMenuItem(app, "归档")
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         await fulfillment(of: [hidden], timeout: 8)
         app.buttons["归档"].tap()
@@ -261,13 +260,11 @@ final class CollaborationTests: XCTestCase {
         app.buttons["全部"].tap()
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
         row.press(forDuration: 1.0)
-        // The filter picker also exposes "协作"; the context-menu action is last.
-        let collaborate = app.buttons.matching(identifier: "协作").allElementsBoundByIndex.last
-        try require(collaborate?.waitForExistence(timeout: 5) ?? false,
-                    "A member should see the collaboration action")
+        let collaborate = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == YES", "协作")).firstMatch
+        try require(collaborate.waitForExistence(timeout: 5), "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
         screenshot("v1-r3-guest-context-menu-no-delete")
-        try XCTUnwrap(collaborate).tap()
+        collaborate.tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
         app.buttons["完成"].tap()
         app.buttons["卡片"].tap()
@@ -606,29 +603,23 @@ final class CollaborationTests: XCTestCase {
     @MainActor
     private func openProfile(_ app: XCUIApplication) throws {
         try openAccountMenu(app)
-        app.buttons["个人资料"].tap()
+        try tapMenuItem(app, "个人资料")
+        if !app.textFields["姓名"].waitForExistence(timeout: 8) {
+            if !app.buttons["个人资料"].exists { try openAccountMenu(app) }
+            try tapMenuItem(app, "个人资料")
+        }
         try require(app.textFields["姓名"].waitForExistence(timeout: 8), "The profile editor should open")
     }
 
     @MainActor
     private func logout(_ app: XCUIApplication) throws {
-        let signOut = app.buttons["退出登录"]
-        for attempt in 0..<3 {
-            if attempt > 0, signOut.exists {
-                // Dismiss a menu that swallowed the previous tap so the retry
-                // starts from a freshly presented menu.
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.58)).tap()
-                Thread.sleep(forTimeInterval: 0.5)
-            }
-            if !signOut.exists {
+        for _ in 0..<3 {
+            if !app.buttons["退出登录"].exists {
                 try openAccountMenu(app)
             }
-            guard signOut.waitForExistence(timeout: 5) else { break }
-            // The toolbar menu can swallow the first synthesized tap while it is
-            // settling after the previous sheet; tap by coordinate and retry.
-            Thread.sleep(forTimeInterval: 0.3)
-            signOut.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            try tapMenuItem(app, "退出登录")
             if app.textFields["用户名"].waitForExistence(timeout: 8) { return }
+            // A system sheet can swallow the menu action; decline it and retry.
             dismissSavePasswordPrompt(app, timeout: 2)
         }
         screenshot("logout-failure")
@@ -654,12 +645,28 @@ final class CollaborationTests: XCTestCase {
         if !app.buttons["退出登录"].exists {
             let submenu = app.buttons["账户与加入协作"]
             try require(submenu.waitForExistence(timeout: 5), "More should contain the account actions")
-            submenu.tap()
+            try tapMenuItem(app, "账户与加入协作")
         }
         try require(app.buttons["退出登录"].waitForExistence(timeout: 5), "The account menu should contain sign out")
         if fromOverflow {
             screenshot("account-actions-from-overflow")
         }
+    }
+
+    @MainActor
+    private func tapMenuItem(_ app: XCUIApplication, _ label: String) throws {
+        let scoped = app.collectionViews.buttons[label].firstMatch
+        let item: XCUIElement
+        if scoped.waitForExistence(timeout: 3) {
+            item = scoped
+        } else {
+            item = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == YES", label)).firstMatch
+            try require(item.waitForExistence(timeout: 3), "The menu should contain \(label)")
+        }
+        // SwiftUI menus accept the action tap only after their presentation settles.
+        Thread.sleep(forTimeInterval: 0.6)
+        try require(item.isHittable, "The menu item \(label) should be tappable")
+        item.tap()
     }
 
     @MainActor
