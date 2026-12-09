@@ -190,6 +190,8 @@ final class CollaborationTests: XCTestCase {
         XCTAssertFalse(app.buttons["再次邀请"].exists)
         screenshot("v1-r2-owner-reinvited-pending")
         app.buttons["完成"].tap()
+        try require(app.navigationBars[title].waitForExistence(timeout: 5), "The member sheet should close")
+        app.navigationBars[title].buttons.firstMatch.tap()
         try logout(app)
 
         try login(app, username: guestName)
@@ -254,10 +256,13 @@ final class CollaborationTests: XCTestCase {
         app.buttons["全部"].tap()
         try require(card.waitForExistence(timeout: 8), "The guest should return to the shared board")
         card.press(forDuration: 0.65)
-        try require(app.buttons["协作"].waitForExistence(timeout: 5), "A member should see the collaboration action")
+        // The filter picker also exposes "协作"; the context-menu action is last.
+        let collaborate = app.buttons.matching(identifier: "协作").allElementsBoundByIndex.last
+        try require(collaborate?.waitForExistence(timeout: 5) ?? false,
+                    "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
         screenshot("v1-r3-guest-context-menu-no-delete")
-        app.buttons["协作"].tap()
+        try XCTUnwrap(collaborate).tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
         app.buttons["完成"].tap()
         let check = app.buttons["完成 Available upon acceptance"]
@@ -562,9 +567,21 @@ final class CollaborationTests: XCTestCase {
             XCTFail("Unable to open the board after login. UI hierarchy:\n\(app.debugDescription)")
             throw SmokeError.loginFailed
         }
-        let dismissPasswordPrompt = app.buttons["Not Now"]
-        if dismissPasswordPrompt.waitForExistence(timeout: 4) {
-            dismissPasswordPrompt.tap()
+        dismissSavePasswordPrompt(app)
+    }
+
+    @MainActor
+    private func dismissSavePasswordPrompt(_ app: XCUIApplication, timeout: TimeInterval = 15) {
+        // The system save-password sheet appears asynchronously after sign-in and
+        // blocks board controls. Poll for it and decline, without saving anything.
+        let notNow = app.buttons["Not Now"]
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if notNow.exists && notNow.isHittable {
+                notNow.tap()
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
         }
     }
 
