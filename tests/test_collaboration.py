@@ -26,7 +26,7 @@ class QuietHandler(Handler):
         pass
 
 
-class CollaborationAPI(unittest.TestCase):
+class CollaborationFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -72,6 +72,8 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual(self.ok('/join', {'code': code.lower()}, self.peer)['id'], self.todo)
         return code
 
+
+class CollaborationAPI(CollaborationFixture):
     def test_profile_survives_migration_logout_and_restart(self):
         self.share()
         # A pre-profile database has a valid login and membership but no profile table.
@@ -97,7 +99,8 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual(self.ok('/me', token=self.peer)['user']['gender'], None)
         public = {'id': initial['id'], 'name': 'Display Name'}
         self.assertEqual(self.ok('/state', token=self.owner)['user'], public)
-        self.assertEqual(self.ok('/state', token=self.peer)['todos'][0]['members'][0], public)
+        member = self.ok('/state', token=self.peer)['todos'][0]['members'][0]
+        self.assertEqual({key: member[key] for key in public}, public)
         self.ok(self.base + 'lock', {}, self.owner)
         self.assertEqual(self.ok('/state', token=self.peer)['todos'][0]['lock']['name'], 'Display Name')
 
@@ -167,7 +170,8 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual(self.ok(peer_path, token=self.owner), {'user': peer})
         snapshot = self.ok('/state', token=self.owner)
         self.assertEqual(snapshot['user'], {'id': owner['id'], 'name': owner['name']})
-        self.assertEqual(snapshot['todos'][0]['members'][1], {'id': peer['id'], 'name': peer['name']})
+        member = snapshot['todos'][0]['members'][1]
+        self.assertEqual((member['id'], member['name']), (peer['id'], peer['name']))
 
         second = self.ok('/todos', {'title': 'Another shared Todo'}, self.owner)['id']
         second_base = '/todos/' + second + '/'
@@ -199,7 +203,9 @@ class CollaborationAPI(unittest.TestCase):
         user = example['user']
         todo = example['todos'][0]
         item = todo['items'][0]
-        ids = [user['id'], todo['id'], item['id']]
+        invite = todo['invites'][0]
+        invitee = invite['invitee']
+        ids = [user['id'], todo['id'], item['id'], invitee['id'], invite['id']]
 
         with patch('server.new_id', side_effect=ids), patch('server.time') as clock:
             clock.time.return_value = 1_764_547_200.125
@@ -207,6 +213,9 @@ class CollaborationAPI(unittest.TestCase):
             todo_id = self.ok('/todos', {'title': todo['title']}, token)['id']
             clock.time.return_value += 2.375
             self.ok(f'/todos/{todo_id}/items', {'text': item['text'], 'requestId': 'sample-item'}, token)
+            self.ok('/register', {'username': invitee['name'], 'password': 'sample-contract'})
+            self.ok(f'/todos/{todo_id}/invites', {'userId': invitee['id']}, token)
+            self.ok(f'/todos/{todo_id}/archive', {}, token)
             self.assert_contract_example(example, self.ok('/state', token=token))
 
     def test_expired_invite_cannot_grant_membership(self):

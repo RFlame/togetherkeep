@@ -25,10 +25,19 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | GET /me | 无 | user: id, name, avatar, gender |
 | PATCH /me | name、avatar、gender（均可省略） | user: id, name, avatar, gender |
 | GET /users/{userId}/profile | 无 | user: id, name, avatar, gender |
-| POST /todos | title, requestId（可选） | id |
+| GET /users/{userId}/avatar | 无 | JPEG 或 PNG 原始字节 |
+| GET /collaborators/recent | 无 | collaborators（最多 20 人） |
+| GET /invites | 无 | invites（本人收到且未过期的待确认邀请） |
+| POST /todos | title, requestId（可选）, invitees（可选的用户 ID 数组） | id，显式传 invitees 时另返回 invites |
 | POST /todos/{id}/invite | 空对象 | code |
+| POST /todos/{id}/invites | userId | invite |
+| POST /todos/{id}/invites/{inviteId}/withdraw | 空对象 | 空对象 |
+| POST /invites/{inviteId}/accept | 空对象 | id |
+| POST /invites/{inviteId}/decline | 空对象 | 空对象 |
 | POST /join | code | id |
 | POST /todos/{id}/remove-member | userId | 空对象 |
+| POST /todos/{id}/archive | 空对象 | archivedByMe 为 true |
+| POST /todos/{id}/unarchive | 空对象 | archivedByMe 为 false |
 | POST /todos/{id}/lock | 空对象 | lease, todo（含获锁时的最新内容） |
 | POST /todos/{id}/renew、/todos/{id}/unlock | lease | 空对象 |
 | POST /todos/{id}/items | text, requestId | id |
@@ -39,7 +48,7 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | POST /todos/{id}/check | itemId, done（布尔值） | 空对象 |
 | POST /logout | 空对象 | 空对象 |
 
-每张 Todo 包含 `id,title,titleVersion,ownerId,members,items,lock,createdAt`。成员数组含创建者。事项包含 `id,text,done,version,createdAt,creatorId`，按追加顺序排列。`titleVersion` 和事项的 `version` 分别记录标题和正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
+每张 Todo 包含 `id,title,titleVersion,ownerId,members,items,lock,createdAt`，另有 `creator,invites,archivedByMe,archivedAt`。成员按加入顺序排列，创建者排第一。每个成员包括 `id,name,avatarUrl,joinedAt`。事项包含 `id,text,done,version,createdAt,creatorId`，按追加顺序排列。`titleVersion` 和事项的 `version` 分别记录标题和正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
 
 成员编辑标题和正文时竞争同一张 Todo 的租约。成功保存会记录提交回执并释放锁。Todo 和事项的删除分别核对其创建者身份，其他会话持锁期间会暂停删除。删除 Todo 会在同一事务内移除其事项、成员、邀请和租约。服务保留提交回执，相同账号重试同一删除请求时可获得同样的结果。
 
@@ -51,7 +60,38 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 三端把 `/invite` 返回的 16 位大写十六进制邀请码编码为二维码，格式为 `togetherkeep://invite/<code>`。加入页识别此格式后回填邀请码，用户确认时向当前登录的服务发送 `POST /join`。扫码与手动输入共用同一份邀请。
 
-错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约或操作 ID 有冲突，423 表示清单被占用。创建 Todo 时传入 `requestId`，以及新增和编辑事项时，服务均按账号和 `requestId` 记录提交回执。重试使用相同请求 ID 和业务内容。
+旧接口错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约、操作 ID 冲突或加入清单时成员已满，423 表示清单被占用。创建 Todo 时传入 `requestId`，以及新增和编辑事项时，服务均按账号和 `requestId` 记录提交回执。重试使用相同请求 ID 和业务内容。
+
+## 定向邀请与归档
+
+[v1.0 接口契约](../contracts/collab-invite-archive-v1.md)列出完整字段和规则。创建者可原子创建清单并邀请最多 50 个用户 ID，重复 ID 去重。传入自己或不存在的用户会回滚整个创建请求。待确认邀请 24 小时有效，重复发送刷新同一条邀请。收到的邀请仅显示清单 ID、标题和邀请人。接受后才可读取清单中的事项。拒绝记录留在清单快照中，撤回后记录从双方列表消失。每张清单的 50 个成员名额含创建者，待确认邀请不占名额。满员时拒绝发送和加入，保留已有待确认邀请。
+
+`GET /collaborators/recent` 按最近共同清单的创建时间降序返回当前共同成员，去重并排除本人。归档按账号保存，归档后的清单仍使用完整快照，勾选、编辑和删除沿用原有权限。
+
+新增接口及显式传入 `invitees` 的创建请求同时返回 `error` 和 `code`。重复接受、拒绝、归档与取消归档按契约返回成功。
+
+| HTTP | code | 情况 |
+| --- | --- | --- |
+| 400 | bad_request | 参数缺失、类型错误或 invitees 超过 50 项 |
+| 400 | invalid_invitee | 创建时含本人或不存在的用户，或单发时目标不存在。响应另含 invalidUserIds |
+| 401 | unauthorized | 会话缺失或失效 |
+| 403 | forbidden | 缺少清单权限或发送人并非创建者 |
+| 404 | invite_not_found | 邀请不存在、不可访问、已撤回或已处理 |
+| 404 | avatar_not_found | 头像缺失或不可访问 |
+| 409 | members_full | 发送或接受时清单成员已满 |
+| 409 | invite_expired | 邀请已过期 |
+| 409 | already_member | 单发邀请的目标已是成员，包括本人 |
+| 409 | request_conflict | 创建操作 ID 已用于其他业务内容 |
+| 413 | request_too_large | 新接口请求正文超过限制 |
+| 503 | service_unavailable | SQLite 暂时无法完成操作 |
+
+### SQLite 升级和旧客户端
+
+启动时幂等创建 `member_joined`、`todo_archives`、`targeted_invites` 及索引。已有成员的 `joinedAt` 为 `null`，已有清单初始无归档和定向邀请。新服务删除清单时清理三张表的关联行，移除成员时清理该成员对应的行。
+
+回滚到升级前的服务时，`members` 仍为两列，旧版插入、更新和查询可以继续使用。旧版删除清单可能留下新表中的孤儿行。再次升级后，邀请查询通过当前清单关系过滤这些行，旧版加入且缺少记录的成员继续显示 `joinedAt: null`。
+
+旧客户端可继续发送原有请求。旧版创建成功时只返回 `id`，旧版扫码加入满员时收到 409 和中文 `error`。旧版客户端按原规则读取快照并忽略新增字段。新客户端连接旧服务时应接受新增字段缺失。
 
 ## 本人资料
 
@@ -65,10 +105,12 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 `GET /users/{userId}/profile` 用于读取协作成员的姓名、头像和性别。调用者与目标必须当前至少共享一张 Todo。共同成员关系和资料在同一 SQLite 快照中读取。无共同 Todo 或目标不存在均返回 `404 {"error":"资料不存在"}`。凭据缺失或失效时返回 `401 {"error":"请重新登录"}`。资料响应带 `Cache-Control: no-store`。成员路径只读，本人通过 `GET /me` 和 `PATCH /me` 读取和更新自己的资料。
 
+`GET /users/{userId}/avatar` 需 Bearer 会话。调用者可读取自己、当前共同成员，或与自己存在有效待确认定向邀请的用户的头像。成功响应带 `Cache-Control: private, max-age=300` 和 `ETag`。头像 URL 为相对路径，缺少头像时为 `null`。资料接口仍返回内联 data URL。
+
 ## 验证
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖多个会话同时抢锁、同账号多设备互斥、权限撤销、超时回收、提交重试、内容版本和数据持久化。
+协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限和数据库升级、回滚、再升级。
