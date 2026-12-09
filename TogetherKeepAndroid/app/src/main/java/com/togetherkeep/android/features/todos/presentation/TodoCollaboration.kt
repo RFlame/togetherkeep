@@ -71,15 +71,22 @@ internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize:
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val countWidth = with(density) { measurer.measure(count, style).size.width.toDp() }
+    // Text measurement is relatively expensive and the metadata line is composed for
+    // every card; cache the few widths this row can need instead of measuring each time.
+    val countWidth = remember(count, style, density) {
+        with(density) { measurer.measure(count, style).size.width.toDp() }
+    }
+    val overflowWidths = remember(collaborators.size, style, density) {
+        (maxOf(0, collaborators.size - 3)..collaborators.size).associateWith { remaining ->
+            with(density) { measurer.measure("+$remaining", style).size.width.toDp() }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val spaceForFaces = maxWidth - countWidth - avatarSize - 27.dp
         val visible = (minOf(3, collaborators.size) downTo 0).first { faces ->
             if (faces == 0) true else {
                 val remaining = collaborators.size - faces
-                val overflowWidth = if (remaining == 0) 0.dp else with(density) {
-                    measurer.measure("+$remaining", style).size.width.toDp() + 2.dp
-                }
+                val overflowWidth = if (remaining == 0) 0.dp else (overflowWidths[remaining] ?: 0.dp) + 2.dp
                 (avatarSize + 2.dp) * faces + overflowWidth <= spaceForFaces
             }
         }
@@ -193,7 +200,10 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
                                 val checked = candidate.id in selectedIds
                                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .toggleable(checked, role = Role.Checkbox, onValueChange = { select ->
-                                        if (select) chosen[candidate.id] = candidate
+                                        if (select) {
+                                            chosen[candidate.id] = candidate
+                                            model.clearInvalidInvitee(candidate.id)
+                                        }
                                         selectedIds = ArrayList(if (select) selectedIds + candidate.id else selectedIds - candidate.id)
                                     }), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,6 +234,7 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
                     InputChip(selected = true, onClick = {
                         selectedIds = ArrayList(selectedIds - id)
                         chosen.remove(id)
+                        model.clearInvalidInvitee(id)
                         model.dismissMessage()
                     }, enabled = !model.busy, label = {
                         Text(if (id in model.invalidInvitees) "$label · 不可用" else label,
@@ -237,7 +248,7 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
         }
     }, confirmButton = {
         if (picking) TextButton(dismiss) { Text("完成") }
-        else TextButton({ model.create(title, selectedIds, close) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
+        else TextButton({ model.create(title, selectedIds) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
     }, dismissButton = {
         if (!picking) TextButton(dismiss, enabled = !model.busy) { Text("取消") }
     })

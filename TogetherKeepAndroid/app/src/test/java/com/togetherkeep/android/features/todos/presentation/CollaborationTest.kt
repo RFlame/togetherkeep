@@ -67,14 +67,68 @@ class CollaborationTest {
         val repository = Fake(todo())
         repository.createFailure = ApiFailure(400, "部分协作人不可用", "invalid_invitee", setOf("gone"))
         val model = TodoListViewModel(repository)
-        var closed = false
+        model.openCreate()
 
-        model.create("Trip", listOf("peer", "gone")) { closed = true }
+        model.create("Trip", listOf("peer", "gone"))
 
         assertEquals(setOf("gone"), model.invalidInvitees)
         assertEquals("部分协作人不可用", model.message)
-        assertFalse("Create dialog must stay open so chips can be removed", closed)
+        assertTrue("Create dialog must stay open so chips can be removed", model.createOpen)
         assertEquals(Page.BOARD, model.page)
+    }
+
+    @Test fun removingAnInvalidInviteeClearsItsMark() {
+        val repository = Fake(todo())
+        repository.createFailure = ApiFailure(400, "部分协作人不可用", "invalid_invitee", setOf("gone"))
+        val model = TodoListViewModel(repository)
+        model.openCreate()
+        model.create("Trip", listOf("gone"))
+        assertEquals(setOf("gone"), model.invalidInvitees)
+
+        model.clearInvalidInvitee("gone")
+
+        assertTrue(model.invalidInvitees.isEmpty())
+    }
+
+    @Test fun successfulCreateClosesTheCreateDialogState() {
+        val repository = Fake(todo())
+        val model = TodoListViewModel(repository)
+        model.openCreate()
+        assertTrue(model.createOpen)
+
+        model.create("Trip", listOf("peer"))
+
+        assertFalse("A completed create must not leave the form able to submit again", model.createOpen)
+        assertTrue(model.notice.startsWith("已发送"))
+    }
+
+    @Test fun laterActionsDoNotClearAnExistingNotice() {
+        val repository = Fake(todo())
+        val model = TodoListViewModel(repository)
+        model.openCreate()
+        model.create("Trip", listOf("peer"))
+        val notice = model.notice
+        assertTrue(notice.startsWith("已发送"))
+        val item = TodoItem("i1", "Task", false, 1, null)
+
+        model.check(model.snapshot!!.todos.single(), item)
+
+        assertEquals(notice, model.notice)
+    }
+
+    @Test fun unarchiveFallsBackToAllWhenOriginNoLongerHoldsTheTodo() {
+        val repository = Fake(todo(shared = true))
+        val model = TodoListViewModel(repository)
+        model.filter = Filter.SHARED
+        model.setArchived(model.snapshot!!.todos.single())
+        assertEquals("SHARED", origins["t1"])
+
+        // The Todo is no longer shared when the user unarchives it.
+        val nowPersonal = model.snapshot!!.todos.single().copy(members = listOf(me), archivedByMe = true)
+        model.setArchived(nowPersonal)
+
+        assertEquals(Filter.ALL, model.filter)
+        assertNull(origins["t1"])
     }
 
     @Test fun acceptingAnInviteSwitchesToSharedAndDropsItFromPending() {

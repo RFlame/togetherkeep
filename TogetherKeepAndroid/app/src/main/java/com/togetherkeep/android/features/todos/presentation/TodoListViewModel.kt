@@ -39,6 +39,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var filter by mutableStateOf(Filter.ALL)
     var message by mutableStateOf(""); private set
     var notice by mutableStateOf(""); private set
+    // The create dialog lives in the ViewModel so it survives a configuration change:
+    // a stale composition callback must not be able to leave the form open after a
+    // successful create (which previously allowed a duplicate Todo).
+    var createOpen by mutableStateOf(false); private set
     var offline by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var invitation by mutableStateOf(""); private set
@@ -107,6 +111,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
         notice = ""
+        createOpen = false
         openMembersOnDetail = false
         recentCollaborators = null
         invalidInvitees = emptySet()
@@ -130,7 +135,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             message = "正在处理上一个操作，请稍候"
             return
         }
-        busy = true; message = ""; notice = ""
+        busy = true; message = ""
         viewModelScope.launch {
             try {
                 network.withLock {
@@ -157,13 +162,21 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun localNetworkDenied() { message = "连接这台局域网服务器需要附近设备权限，可在系统设置中允许。" }
     fun dismissMessage() { message = "" }
     fun dismissNotice() { notice = "" }
+    fun openCreate() {
+        if (busy) return
+        message = ""
+        invalidInvitees = emptySet()
+        createOpen = true
+    }
+    fun closeCreate() { if (!busy) createOpen = false }
+    fun clearInvalidInvitee(userId: String) { invalidInvitees = invalidInvitees - userId }
     fun switchView(value: Boolean) { cards = value; repository.cards = value }
     fun show(id: String, members: Boolean = false) {
         selected = id; page = Page.DETAIL; message = ""; invitation = ""; openMembersOnDetail = members
     }
     fun board() { page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
     fun dismissMembers() { openMembersOnDetail = false }
-    fun create(title: String, invitees: List<String>, onCreated: () -> Unit) = action {
+    fun create(title: String, invitees: List<String>) = action {
         invalidInvitees = emptySet()
         val result = try {
             repository.create(title.trim(), invitees)
@@ -171,7 +184,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             if (e.code == "invalid_invitee") invalidInvitees = e.invalidUserIds
             throw e
         }
-        onCreated()
+        createOpen = false
         if (invitees.isEmpty()) {
             show(result.id)
         } else {
@@ -211,7 +224,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             } else {
                 val recorded = repository.archiveOrigin(todo.id)
                 repository.setArchiveOrigin(todo.id, null)
-                filter = Filter.entries.firstOrNull { it.name == recorded && it.includes(updated) } ?: Filter.ALL
+                // Prefer the tab the archive started from; if that tab no longer holds
+                // this Todo (for example it became shared while archived) fall back to 全部.
+                val restored = Filter.entries.firstOrNull { it.name == recorded && it.includes(updated) }
+                filter = restored ?: Filter.ALL
                 board()
             }
             notice = if (archived) "已归档" else "已取消归档"

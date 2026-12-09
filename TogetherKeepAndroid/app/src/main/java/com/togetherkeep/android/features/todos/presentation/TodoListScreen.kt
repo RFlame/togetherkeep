@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
@@ -196,7 +197,7 @@ private fun Board(model: TodoListViewModel) {
         dialog = "invites"
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton({ model.dismissMessage(); dialog = "create" }, enabled = !model.busy) { Text("新建 Todo") }
+        FilledTonalButton({ model.openCreate() }, enabled = !model.busy) { Text("新建 Todo") }
         Box {
             TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("更多") }
             DropdownMenu(menu, { menu = false }) {
@@ -257,8 +258,8 @@ private fun Board(model: TodoListViewModel) {
             items(lists, key = { it.id }) { todo -> ListRow(model, todo) }
         }
     }
-    if (dialog == "create") {
-        CreateTodoDialog(model, close = { dialog = "" })
+    if (model.createOpen) {
+        CreateTodoDialog(model, close = { model.closeCreate() })
     }
     if (dialog == "invites") ReceivedInvitesDialog(model, inviteToOpen) { dialog = ""; inviteToOpen = null }
     if (dialog == "join") {
@@ -277,7 +278,10 @@ private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifie
     TextButton(select, enabled = enabled, colors = ButtonDefaults.textButtonColors(
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     ), contentPadding = PaddingValues(horizontal = 6.dp),
-        modifier = modifier.defaultMinSize(minWidth = 42.dp).semantics { selected = active }) {
+        modifier = modifier.defaultMinSize(minWidth = 42.dp).semantics {
+            selected = active
+            role = Role.Tab
+        }) {
         Text(label, fontSize = 13.sp, maxLines = 1)
     }
 }
@@ -453,6 +457,7 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
     val full = todo.members.size >= 50
     AlertDialog(onDismissRequest = close, title = { Text("协作成员") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("已加入 · ${todo.members.size} 人", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
             todo.members.forEach { person ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MemberAvatar(model, person, 24.dp)
