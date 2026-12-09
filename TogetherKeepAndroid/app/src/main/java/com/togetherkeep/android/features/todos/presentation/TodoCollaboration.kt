@@ -2,6 +2,7 @@ package com.togetherkeep.android.features.todos.presentation
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,7 +56,8 @@ internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp) {
         } else {
             val name = member.displayName
             val initial = name.substring(0, name.offsetByCodePoints(0, 1))
-            Text(initial, color = Color.White, fontSize = (size.value * 0.62f).sp, maxLines = 1)
+            val initialSize = with(LocalDensity.current) { (size * 0.62f).toSp() }
+            Text(initial, color = Color.White, style = TextStyle(fontSize = initialSize), maxLines = 1)
         }
     }
 }
@@ -111,7 +114,8 @@ internal fun TodoActions(model: TodoListViewModel, todo: Todo, content: @Composa
     val shape = RoundedCornerShape(16.dp)
     Box(Modifier.fillMaxWidth()) {
         val lift = if (expanded) Modifier.offset(y = (-4).dp).shadow(6.dp, shape).clip(shape)
-            .background(MaterialTheme.colorScheme.primaryContainer) else Modifier
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         content(Modifier.fillMaxWidth().then(lift).combinedClickable(
             enabled = !model.busy,
             onClick = { model.show(todo.id) },
