@@ -38,14 +38,40 @@ class Device:
         self.evidence = evidence
 
     def run(self, *args):
-        return subprocess.check_output([*self.command, *args], timeout=35)
+        try:
+            return subprocess.check_output([*self.command, *args], timeout=35, stderr=subprocess.STDOUT)
+        except subprocess.CalledProcessError as error:
+            output = (error.output or b"").decode("utf-8", "replace").strip()
+            raise AssertionError(f"adb {' '.join(args)} failed: {output}") from error
 
     def launch(self):
-        self.run("shell", "am", "start", "-W", "-n", ACTIVITY)
+        # System UI may still be settling right after boot; retry the cold start
+        # and keep the am output in the failure message when it never works.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "am", "start", "-W", "-n", ACTIVITY)
+                return
+            except AssertionError as error:
+                last = error
+                time.sleep(2)
+        raise AssertionError(f"Android activity did not start: {last}")
 
     def nodes(self):
-        self.run("shell", "uiautomator", "dump", "/sdcard/togetherkeep-test.xml")
-        return list(ET.fromstring(self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml")).iter("node"))
+        # uiautomator can return "null root node" while a window transition is
+        # in flight; retry briefly instead of failing on that transient state.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "uiautomator", "dump", "/sdcard/togetherkeep-test.xml")
+                raw = self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml").decode("utf-8", "replace")
+                if "<hierarchy" in raw:
+                    return list(ET.fromstring(raw).iter("node"))
+                last = raw.strip()[:200]
+            except (AssertionError, ET.ParseError) as error:
+                last = error
+            time.sleep(0.5)
+        raise AssertionError(f"Android UI hierarchy unavailable: {last}")
 
     @staticmethod
     def bounds(node):
@@ -72,7 +98,19 @@ class Device:
         self.run("shell", "input", "keyevent", *keys)
 
     def enter(self, value):
-        self.run("shell", "input", "text", value)
+        # Fast key-event input can drop a character on a software-rendered
+        # emulator; verify the focused field and retype instead of failing at
+        # the subsequent login with a misleading 401.
+        for _ in range(3):
+            self.run("shell", "input", "text", value)
+            time.sleep(0.3)
+            focused = [node for node in self.nodes()
+                       if node.get("class") == "android.widget.EditText" and node.get("focused") == "true"]
+            if focused and len(focused[0].get("text", "")) == len(value):
+                return
+            self.run("shell", "input", "keyevent", "KEYCODE_MOVE_END",
+                     *(["KEYCODE_DEL"] * (len(value) + 40)))
+        raise AssertionError(f"Android text input mismatch for {value!r}")
 
     def screenshot(self, name):
         (self.evidence / (name + ".png")).write_bytes(self.run("exec-out", "screencap", "-p"))
@@ -181,7 +219,9 @@ def exercise(device, service, emulator_url, database):
     device.tap("编辑标题")
     device.tap("取消")
     device.tap("放弃修改")
-    assert service.snapshot(partner, todo)["lock"] is None
+    # closeEditor releases the lease in a coroutine; give the app a moment
+    # instead of racing the server snapshot immediately after the tap.
+    wait_for(lambda: service.snapshot(partner, todo)["lock"] is None, "Cancelled editor kept the lock", timeout=10)
     lease = service.request(path + "/lock", {}, partner)["lease"]
     service.request(path + "/unlock", {"lease": lease}, partner)
 

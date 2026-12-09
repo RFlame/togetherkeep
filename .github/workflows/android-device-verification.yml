@@ -33,7 +33,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Install API 37 SDK and verify KVM
+      - name: Install Android SDK, API 36 emulator image and verify KVM
         run: |
           mkdir -p evidence "$RUNNER_TEMP/android-validation"
           test -c /dev/kvm
@@ -51,14 +51,21 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --channel=3 --list > "$RUNNER_TEMP/sdk-packages.txt"
+          # The app is built against API 37, but the API 37 emulator image
+          # currently crash-loops SystemUI/SurfaceFlinger on headless hosted
+          # runners (DEAD_OBJECT in SurfaceControl). Use the stable API 36
+          # image for the interaction test until that image is fixed.
           for flavor in google_apis google_apis_playstore; do
-            image="system-images;android-37.0;$flavor;x86_64"
+            image="system-images;android-36;$flavor;x86_64"
             if grep -Fq "$image" "$RUNNER_TEMP/sdk-packages.txt"; then
               break
             fi
             image=''
           done
-          test -n "$image"
+          if [[ -z "$image" ]]; then
+            echo "No API 36 x86_64 system image is available in the SDK channel." >&2
+            exit 1
+          fi
           printf 'Using %s\n' "$image" | tee evidence/sdk.txt
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --channel=3 'platform-tools' 'emulator' 'platforms;android-37.0' "$image" | tee -a evidence/sdk.txt
           "$ANDROID_HOME/emulator/emulator" -accel-check | tee -a evidence/kvm.txt
@@ -73,8 +80,10 @@ jobs:
           work="$RUNNER_TEMP/android-validation"
           todo_app="$TODO_APP_SHA"
           todo_backend=f460bdfc32b33923399258cd1a9b1c4ed17b782f
-          profile_app=ed47d54610703f25013aaea61130b48782291328
-          profile_backend=01270e7e445e7a4319592e58b56ef68d2777d157
+          # Final heads of merged PR 11 (Android profile) and PR 9 (profile
+          # backend); the assertions below compare these against refs/pull/N/head.
+          profile_app=4ff3bc248c05c917aa73a93a67526ce3e958e619
+          profile_backend=6c461a35fdeee8d4cd87e350eb929fceb8acc4c5
           legacy_backend=8946a0987963c8724f90fc41ef8c5f70b3a4ddb5
           app_id=com.togetherkeep.android
           export ANDROID_SERIAL=emulator-5554
@@ -112,7 +121,7 @@ jobs:
                 ./gradlew --no-daemon --stacktrace --info -I "$work/plugin-repositories.init.gradle" :app:assembleDebug
               ) 2>&1 | tee "$evidence/$feature-build.txt"
             done
-            sha256sum "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/todo_v14_device.py" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" | tee "$evidence/apk-and-scripts.txt"
+            sha256sum "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/todo_v14_device.py" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/profile_v13_device.py" | tee "$evidence/apk-and-scripts.txt"
             git show "$todo_backend:service/server.py" > "$work/todo-server.py"
             mkdir -p "$evidence/profile" "$evidence/todo"
             git show "$legacy_backend:service/server.py" > "$evidence/profile/legacy-server.py"
@@ -126,7 +135,7 @@ jobs:
           try:
               runpy.run_path(sys.argv[0], run_name="__main__")
           except Exception as error:
-              print(type(error).__name__, file=sys.stderr)
+              print(f"{type(error).__name__}: {error}", file=sys.stderr)
               for frame in traceback.extract_tb(error.__traceback__):
                   print(f"{frame.filename}:{frame.lineno} in {frame.name}", file=sys.stderr)
               raise SystemExit(1)
@@ -160,9 +169,16 @@ jobs:
             config="$ANDROID_AVD_HOME/validation.avd/config.ini"
             sed -i '/^disk\.dataPartition\.size=/d' "$config"
             echo 'disk.dataPartition.size=6G' >> "$config"
+            sed -i '/^hw\.ramSize=/d' "$config"
+            echo 'hw.ramSize=4096' >> "$config"
+            sed -i '/^vm\.heapSize=/d' "$config"
+            echo 'vm.heapSize=512' >> "$config"
             "$emulator" -list-avds | tee "$evidence/avd-list.txt"
             grep -Fxq validation "$evidence/avd-list.txt"
-            "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot > "$evidence/emulator.log" 2>&1 &
+            # SwANGLE (ANGLE over SwiftShader) is the supported headless GPU
+            # backend on the API 37 images; the legacy swiftshader mode leaves
+            # the launcher/system UI crashing right after boot.
+            "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swangle -noaudio -no-boot-anim -no-snapshot -no-metrics -camera-back none -camera-front none > "$evidence/emulator.log" 2>&1 &
             avd_pid=$!
             trap cleanup EXIT
             for i in {1..120}; do
@@ -196,7 +212,11 @@ jobs:
             "$adb" shell settings put global transition_animation_scale 0
             "$adb" shell settings put global animator_duration_scale 0
             "$adb" install "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" 2>&1 | tee "$evidence/todo/install.txt"
-            "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
+            # ACCESS_LOCAL_NETWORK only exists on API 37+; API 36 has no local
+            # network gate, so granting it there would fail with exit 255.
+            if "$adb" shell pm list permissions 2>/dev/null | grep -q 'android.permission.ACCESS_LOCAL_NETWORK'; then
+              "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
+            fi
             local todo_status=0 profile_status=0
             python3 -u "$work/todo-server.py" --port 18787 --db "$work/todo.sqlite" > "$evidence/todo/server.log" 2>&1 &
             backend_pid=$!
@@ -217,7 +237,9 @@ jobs:
             "$adb" uninstall "$app_id"
             local clean_status=$?
             if [[ "$clean_status" == 0 ]]; then
-              run_test "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" \
+              # Use the test from the current head (same source as the merged
+              # PR 11 test) so the interaction helpers carry the device fixes.
+              run_test "$root/TogetherKeepAndroid/tests/profile_v13_device.py" \
                 "$evidence/profile" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" \
                 2>&1 | tee "$evidence/profile/results.txt"
               profile_status=${PIPESTATUS[0]}
