@@ -1,6 +1,6 @@
 # TogetherKeep 共享契约
 
-[服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。这里维护可以用真实实现验证的跨端样例。目前覆盖三端登录后同步清单的 `GET /state` 成功响应。
+[服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。[v1.0 共享后端契约](collab-invite-archive-v1.md)定义定向邀请、归档、最近协作人和头像。跨端样例覆盖三端登录后同步清单的 `GET /state` 成功响应。
 
 - [当前响应样例](state/example.json)包含一个用户、一个 Todo 和一条多行事项。ID 是不透明字符串。示例状态未持有编辑锁，`lock` 为 `null`。
 - [服务测试](../tests/test_collaboration.py)启动临时 HTTP 服务和 SQLite 数据库，创建样例数据并对照响应中的字段、JSON 类型和值。现有协作测试另行验证编辑锁及旧数据库迁移。
