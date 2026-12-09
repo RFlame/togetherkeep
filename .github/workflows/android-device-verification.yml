@@ -15,7 +15,7 @@ permissions:
   contents: read
 concurrency:
   group: android-item10-11-device
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   device:
     if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'RFlame/android-todo-panel')
@@ -73,7 +73,7 @@ jobs:
           work="$RUNNER_TEMP/android-validation"
           todo_app="$TODO_APP_SHA"
           todo_backend=f460bdfc32b33923399258cd1a9b1c4ed17b782f
-          profile_app=649d720abae8357ee2d119e1bae0c5b4e45787a5
+          profile_app=061dbcfac4b3c781eeb6e05cb000482beaf64eb4
           profile_backend=c22de6469f07867a5ecddb8d0eb7737b5acbc116
           legacy_backend=8946a0987963c8724f90fc41ef8c5f70b3a4ddb5
           app_id=com.togetherkeep.android
@@ -85,7 +85,7 @@ jobs:
             [[ "$(git rev-parse refs/verification/pr8)" == "$todo_app" ]]
             [[ "$(git rev-parse refs/verification/pr7)" == "$todo_backend" ]]
             [[ "$(git rev-parse refs/verification/pr9)" == "$profile_backend" ]]
-            git merge-base --is-ancestor "$profile_app" refs/verification/pr11
+            [[ "$(git rev-parse refs/verification/pr11)" == "$profile_app" ]]
             {
               printf 'Workflow definition %s\nCheckout and current PR 8 head %s\nCurrent PR 11 head %s\n' "${GITHUB_WORKFLOW_SHA:-$GITHUB_SHA}" "$todo_app" "$(git rev-parse refs/verification/pr11)"
               if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
@@ -130,13 +130,25 @@ jobs:
               for frame in traceback.extract_tb(error.__traceback__):
                   print(f"{frame.filename}:{frame.lineno} in {frame.name}", file=sys.stderr)
               raise SystemExit(1)
-          ' "$@" 2>&1 | awk 'tolower($0) ~ /data:image\/|[\x22\x27]token[\x22\x27][[:space:]]*:|bearer[[:space:]]+[[:alnum:]]/ {print "[sensitive diagnostic omitted]"; next} {print}'
+          ' "$@" 2>&1 | awk -v quote="['\"]" '
+              tolower($0) ~ /data:image\/|bearer[[:space:]]+[[:alnum:]]/ ||
+              tolower($0) ~ (quote "token" quote "[[:space:]]*:") {
+                  print "[sensitive diagnostic omitted]"
+                  next
+              }
+              {print}
+          '
           }
 
           device() {
             emulator="$ANDROID_HOME/emulator/emulator"
             adb="$ANDROID_HOME/platform-tools/adb"
             backend_pid=''
+            unset ANDROID_SDK_HOME
+            export ANDROID_USER_HOME="$work/android-user"
+            export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+            export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+            mkdir -p "$ANDROID_AVD_HOME"
             cleanup() {
               if [[ -n "${backend_pid:-}" ]]; then kill "$backend_pid" 2>/dev/null || true; fi
               timeout 12 "$adb" logcat -d -s AndroidRuntime:E > "$evidence/logcat-final.txt" || true
@@ -144,13 +156,18 @@ jobs:
               kill "$avd_pid" 2>/dev/null || true
               wait "$avd_pid" 2>/dev/null || true
             }
-            echo no | avdmanager create avd --force --name validation --package "$AVD_IMAGE" --device pixel_5
+            avdmanager create avd --force --name validation --package "$AVD_IMAGE" --device pixel_5 <<< no
+            "$emulator" -list-avds | tee "$evidence/avd-list.txt"
+            grep -Fxq validation "$evidence/avd-list.txt"
             "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot > "$evidence/emulator.log" 2>&1 &
             avd_pid=$!
             trap cleanup EXIT
-            timeout 240 "$adb" wait-for-device
             for i in {1..120}; do
-              if [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+              if ! kill -0 "$avd_pid" 2>/dev/null; then
+                cat "$evidence/emulator.log"
+                exit 1
+              fi
+              if [[ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
               sleep 2
             done
             [[ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
