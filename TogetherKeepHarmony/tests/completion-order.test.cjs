@@ -24,9 +24,11 @@ function loadModelModule(file, imports = {}) {
   return exports
 }
 
+const repository = loadModelModule('domain/TodoRepository.ets')
+const { ServiceError } = repository
 const { TodoListModel } = loadModelModule('presentation/TodoListModel.ets', {
   '@kit.ArkTS': { util: { generateRandomUUID: randomUUID } },
-  '../domain/TodoRepository': loadModelModule('domain/TodoRepository.ets')
+  '../domain/TodoRepository': repository
 })
 
 const owner = { id: 'owner', name: 'Owner' }
@@ -58,8 +60,120 @@ function setup(todos) {
       return {}
     }
   }
-  return { model: new TodoListModel(repo), server, posts, writes }
+  return { model: new TodoListModel(repo), server, posts, writes, repo }
 }
+
+test('creator and accepted collaborators follow the snapshot order and exclude pending invitations', () => {
+  const third = { id: 'third', name: '第三人', joinedAt: null }
+  const entry = {
+    ...todo('shared', [], [owner, { ...collaborator, joinedAt: 20 }, third]),
+    creator: { ...owner, name: '创建者资料' },
+    invites: [{ invitee: { id: 'pending', name: '待确认' }, status: 'pending' }]
+  }
+  const { model } = setup([entry])
+  assert.equal(model.creator(entry).name, '创建者资料')
+  assert.deepEqual(ids(model.collaborators(entry)), [collaborator.id, third.id])
+  assert.equal(model.collaboratorLabel(entry), '协作成员：Collaborator、第三人，共 3 人')
+})
+
+test('personal archives are excluded from other tabs and restore to the original applicable tab', async () => {
+  const { model, repo, server } = setup([todo('shared', [], [owner, collaborator]), todo('personal', [])])
+  repo.setArchived = async (id, archived) => {
+    server.find((entry) => entry.id === id).archivedByMe = archived
+    return { archivedByMe: archived }
+  }
+  model.filter = '协作'
+  await model.archive(model.rows()[0])
+  assert.deepEqual(ids(model.rows()), [])
+  model.filter = '全部'
+  assert.deepEqual(ids(model.rows()), ['personal'])
+  model.filter = '归档'
+  assert.deepEqual(ids(model.rows()), ['shared'])
+  model.open('shared')
+  await model.archive(model.current())
+  assert.equal(model.page, 'board')
+  assert.equal(model.filter, '协作')
+  assert.deepEqual(ids(model.rows()), ['shared'])
+  repo.setArchived = async () => { throw new ServiceError(403, 'server error', 'forbidden') }
+  await model.archive(model.rows()[0])
+  assert.deepEqual(ids(model.rows()), ['shared'])
+  assert.equal(model.error, '操作失败，请重试')
+})
+
+test('invited creation deduplicates recent choices and preserves selection and retry identity on failure', async () => {
+  const { model, repo, server } = setup([])
+  const recent = { ...collaborator, lastCollaboratedAt: 20 }
+  repo.getRecentCollaborators = async () =>
+    [{ ...recent, lastCollaboratedAt: 10 }, recent, { ...owner, lastCollaboratedAt: 30 }]
+  let requestId
+  repo.createWithInvitations = async (title, id, recipients) => {
+    assert.deepEqual(recipients, [collaborator.id])
+    if (!requestId) {
+      requestId = id
+      throw new ServiceError(400, 'server error', 'invalid_invitee')
+    }
+    assert.equal(id, requestId)
+    server.push({ ...todo('new', []), title })
+    return { id: 'new', invites: [{}] }
+  }
+  model.beginCreation()
+  await model.choosePeople()
+  assert.deepEqual(model.visibleRecent('labor'), [recent])
+  model.toggleInvitee(recent)
+  model.back()
+  await model.createOrJoin('selected title', false)
+  assert.equal(model.page, 'create')
+  assert.equal(model.error, '部分协作人不可用')
+  assert.deepEqual(ids(model.invitees), [recent.id])
+  assert.equal(server.length, 0)
+  await model.createOrJoin('selected title', false)
+  assert.equal(model.page, 'board')
+  assert.equal(model.notice, '已发送 1 个邀请，对方确认后加入')
+  assert.equal(model.rows()[0].title, 'selected title')
+})
+
+test('full invitation acceptance leaves the same invitation available for retry', async () => {
+  const { model, repo, server } = setup([])
+  const invitation = { id: 'invitation', todo: { id: 'new', title: 'Title' }, inviter: collaborator,
+    createdAt: Date.now(), expiresAt: Date.now() + 60000 }
+  model.incoming = [invitation]
+  model.openInvitation(invitation)
+  let attempts = 0
+  repo.respondToInvitation = async (id, accept) => {
+    assert.equal(id, invitation.id)
+    assert.equal(accept, true)
+    if (++attempts === 1) throw new ServiceError(409, 'server error', 'members_full')
+    server.push(todo('new', [], [collaborator, owner]))
+  }
+  await model.respond(true)
+  assert.equal(model.error, '成员已满')
+  assert.equal(model.currentInvitation(), invitation)
+  assert.deepEqual(model.rows(), [])
+  await model.respond(true)
+  assert.equal(model.page, 'board')
+  assert.equal(model.filter, '协作')
+  assert.deepEqual(model.incoming, [])
+  assert.deepEqual(ids(model.rows()), ['new'])
+})
+
+test('member invitation handles a full response and prevents a request when the snapshot is full', async () => {
+  const members = [owner, ...Array.from({ length: 48 }, (_, index) => ({ id: String(index) }))]
+  const { model, repo } = setup([todo('shared', [], members)])
+  let attempts = 0
+  repo.sendInvitation = async () => {
+    attempts++
+    throw new ServiceError(409, 'server error', 'members_full')
+  }
+  model.open('shared')
+  model.navigate('member-pick')
+  await model.sendInvitation(collaborator)
+  assert.equal(model.error, '成员已满')
+  assert.equal(model.page, 'member-pick')
+  model.current().members.push({ id: 'fiftieth' })
+  await model.sendInvitation(collaborator)
+  assert.equal(attempts, 1)
+  assert.equal(model.current().members.length, 50)
+})
 
 test('empty Todos stay pending, both groups are stable, and filters keep their membership rules', () => {
   assert.deepEqual(setup([]).model.rows(), [])

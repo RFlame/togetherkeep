@@ -1,4 +1,13 @@
-export interface User { id: string; name?: string | null }
+export interface User { id: string; name?: string | null; avatarUrl?: string | null; joinedAt?: number | null }
+export interface RecentCollaborator extends User { lastCollaboratedAt: number | null }
+export type InvitationStatus = 'pending' | 'declined' | 'expired'
+export interface DirectedInvitation {
+  id: string; invitee: User; status: InvitationStatus; expiresAt: number; createdAt: number
+}
+export interface InvitationTodo { id: string; title: string }
+export interface IncomingInvitation {
+  id: string; todo: InvitationTodo; inviter: User; expiresAt: number; createdAt: number
+}
 export type Gender = 'male' | 'female' | 'other' | null
 export interface Profile { id: string; name: string; avatar: string | null; gender: Gender }
 export interface ProfileReply { user: Profile }
@@ -10,14 +19,21 @@ export interface Lock { userId: string; name: string; mine: boolean }
 export interface Todo {
   id: string; title: string; ownerId?: string | null; members: User[]; items: Item[]; lock: Lock | null
   createdAt?: number | null; titleVersion?: number
+  creator?: User; archivedByMe?: boolean; archivedAt?: number | null; invites?: DirectedInvitation[]
 }
-export interface Snapshot { user: User; todos: Todo[] }
+export interface Snapshot {
+  user: User; todos: Todo[]; incomingInvitations?: IncomingInvitation[]
+}
 export interface Session { endpoint: string; token: string; user: User }
 export interface LoginResult { token: string; user: User }
 export interface Acquired { lease: string; todo: Todo }
 export interface Created { id: string }
+export interface CreatedWithInvitations extends Created { invites: DirectedInvitation[] }
+export interface RecentCollaboratorsReply { collaborators: RecentCollaborator[] }
+export interface IncomingInvitationsReply { invites: IncomingInvitation[] }
+export interface ArchiveReply { archivedByMe: boolean }
 export interface Invitation { code: string }
-export interface ErrorReply { error: string }
+export interface ErrorReply { error: string; code?: string }
 export interface Draft {
   todoId: string; itemId: string; text: string; version: number; lease: string; requestId: string; pending: boolean
 }
@@ -25,13 +41,15 @@ export interface Draft {
 export const TITLE_DRAFT_KEY = 'title'
 export interface Payload {
   username?: string; password?: string; title?: string; text?: string; code?: string; userId?: string;
-  itemId?: string; done?: boolean; requestId?: string; version?: number; lease?: string
+  itemId?: string; done?: boolean; requestId?: string; version?: number; lease?: string; invitees?: string[]
 }
 export class ServiceError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code: string
+  constructor(status: number, message: string, code: string = '') {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -46,6 +64,13 @@ export interface TodoRepository {
   getMemberProfile(userId: string): Promise<ProfileReply>
   updateProfile(update: ProfileUpdate): Promise<ProfileReply>
   post<T>(path: string, body: Payload): Promise<T>
+  createWithInvitations?(title: string, requestId: string, userIds: string[]): Promise<CreatedWithInvitations>
+  getRecentCollaborators?(): Promise<RecentCollaborator[]>
+  respondToInvitation?(id: string, accept: boolean): Promise<void>
+  manageInvitation?(todoId: string, invitation: DirectedInvitation, resend: boolean): Promise<void>
+  sendInvitation?(todoId: string, userId: string): Promise<void>
+  setArchived?(todoId: string, archived: boolean): Promise<ArchiveReply>
+  avatarFile?(user: User): Promise<string>
   loadCache(): Todo[]
   storeCache(todos: Todo[]): void
   draft(todoId: string, title?: boolean): Draft | undefined

@@ -1,5 +1,12 @@
 {
   "color": [
+    { "name": "collaboration_accent", "value": "#bfe3cb" },
+    { "name": "collaboration_ink", "value": "#c5d4c8" },
+    { "name": "collaboration_tint", "value": "#273c31" },
+    { "name": "collaboration_banner", "value": "#2e4738" },
+    { "name": "collaboration_primary", "value": "#a0caaa" },
+    { "name": "collaboration_on_primary", "value": "#132b20" },
+    { "name": "collaboration_danger", "value": "#ff9d9d" },
     {
       "name": "paper",
       "value": "#1e1d1a"
