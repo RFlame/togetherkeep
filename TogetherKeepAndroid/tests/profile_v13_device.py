@@ -117,18 +117,48 @@ def tap(label, exact=True):
     tap_node(show(label, exact))
 
 
+def tap_last(label):
+    # The login screen renders both a "登录" heading and a "登录" button; the
+    # button is the last match and the heading is not clickable.
+    matches = [n for n in nodes() if label in (n.get("text"), n.get("content-desc"))]
+    assert matches, label
+    tap_node(matches[-1])
+
+
+def field_labels(node):
+    return [child.get("text", "") for child in node if child.get("class") == "android.widget.TextView"]
+
+
 def text_field(label, content=None):
+    # Compose renders the OutlinedTextField label as a child TextView; match
+    # that hint too, otherwise an empty field cannot be addressed by label.
     candidates = [n for n in nodes() if n.get("class") == "android.widget.EditText"
-        and (label in n.get("text", "") or (content is not None and content in n.get("text", "")))]
+        and (label in n.get("text", "") or label in field_labels(n)
+             or (content is not None and content in n.get("text", "")))]
     assert len(candidates) == 1, (label, content, [(n.get("text"), n.get("bounds")) for n in nodes() if n.get("class") == "android.widget.EditText"])
     return candidates[0]
+
+
+def type_text(value):
+    # Fast key-event input can drop a character on a software-rendered
+    # emulator; verify the focused field and retype instead of failing later.
+    for _ in range(3):
+        adb("shell", "input", "text", value)
+        time.sleep(.3)
+        focused = [n.get("text", "") for n in nodes()
+                   if n.get("class") == "android.widget.EditText" and n.get("focused") == "true"]
+        if focused and len(focused[0]) == len(value):
+            return
+        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END",
+            *(["KEYCODE_DEL"] * (len(value) + 40)))
+    raise AssertionError(f"input mismatch: {value!r} -> {focused!r}")
 
 
 def write_field(label, new, existing=None):
     tap_node(text_field(label, existing))
     adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
     adb("shell", "input", "keyevent", *(["KEYCODE_DEL"] * 80))
-    adb("shell", "input", "text", new)
+    type_text(new)
     ime = adb("shell", "dumpsys", "input_method").decode(errors="replace")
     if "mInputShown=true" in ime or "mIsInputViewShown=true" in ime:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -151,7 +181,7 @@ def app_login(username=OLD_NAME):
     write_field("用户名", username)
     write_field("密码", PASS)
     write_field("服务地址", DEVICE_BASE, "https://service-dprkqbfy.sealosbja.site")
-    tap("登录")
+    tap_last("登录")
     show("更多", timeout=25)
 
 
@@ -262,10 +292,21 @@ def choose_avatar(filename, evidence):
     choices = [node for node in picker_nodes if node.get("clickable") == "true" and
         (node.get("resource-id", "").endswith(":id/icon_thumbnail") or
          node.get("content-desc", "").startswith(("Photo", "照片", "Image")))]
-    if names or choices:
-        tap_node((names or choices)[0])
+    # The system photo picker does not expose filenames; the seeded image is
+    # the newest tile, described as "Photo taken on ...".
+    photos = [node for node in picker_nodes
+              if (node.get("text", "") + node.get("content-desc", "")).startswith(("Photo taken", "照片", "Image"))]
+    if names or choices or photos:
+        tap_node((names or choices or photos)[0])
     else:
         tap(filename, exact=False)
+    time.sleep(1)
+    # Some picker versions require an explicit confirmation after selection.
+    current = nodes()
+    for label in ("Add", "添加", "完成", "Done"):
+        if any(label in (node.get("text"), node.get("content-desc")) for node in current):
+            tap(label)
+            break
     show("头像")
 
 
