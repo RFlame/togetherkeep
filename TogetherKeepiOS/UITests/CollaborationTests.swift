@@ -4,6 +4,8 @@ import XCTest
 final class CollaborationTests: XCTestCase {
     private let endpoint = "http://127.0.0.1:8787"
     private let password = "simulator-test-password"
+    private let ownerAvatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg=="
+    private let guestAvatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQsDlBEmIY1TCqYfhqAADd5iwQT0c5hQAAAABJRU5ErkJggg=="
 
     @MainActor
     func testTodoCollaboration() async throws {
@@ -144,6 +146,9 @@ final class CollaborationTests: XCTestCase {
 
         let guestProfile = try await profile(guest)
         let guestId = try XCTUnwrap(guestProfile["id"] as? String)
+        // Distinct portraits keep the avatar groups on both ends visually comparable.
+        _ = try await request("/me", token: owner, method: "PATCH", body: ["avatar": ownerAvatar])
+        _ = try await request("/me", token: guest, method: "PATCH", body: ["avatar": guestAvatar])
         let title = "Directed Board"
         let receipt = try await request("/todos", token: owner, body: ["title": title, "invitees": [guestId]])
         let id = try XCTUnwrap(receipt["id"] as? String)
@@ -157,41 +162,129 @@ final class CollaborationTests: XCTestCase {
         let banner = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "邀请你协作")).firstMatch
         try require(banner.waitForExistence(timeout: 10), "The guest should see the invitation banner")
         XCTAssertFalse(card.exists)
-        screenshot("v1-guest-pending-invite")
+        screenshot("v1-r2-guest-pending-banner")
         banner.tap()
         try require(app.buttons["接受"].waitForExistence(timeout: 5), "The guest should see the invitation decision")
         XCTAssertFalse(app.staticTexts["Available upon acceptance"].exists)
+        screenshot("v1-r2-guest-invite-detail")
+        app.buttons["拒绝"].tap()
+        let bannerGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: banner)
+        await fulfillment(of: [bannerGone], timeout: 10)
+        XCTAssertFalse(card.exists)
+        screenshot("v1-r2-guest-declined-banner-gone")
+        try logout(app)
+
+        try login(app, username: ownerName)
+        try require(card.waitForExistence(timeout: 10), "The owner should see the invited board")
+        card.tap()
+        let membersButton = app.buttons["邀请协作"]
+        try require(membersButton.waitForExistence(timeout: 5), "The owner should be able to open the member list")
+        membersButton.tap()
+        try require(app.buttons["再次邀请"].waitForExistence(timeout: 8), "A declined invitation should offer a retry")
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "已拒绝")).firstMatch.exists)
+        screenshot("v1-r2-owner-declined-member")
+        app.buttons["再次邀请"].tap()
+        let pendingAgain = app.buttons["撤回邀请"]
+        try require(pendingAgain.waitForExistence(timeout: 8), "The retry should restore a pending invitation")
+        XCTAssertFalse(app.buttons["再次邀请"].exists)
+        screenshot("v1-r2-owner-reinvited-pending")
+        app.buttons["完成"].tap()
+        try logout(app)
+
+        try login(app, username: guestName)
+        try require(banner.waitForExistence(timeout: 10), "The guest should receive the repeated invitation")
+        screenshot("v1-r2-guest-reinvited-banner")
+        banner.tap()
+        try require(app.buttons["接受"].waitForExistence(timeout: 5), "The guest should be able to accept the retry")
         app.buttons["接受"].tap()
         try require(card.waitForExistence(timeout: 10), "The board should appear immediately after accepting")
-        screenshot("v1-guest-accepted")
+        let countLabel = "共 2 人"
+        let guestCount = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
+        try require(guestCount.waitForExistence(timeout: 8), "The accepted board should show both members")
+        let guestCreator = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "创建者 " + ownerName)).firstMatch
+        XCTAssertTrue(guestCreator.exists)
+        screenshot("v1-r2-guest-accepted")
+        let guestMembers = try await memberSnapshot(id: id, token: guest)
+        XCTAssertEqual(guestMembers.count, 2)
         try logout(app)
 
         try login(app, username: ownerName)
         try require(card.waitForExistence(timeout: 10), "The owner should see the shared board")
+        let ownerCount = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
+        try require(ownerCount.waitForExistence(timeout: 8), "The owner should see the same member count")
+        let ownerCreator = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "创建者 " + ownerName)).firstMatch
+        XCTAssertTrue(ownerCreator.exists)
+        screenshot("v1-r2-owner-accepted")
+        let ownerMembers = try await memberSnapshot(id: id, token: owner)
+        XCTAssertEqual(ownerMembers.map { $0["id"] as? String },
+                       guestMembers.map { $0["id"] as? String },
+                       "Both ends should see the same member order")
+        XCTAssertEqual(Set(ownerMembers.compactMap { $0["avatarUrl"] as? String }).count, 2,
+                       "Both accepted members should expose their avatar URLs")
+
         card.press(forDuration: 0.65)
-        try require(app.buttons["删除"].waitForExistence(timeout: 5), "The owner should see the context menu")
-        screenshot("v1-owner-context-menu")
+        try require(app.buttons["删除"].waitForExistence(timeout: 5), "The creator should see the destructive action")
+        XCTAssertTrue(app.buttons["归档"].exists)
+        screenshot("v1-r3-owner-context-menu")
         let archive = app.buttons.matching(identifier: "归档").allElementsBoundByIndex.last
         try XCTUnwrap(archive).tap()
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
         await fulfillment(of: [hidden], timeout: 8)
         app.buttons["归档"].tap()
         try require(card.waitForExistence(timeout: 8), "The archived board should move to the archive tab")
+        screenshot("v1-r3-owner-archived-tab")
         card.tap()
         try require(app.buttons["取消归档"].waitForExistence(timeout: 8), "The archived detail should offer restoration")
-        screenshot("v1-owner-archived-detail")
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "已归档")).firstMatch.exists)
+        screenshot("v1-r3-owner-archived-detail")
         app.navigationBars[title].buttons.firstMatch.tap()
         try logout(app)
 
         try login(app, username: guestName)
         try require(card.waitForExistence(timeout: 8), "The owner's archive should leave the guest's board visible")
+        app.buttons["归档"].tap()
+        XCTAssertTrue(app.staticTexts["暂无归档的 Todo"].waitForExistence(timeout: 8))
+        screenshot("v1-r3-guest-archive-empty-personal")
+        app.buttons["全部"].tap()
+        try require(card.waitForExistence(timeout: 8), "The guest should return to the shared board")
+        card.press(forDuration: 0.65)
+        try require(app.buttons["协作"].waitForExistence(timeout: 5), "A member should see the collaboration action")
+        XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
+        screenshot("v1-r3-guest-context-menu-no-delete")
+        app.buttons["协作"].tap()
+        try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
+        app.buttons["完成"].tap()
         let check = app.buttons["完成 Available upon acceptance"]
         try require(check.waitForExistence(timeout: 5), "The guest should retain permission to update the board")
         check.tap()
         try require(app.buttons["取消完成 Available upon acceptance"].waitForExistence(timeout: 8),
                     "The guest should be able to complete an item")
-        screenshot("v1-guest-after-owner-archive")
+        screenshot("v1-r3-guest-checked-after-owner-archive")
         try logout(app)
+
+        try login(app, username: ownerName)
+        app.buttons["归档"].tap()
+        try require(card.waitForExistence(timeout: 8), "The owner's archive should still hold the board")
+        card.tap()
+        try require(app.buttons["取消归档"].waitForExistence(timeout: 8), "The owner should be able to restore the board")
+        app.buttons["取消归档"].tap()
+        try require(card.waitForExistence(timeout: 10), "The restored board should return to the previous tab")
+        XCTAssertTrue(app.buttons["全部"].exists)
+        screenshot("v1-r3-owner-unarchived")
+        try logout(app)
+    }
+
+    private func memberSnapshot(id: String, token: String) async throws -> [[String: Any]] {
+        let state = try await request("/state", token: token, method: "GET", body: nil)
+        let todos = try XCTUnwrap(state["todos"] as? [[String: Any]])
+        let todo = try XCTUnwrap(todos.first { $0["id"] as? String == id })
+        return try XCTUnwrap(todo["members"] as? [[String: Any]])
     }
 
     @MainActor

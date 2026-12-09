@@ -1,4 +1,4 @@
-"""Run the pinned service with payload sizes in its test-only HTTP log."""
+"""Run the service from the candidate tree with payload sizes in its HTTP log."""
 
 import sys
 from pathlib import Path
