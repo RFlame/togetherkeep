@@ -32,6 +32,17 @@ struct TodoDisplayOrderTests {
         model.filter = .shared
         expectIDs(model.visibleTodos, [empty.id, sharedOpen.id, complete.id], "shared filter")
 
+        repository.rejectArchive = true
+        await model.toggleArchive(sharedOpen)
+        precondition(model.error == "操作失败，请重试" && model.todo(sharedOpen.id)?.isArchived == false)
+        repository.rejectArchive = false
+        await model.toggleArchive(sharedOpen)
+        expectIDs(model.visibleTodos, [empty.id, complete.id], "archive leaves shared")
+        model.filter = .archived
+        expectIDs(model.visibleTodos, [sharedOpen.id], "archive tab")
+        await model.toggleArchive(try unwrap(model.todo(sharedOpen.id)))
+        precondition(model.filter == .shared && model.todo(sharedOpen.id)?.isArchived == false)
+
         await model.toggle(sharedOpen, sharedOpen.items[0])
         expectIDs(model.visibleTodos, [empty.id, complete.id, sharedOpen.id], "checking the final item moves its Todo")
         let checked = try unwrap(model.todo(sharedOpen.id))
@@ -53,7 +64,7 @@ struct TodoDisplayOrderTests {
         precondition(model.todos == remote && repository.cachedBoard() == remote, "display order must preserve stored snapshots")
 
         precondition(!model.canDelete(nil) && !model.canDelete(collaborator.id) && model.canDelete(owner.id))
-        precondition(complete.collaborators(viewer: owner.id) == collaborator.name)
+        precondition(complete.collaborators.map(\.id) == [collaborator.id])
         let legacy: Member = decodeFixture(["id": owner.id, "name": owner.name])
         precondition(legacy.avatar == nil && legacy.gender == nil)
         await model.openProfile()
@@ -140,6 +151,8 @@ private final class TestRepository: TodoRepository {
     var profileWrites = 0
     var rejectProfile = false
     var rejectLock = false
+    var rejectArchive = false
+    private var archiveOrigins: [String: String] = [:]
     var releasedLeases: [String] = []
     var submittedDraft: Draft?
     private var cachedTodos: [Todo]
@@ -176,7 +189,21 @@ private final class TestRepository: TodoRepository {
         storedProfile = Member(id: original.id, name: name, avatar: avatar, gender: gender)
         return storedProfile
     }
-    func create(_ title: String) async throws -> String { fatalError("Unexpected create") }
+    func create(_ title: String, inviting ids: [String]) async throws -> String { fatalError("Unexpected create") }
+    func recentCollaborators() async throws -> [RecentCollaborator] { [] }
+    func incomingInvitations() async throws -> [IncomingInvitation] { [] }
+    func respond(to invitation: String, accept: Bool) async throws { fatalError("Unexpected invitation response") }
+    func withdraw(_ invitation: String, from todo: String) async throws { fatalError("Unexpected withdrawal") }
+    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation { fatalError("Unexpected send") }
+    func avatarData(for member: Member) async throws -> Data? { nil }
+    func archiveOrigin(for todo: String) -> String? { archiveOrigins[todo] }
+    func storeArchiveOrigin(_ origin: String?, for todo: String) { archiveOrigins[todo] = origin }
+    func setArchived(_ archived: Bool, todo: String) async throws -> Bool {
+        if rejectArchive { throw ServiceError(status: 503, message: "Unavailable") }
+        let index = serverTodos.firstIndex { $0.id == todo }!
+        serverTodos[index].archivedByMe = archived
+        return archived
+    }
     func join(_ code: String) async throws -> String { fatalError("Unexpected join") }
     func invite(_ todo: String) async throws -> String { fatalError("Unexpected invite") }
     func remove(_ member: String, from todo: String) async throws { fatalError("Unexpected member removal") }

@@ -32,7 +32,11 @@ final class CollaborationTests: XCTestCase {
         let emptyCard = app.descendants(matching: .any)["todo.card.Empty Board"].firstMatch
         XCTAssertTrue(emptyCard.exists)
         XCTAssertNotEqual(card.frame.minX, emptyCard.frame.minX)
-        XCTAssertTrue(app.staticTexts["协作人 · " + ownerName].exists || card.label.contains(ownerName))
+        let countLabel = "共 2 人"
+        let accessibleCount = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
+        XCTAssertTrue(accessibleCount.exists || card.label.contains(countLabel))
+        XCTAssertFalse(app.staticTexts["协作人 · " + ownerName].exists)
+        XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("01-board-collaborators")
         card.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
@@ -107,7 +111,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["删除 Todo"].tap()
-        app.sheets["删除此 Todo？"].buttons["删除 Todo"].tap()
+        app.alerts["删除此 Todo？"].buttons["删除 Todo"].tap()
         XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
         screenshot("06-owner-deleted-todo")
         try logout(app)
