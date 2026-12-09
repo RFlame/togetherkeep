@@ -292,10 +292,21 @@ def choose_avatar(filename, evidence):
     choices = [node for node in picker_nodes if node.get("clickable") == "true" and
         (node.get("resource-id", "").endswith(":id/icon_thumbnail") or
          node.get("content-desc", "").startswith(("Photo", "照片", "Image")))]
-    if names or choices:
-        tap_node((names or choices)[0])
+    # The system photo picker does not expose filenames; the seeded image is
+    # the newest tile, described as "Photo taken on ...".
+    photos = [node for node in picker_nodes
+              if (node.get("text", "") + node.get("content-desc", "")).startswith(("Photo taken", "照片", "Image"))]
+    if names or choices or photos:
+        tap_node((names or choices or photos)[0])
     else:
         tap(filename, exact=False)
+    time.sleep(1)
+    # Some picker versions require an explicit confirmation after selection.
+    current = nodes()
+    for label in ("Add", "添加", "完成", "Done"):
+        if any(label in (node.get("text"), node.get("content-desc")) for node in current):
+            tap(label)
+            break
     show("头像")
 
 

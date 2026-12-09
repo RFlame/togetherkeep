@@ -219,7 +219,9 @@ def exercise(device, service, emulator_url, database):
     device.tap("编辑标题")
     device.tap("取消")
     device.tap("放弃修改")
-    assert service.snapshot(partner, todo)["lock"] is None
+    # closeEditor releases the lease in a coroutine; give the app a moment
+    # instead of racing the server snapshot immediately after the tap.
+    wait_for(lambda: service.snapshot(partner, todo)["lock"] is None, "Cancelled editor kept the lock", timeout=10)
     lease = service.request(path + "/lock", {}, partner)["lease"]
     service.request(path + "/unlock", {"lease": lease}, partner)
 
