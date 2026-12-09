@@ -13,9 +13,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE, PROFILE, MEMBER_PROFILE }
 enum class Filter(val label: String) { ALL("全部"), PERSONAL("个人"), SHARED("协作") }
+data class EditableContent(val text: String, val version: Int)
 
 class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var page by mutableStateOf(if (repository.signedIn) Page.BOARD else Page.LOGIN); private set
@@ -23,7 +25,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var selected by mutableStateOf(""); private set
     var readItem by mutableStateOf(""); private set
     var editor by mutableStateOf<Draft?>(null); private set
-    var compareWith by mutableStateOf<TodoItem?>(null); private set
+    var compareWith by mutableStateOf<EditableContent?>(null); private set
     var cards by mutableStateOf(repository.cards); private set
     var filter by mutableStateOf(Filter.ALL)
     var message by mutableStateOf(""); private set
@@ -76,7 +78,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         snapshot = latest
         if (page in listOf(Page.DETAIL, Page.READ, Page.WRITE) && todo == null) {
             editor = null; compareWith = null; page = Page.BOARD
-            message = "此 Todo 的访问权限已变更"
+            message = "此 Todo 已删除或无法访问"
             return
         }
         val draft = editor
@@ -195,6 +197,30 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun clearInvitation() { invitation = "" }
     fun remove(user: String) = action { repository.remove(selected, user) }
+    fun canDelete(creator: String?) = !creator.isNullOrBlank() && creator == snapshot?.user?.id
+    fun delete(todo: Todo, item: TodoItem?) = action {
+        val current = this.todo ?: return@action
+        if (current.id != todo.id || current.blocked || offline) return@action
+        val creator = if (item == null) current.ownerId else current.items.find { it.id == item.id }?.creatorId
+        if (current.titleVersion == null || !canDelete(creator)) return@action
+        try { repository.delete(todo.id, item?.id) }
+        catch (e: ApiFailure) { refresh(); throw e }
+        snapshot = snapshot?.let { state ->
+            state.copy(todos = state.todos.mapNotNull { entry ->
+                when {
+                    entry.id != todo.id -> entry
+                    item == null -> null
+                    else -> entry.copy(items = entry.items.filterNot { it.id == item.id })
+                }
+            })
+        }
+        if (item == null) {
+            board()
+            repository.discard(todo.id, null)
+            repository.discard(todo.id, Draft.TITLE_KEY)
+            current.items.forEach { repository.discard(todo.id, it.id) }
+        } else repository.discard(todo.id, item.id)
+    }
     fun check(todo: Todo, item: TodoItem) = action { repository.check(todo.id, item.id, !item.done) }
     fun add() {
         if (busy) return
@@ -209,9 +235,22 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             setDraft(previous); page = Page.WRITE; return
         }
         if (todo?.blocked == true || offline) { page = Page.READ; return }
-        acquire(item, previous)
+        acquire(item.id, previous)
     }
-    private fun acquire(item: TodoItem, previous: Draft?) = action {
+    fun editTitle() {
+        if (busy) return
+        val previous = repository.draft(selected, Draft.TITLE_KEY)
+        if (previous?.pending == true) {
+            compareWith = null
+            setDraft(previous); page = Page.WRITE; return
+        }
+        acquire(Draft.TITLE_KEY, previous)
+    }
+    private fun Todo.content(key: String): EditableContent? =
+        if (key == Draft.TITLE_KEY) titleVersion?.let { EditableContent(title, it) }
+        else items.find { it.id == key }?.let { EditableContent(it.text, it.version) }
+
+    private fun acquire(key: String, previous: Draft?) = action {
         val id = selected
         // A restored process may still own an unexpired lease from this device.
         if (previous != null && previous.lease.isNotBlank() && todo?.lock?.mine == true) {
@@ -219,33 +258,37 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
                 repository.renew(id, previous.lease)
                 renewed = SystemClock.elapsedRealtime()
                 setDraft(previous); page = Page.WRITE
-                compareWith = item.takeIf { it.version != previous.version }
+                compareWith = todo?.content(key)?.takeIf { it.version != previous.version }
                 return@action
             } catch (e: ApiFailure) { if (e.status !in listOf(409,423)) throw e }
         }
         val locked = try { repository.acquire(id) } catch (e: ApiFailure) {
             if (e.status == 423) {
-                if (previous == null) page = Page.READ
+                if (key != Draft.TITLE_KEY && previous == null) page = Page.READ
                 refresh()
             }
             throw e
         }
-        val latest = locked.todo.items.first { it.id == item.id }
+        val latest = locked.todo.content(key)
+        if (latest == null) {
+            repository.release(id, locked.token)
+            throw ApiFailure(404, if (key == Draft.TITLE_KEY) "当前服务尚不支持编辑标题" else "这条事项已不存在")
+        }
         renewed = SystemClock.elapsedRealtime()
         snapshot = snapshot?.let { state -> state.copy(todos = state.todos.map { if (it.id == id) locked.todo else it }) }
         compareWith = latest.takeIf { previous != null && previous.version != latest.version }
-        setDraft((previous ?: Draft(id, item.id, latest.text, latest.version)).copy(lease = locked.token))
+        setDraft((previous ?: Draft(id, key, latest.text, latest.version)).copy(lease = locked.token))
         page = Page.WRITE
     }
     fun recover() {
         val draft = editor ?: return
-        val item = todo?.items?.find { it.id == draft.itemId } ?: return
-        acquire(item, draft)
+        val key = draft.itemId ?: return
+        acquire(key, draft)
     }
     fun compareConfirmed() {
         val latest = compareWith ?: return
         val draft = editor ?: return
-        setDraft(draft.copy(version = latest.version)); compareWith = null
+        setDraft(draft.copy(version = latest.version, requestId = UUID.randomUUID().toString())); compareWith = null
     }
     fun type(text: String) {
         val draft = editor ?: return
@@ -253,7 +296,8 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun save() = action {
         val draft = editor ?: return@action
-        if (compareWith != null || draft.text.isBlank()) return@action
+        if (compareWith != null || draft.text.isBlank() ||
+            (draft.itemId != null && draft.lease.isBlank() && !draft.pending)) return@action
         val pending = draft.copy(pending = true)
         setDraft(pending)
         try { repository.save(pending) }
@@ -273,14 +317,16 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun closeEditor(keep: Boolean) = action(false) {
         val draft = editor ?: return@action
+        var uncertainRelease = false
         try {
             if (draft.lease.isNotBlank()) repository.release(draft.todoId, draft.lease)
         } catch (e: ApiFailure) {
             if (e.status !in listOf(409,423)) throw e
         } catch (_: java.io.IOException) {
+            uncertainRelease = true
             message = "设备离线，服务端会在编辑锁到期后解锁"
         }
-        if (keep) repository.store(if (draft.pending) draft else draft.copy(lease = ""))
+        if (keep) repository.store(if (draft.pending || uncertainRelease) draft else draft.copy(lease = ""))
         else repository.discard(draft.todoId, draft.itemId)
         compareWith = null; editor = null; page = Page.DETAIL
         refresh()
