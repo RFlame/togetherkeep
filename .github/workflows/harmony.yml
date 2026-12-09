@@ -39,6 +39,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Add Git Bash to the service PATH
+        shell: powershell
+        run: |
+          $gitRoot = Split-Path (Split-Path (Get-Command git.exe -ErrorAction Stop).Source)
+          $gitBin = Join-Path $gitRoot 'bin'
+          if (-not (Test-Path (Join-Path $gitBin 'bash.exe'))) {
+            throw "Git Bash was not found under $gitBin"
+          }
+          $gitBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Assemble debug HAP
         shell: bash
         run: bash .github/ci/build-harmony.sh 2>&1 | tee "$RUNNER_TEMP/harmony-build.log"
