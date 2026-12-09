@@ -76,9 +76,9 @@ export struct TodoListScreen {
   }
 
   @Builder
-  avatar(value: string | null) {
+  avatar(value: string | null, label: string = '本人头像') {
     if (value) {
-      Image(value).width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText('本人头像')
+      Image(value).width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText(label)
     } else {
       Text('暂无头像').width(72).height(72).borderRadius(36).backgroundColor($r('app.color.tint'))
         .fontSize(13).fontColor($r('app.color.secondary_ink')).textAlign(TextAlign.Center)
@@ -408,7 +408,11 @@ export struct TodoListScreen {
     this.heading(todo.title)
     ForEach(todo.members, (user: User) => {
       Row() {
-        Text(this.model.memberName(user)).fontSize(16).fontColor($r('app.color.ink'))
+        if (this.model.isSelf(user)) {
+          Text(this.model.memberName(user)).fontSize(16).fontColor($r('app.color.ink'))
+        } else {
+          this.action(this.model.memberName(user), () => { this.model.openMemberProfile(user) })
+        }
         Blank()
         if (user.id === todo.ownerId) { this.small('创建者') }
         else if (this.model.owner(todo)) {
@@ -421,7 +425,7 @@ export struct TodoListScreen {
           })
         }
       }.width('100%').constraintSize({ minHeight: 44 })
-    }, (user: User) => user.id)
+    }, (user: User) => JSON.stringify(user))
     if (this.model.owner(todo)) {
       this.action('生成邀请码', () => { this.model.invite() }, true)
       if (this.model.code) {
@@ -436,6 +440,21 @@ export struct TodoListScreen {
   }
 
   @Builder
+  memberProfile() {
+    this.backbar('成员资料')
+    if (this.model.memberProfile) {
+      this.heading(this.model.memberProfile.name)
+      this.avatar(this.model.memberProfile.avatar ?? null, '成员头像')
+      this.small('性别 · ' + this.genderLabel(this.model.memberProfile.gender))
+    } else if (this.model.memberProfileError) {
+      this.notice(this.model.memberProfileError)
+    } else {
+      this.small('正在读取成员资料')
+    }
+    this.action('刷新资料', () => { this.model.loadMemberProfile() }, false, !this.model.memberProfileLoading)
+  }
+
+  @Builder
   pageContent() {
     Column({ space: 12 }) {
         if (this.model.page !== 'auth' && !this.model.online) { this.notice('正在连接服务 · 当前显示上次同步内容') }
@@ -445,7 +464,11 @@ export struct TodoListScreen {
         else if (this.model.page === 'detail' && this.model.current()) { this.detail(this.model.current()!) }
         else if (this.model.page === 'editor') { this.edit() }
         else if (this.model.page === 'read' && this.model.current()) { this.read(this.model.current()!) }
-        else if (this.model.page === 'members' && this.model.current()) { this.members(this.model.current()!) }
+        else if (this.model.page === 'members' && this.model.current()) {
+          ForEach([this.model.current()!], (todo: Todo) => { this.members(todo) },
+            (todo: Todo) => JSON.stringify(todo))
+        }
+        else if (this.model.page === 'member-profile') { this.memberProfile() }
         else if (this.model.page === 'account') {
           this.backbar('账号')
           this.avatar(this.model.profile?.avatar ?? null)

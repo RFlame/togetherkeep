@@ -24,7 +24,8 @@ hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-dae
 
 - 在 Todo 详情选择「编辑标题」。编辑使用与事项相同的协作锁。保存或取消会释放锁，断线后锁自动过期，草稿保留在本机。删除入口分别显示给 Todo 和事项的创建者。创建者不明的历史事项没有单独删除入口。
 - 从面板的「账号」查看个人资料，或选择「编辑个人资料」修改姓名、头像和性别。头像接受不超过 256 KiB 的 JPEG 或 PNG，登录继续使用原用户名。
-- 运行联测前，将 `TOGETHERKEEP_SERVICE` 设为待测后端提交中的 `service/server.py`，将 `DEVECO_SDK_HOME` 设为 DevEco 的 SDK 目录。Todo 联测运行 `node --test TogetherKeepHarmony/tests/title-lease.test.cjs`。个人资料联测另设 `TOGETHERKEEP_PROFILE_TEST=1`，运行 `node --test --test-name-pattern="profile edits" TogetherKeepHarmony/tests/title-lease.test.cjs`。可用 `PYTHON` 指定 Python 路径。
+- 在 Todo 的「成员」中点协作者姓名，可查看对方的姓名、头像及性别。资料页按当前共同 Todo 刷新，最后一个共同 Todo 解除后会清除显示。
+- 运行联测前，将 `TOGETHERKEEP_SERVICE` 设为待测后端提交中的 `service/server.py`，将 `DEVECO_SDK_HOME` 设为 DevEco 的 SDK 目录。Todo 联测运行 `node --test TogetherKeepHarmony/tests/title-lease.test.cjs`。个人资料及成员资料联测另设 `TOGETHERKEEP_PROFILE_TEST=1`，运行 `node --test --test-name-pattern="profile" TogetherKeepHarmony/tests/title-lease.test.cjs`。可用 `PYTHON` 指定 Python 路径。
 
 ## 记录与协作
 

@@ -17,6 +17,9 @@ export class TodoListModel {
   @Trace profileName: string = ''
   @Trace profileAvatar: string | null = null
   @Trace profileGender: Gender = null
+  @Trace memberProfile: Profile | undefined = undefined
+  @Trace memberProfileError: string = ''
+  @Trace memberProfileLoading: boolean = false
   @Trace online: boolean = false
   @Trace busy: boolean = false
   @Trace error: string = ''
@@ -33,6 +36,8 @@ export class TodoListModel {
   private revision: number = 0
   private cacheJSON: string = ''
   private pendingCreation: TodoCreation | undefined = undefined
+  private memberId: string = ''
+  private memberProfileRequest: number = 0
 
   constructor(repository: TodoRepository) {
     this.repo = repository
@@ -54,6 +59,7 @@ export class TodoListModel {
   private path(id: string, action: string): string { return '/todos/' + encodeURIComponent(id) + '/' + action }
   current(): Todo | undefined { return this.todos.find((t: Todo) => t.id === this.selected) }
   owner(t: Todo): boolean { return this.canDelete(t.ownerId) }
+  isSelf(user: User): boolean { return user.id === this.repo.session?.user.id }
   blocked(t: Todo): boolean { return t.lock !== null && !t.lock.mine }
   rows(): Todo[] {
     return this.todos.filter((t: Todo) => this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
@@ -72,12 +78,14 @@ export class TodoListModel {
   }
   navigate(page: string): void {
     if (this.busy) return
+    if (this.page === 'member-profile') this.leaveMemberProfile()
     this.page = page
     this.error = ''
     this.code = ''
   }
   open(id: string): void {
     if (this.busy) return
+    if (this.page === 'member-profile') this.leaveMemberProfile()
     this.selected = id
     this.page = 'detail'
     this.error = ''
@@ -88,8 +96,10 @@ export class TodoListModel {
     if (this.timer >= 0) clearInterval(this.timer)
     this.timer = -1
     if (value) {
-      this.tick()
       this.timer = setInterval(() => this.tick(), 2000)
+      this.tick()
+    } else {
+      this.clearMemberProfile()
     }
   }
   private report(e: Error): void {
@@ -103,6 +113,7 @@ export class TodoListModel {
   private clearSession(): void {
     this.revision++
     this.pendingCreation = undefined
+    this.leaveMemberProfile()
     this.repo.forgetSession()
     this.profile = undefined
     this.clearProfileDraft()
@@ -141,12 +152,25 @@ export class TodoListModel {
         this.draft = undefined
         this.editingText = ''
         this.conflict = ''
-        this.page = 'board'
-        this.error = '此 Todo 已删除或无法访问'
+        if (this.page !== 'member-profile') {
+          this.page = 'board'
+          this.error = '此 Todo 已删除或无法访问'
+        }
+      }
+      if (this.page === 'member-profile') {
+        // A fresh snapshot can revoke access while a previously authorized reply is in flight.
+        const shared = snapshot.todos.some((todo: Todo) =>
+          todo.members.some((user: User) => user.id === this.memberId))
+        if (!shared) {
+          this.clearMemberProfile('资料不存在')
+        } else if (this.timer >= 0 && !this.memberProfile && !this.memberProfileError && !this.memberProfileLoading) {
+          this.loadMemberProfile()
+        }
       }
     } catch (e) {
       if (revision !== this.revision) return
       this.online = false
+      if (this.page === 'member-profile') this.clearMemberProfile('无法读取资料，请重试')
       if ((e as ServiceError).status === 401) this.report(e as Error)
     }
   }
@@ -194,6 +218,43 @@ export class TodoListModel {
     await this.run(async () => {
       this.applyProfile((await this.repo.getProfile()).user)
     })
+  }
+  async openMemberProfile(user: User): Promise<void> {
+    if (this.busy || !this.repo.session || this.isSelf(user)) return
+    this.navigate('member-profile')
+    this.memberId = user.id
+    await this.loadMemberProfile()
+  }
+  private clearMemberProfile(message: string = ''): void {
+    this.memberProfileRequest++
+    this.memberProfile = undefined
+    this.memberProfileError = message
+    this.memberProfileLoading = false
+  }
+  private leaveMemberProfile(): void {
+    this.clearMemberProfile()
+    this.memberId = ''
+  }
+  async loadMemberProfile(): Promise<void> {
+    const session = this.repo.session
+    const userId = this.memberId
+    if (this.page !== 'member-profile' || !session || !userId || this.memberProfileLoading) return
+    const request = ++this.memberProfileRequest
+    this.memberProfileLoading = true
+    this.memberProfileError = ''
+    try {
+      const result = await this.repo.getMemberProfile(userId)
+      if (request !== this.memberProfileRequest || session !== this.repo.session) return
+      if (result.user.id !== userId) throw new Error('资料与所选成员不匹配')
+      this.memberProfile = result.user
+    } catch (e) {
+      if (request !== this.memberProfileRequest || session !== this.repo.session) return
+      const error = e as Error
+      this.clearMemberProfile(error.message || '无法读取资料，请重试')
+      if ((e as ServiceError).status === 401) this.report(e as Error)
+    } finally {
+      if (request === this.memberProfileRequest) this.memberProfileLoading = false
+    }
   }
   private applyProfile(profile: Profile): void {
     if (profile.id !== this.repo.session?.user.id) throw new Error('资料与当前账号不匹配')
@@ -490,6 +551,7 @@ export class TodoListModel {
   back(): boolean {
     if (this.busy) return true
     if (this.page === 'profile') { this.cancelProfile(); return true }
+    if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }
     if (this.page === 'editor') { this.leaveDraft(false); return true }
     if (this.page === 'read' || this.page === 'members') { this.navigate('detail'); return true }
     if (this.page === 'auth' || this.page === 'board') return false

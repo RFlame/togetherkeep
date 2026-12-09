@@ -6,6 +6,7 @@ const { mkdtempSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
 const { createInterface } = require('node:readline')
+const { setTimeout: delay } = require('node:timers/promises')
 const test = require('node:test')
 
 const sdk = process.env.DEVECO_SDK_HOME || '/Applications/DevEco-Studio.app/Contents/sdk'
@@ -77,6 +78,7 @@ async function setup(t) {
       discardDraft: (id, title = false) => drafts.delete(id + ':' + title),
       forgetSession: () => { repo.session = undefined },
       getProfile: () => repo.post('/me'),
+      getMemberProfile: (id) => repo.post('/users/' + encodeURIComponent(id) + '/profile'),
       updateProfile: (update) => repo.post('/me', update, 'PATCH'),
       async post(route, body, method = body === undefined ? 'GET' : 'POST') {
         if (body !== undefined) posts.push({ route, body: structuredClone(body) })
@@ -268,4 +270,115 @@ test('profile edits are committed only on success and survive login', profileInt
   const relogged = new TodoListModel(repo)
   await relogged.openAccount()
   assert.deepEqual(relogged.profile, updated)
+})
+
+test('profile replies are ignored after switching members, logging out, or losing the last relationship', async () => {
+  const member = { id: 'peer', name: 'Peer' }
+  const other = { id: 'other', name: 'Other' }
+  const user = { id: 'owner', name: 'Owner' }
+  const todo = { id: 'todo', title: 'Shared', ownerId: user.id, members: [user, member, other], items: [], lock: null }
+  const requests = new Map()
+  let todos = [todo]
+  const repo = {
+    session: { token: 'first', user },
+    viewMode: () => 'cards',
+    loadCache: () => [todo],
+    storeCache: () => {},
+    forgetSession: () => { repo.session = undefined },
+    post: async () => ({}),
+    getState: async () => ({ user, todos }),
+    getMemberProfile: (id) => new Promise((resolve) => requests.set(id, resolve))
+  }
+  const result = (member) => ({ user: { ...member, avatar: null, gender: null } })
+  const model = new TodoListModel(repo)
+  model.navigate('members')
+  const stale = model.openMemberProfile(member)
+  const latest = model.openMemberProfile(other)
+  requests.get(other.id)(result(other))
+  await latest
+  requests.get(member.id)(result(member))
+  await stale
+  assert.equal(model.memberProfile.id, other.id)
+
+  const beforeLogout = model.loadMemberProfile()
+  await model.logout()
+  repo.session = { token: 'second', user: other }
+  requests.get(other.id)(result(other))
+  await beforeLogout
+  assert.equal(model.memberProfile, undefined)
+
+  const viewer = new TodoListModel(repo)
+  viewer.navigate('members')
+  const authorizedBeforeRevocation = viewer.openMemberProfile(member)
+  todos = []
+  await viewer.refresh()
+  assert.equal(viewer.memberProfileError, '资料不存在')
+  requests.get(member.id)(result(member))
+  await authorizedBeforeRevocation
+  assert.equal(viewer.memberProfile, undefined)
+  assert.equal(viewer.memberProfileError, '资料不存在')
+})
+
+test('collaborator profile observes live shared Todos and rejects writes', profileIntegration, async (t) => {
+  const { owner, peer, id, route } = await setup(t)
+  const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRNgAAAAASUVORK5CYII='
+  const member = owner.repo.session.user
+  const profile = { id: member.id, name: 'Owner display name', avatar, gender: 'other' }
+  await owner.repo.updateProfile({ name: profile.name, avatar, gender: profile.gender })
+  await peer.model.openMemberProfile(member)
+  assert.deepEqual(peer.model.memberProfile, profile)
+  const updated = { ...profile, gender: null }
+  await owner.repo.updateProfile({ gender: null })
+  await peer.model.loadMemberProfile()
+  assert.deepEqual(peer.model.memberProfile, updated)
+
+  const endpoint = owner.repo.endpoint
+  const path = '/users/' + member.id + '/profile'
+  const token = peer.repo.session.token
+  async function check(path, token, status, method = 'GET') {
+    const response = await fetch(endpoint + path, {
+      method,
+      headers: token ? { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } : {},
+      body: method === 'GET' ? undefined : JSON.stringify({ name: 'Forbidden' })
+    })
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    const data = await response.json()
+    if (status === 404 && method === 'GET') assert.deepEqual(data, { error: '资料不存在' })
+    if (status === 401) assert.deepEqual(data, { error: '请重新登录' })
+  }
+  await check(path, token, 200)
+  await check(path, '', 401)
+  await check(path, 'invalid-token', 401)
+  await check('/users/' + randomUUID() + '/profile', token, 404)
+  await check(path, token, 404, 'PATCH')
+  await check(path, token, 404, 'POST')
+  assert.deepEqual((await owner.repo.getProfile()).user, updated)
+
+  await owner.model.createOrJoin('Still shared', false)
+  const secondId = owner.model.current().id
+  await owner.model.invite()
+  await peer.repo.post('/join', { code: owner.model.code })
+  await owner.repo.post(route + 'remove-member', { userId: peer.repo.session.user.id })
+  assert.equal(peer.model.selected, id)
+  await peer.model.refresh()
+  assert.equal(peer.model.page, 'member-profile')
+  await peer.model.loadMemberProfile()
+  assert.deepEqual(peer.model.memberProfile, updated)
+
+  await owner.repo.post('/todos/' + secondId + '/remove-member', { userId: peer.repo.session.user.id })
+  peer.model.foreground(true)
+  t.after(() => peer.model.foreground(false))
+  const deadline = Date.now() + 3000
+  while (peer.model.memberProfile && Date.now() < deadline) await delay(25)
+  assert.equal(peer.model.memberProfile, undefined)
+  assert.equal(peer.model.memberProfileError, '资料不存在')
+  peer.model.foreground(false)
+  await peer.model.loadMemberProfile()
+  assert.equal(peer.model.memberProfileError, '资料不存在')
+  await check(path, token, 404)
+  await peer.repo.post('/logout', {})
+  await peer.model.loadMemberProfile()
+  assert.equal(peer.model.page, 'auth')
+  assert.equal(peer.model.memberProfile, undefined)
 })

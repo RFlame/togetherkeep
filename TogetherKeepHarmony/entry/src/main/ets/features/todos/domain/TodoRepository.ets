@@ -43,6 +43,7 @@ export interface TodoRepository {
   forgetSession(): void
   getState(): Promise<Snapshot>
   getProfile(): Promise<ProfileReply>
+  getMemberProfile(userId: string): Promise<ProfileReply>
   updateProfile(update: ProfileUpdate): Promise<ProfileReply>
   post<T>(path: string, body: Payload): Promise<T>
   loadCache(): Todo[]

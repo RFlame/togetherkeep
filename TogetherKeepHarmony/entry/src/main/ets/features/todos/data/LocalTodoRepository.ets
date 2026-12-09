@@ -81,6 +81,9 @@ export class LocalTodoRepository implements TodoRepository {
   }
   getState(): Promise<Snapshot> { return this.request<Snapshot>('/state', http.RequestMethod.GET) }
   getProfile(): Promise<ProfileReply> { return this.request<ProfileReply>('/me', http.RequestMethod.GET) }
+  getMemberProfile(userId: string): Promise<ProfileReply> {
+    return this.request<ProfileReply>('/users/' + encodeURIComponent(userId) + '/profile', http.RequestMethod.GET)
+  }
   updateProfile(update: ProfileUpdate): Promise<ProfileReply> {
     return this.request<ProfileReply>('/me', http.RequestMethod.PATCH, JSON.stringify(update))
   }
