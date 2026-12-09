@@ -178,7 +178,7 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: ownerName)
         try require(card.waitForExistence(timeout: 10), "The owner should see the invited board")
         card.tap()
-        let membersButton = app.buttons["邀请协作"]
+        let membersButton = app.buttons["成员 · 1"]
         try require(membersButton.waitForExistence(timeout: 5), "The owner should be able to open the member list")
         membersButton.tap()
         try require(app.buttons["再次邀请"].waitForExistence(timeout: 8), "A declined invitation should offer a retry")
@@ -340,7 +340,11 @@ final class CollaborationTests: XCTestCase {
         try require(guestRow.isHittable, "The collaborator row should be tappable, not hidden behind the sheet")
         screenshot("v1-b2-invite-picker")
         guestRow.tap()
-        app.buttons["完成"].tap()
+        let pickerDone = app.buttons["完成 · 1 人"]
+        try require(pickerDone.waitForExistence(timeout: 5),
+                    "The picker footer should count the selected invitees live")
+        screenshot("v1-b2-picker-selected-count")
+        pickerDone.tap()
 
         let chip = app.buttons["移除 " + guestName]
         try require(chip.waitForExistence(timeout: 8), "The selected invitee should appear as a removable chip")
@@ -355,7 +359,11 @@ final class CollaborationTests: XCTestCase {
         try require(card.waitForExistence(timeout: 10), "The new board should appear on the board")
         card.tap()
         try require(app.navigationBars[title].waitForExistence(timeout: 8), "The new board detail should open")
-        app.buttons["邀请协作"].tap()
+        let memberButton = app.buttons["成员 · 1"]
+        try require(memberButton.waitForExistence(timeout: 8),
+                    "The detail should show 成员 · 1 even while the only invitee is pending")
+        screenshot("v1-b2-detail-member-count")
+        memberButton.tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
         try require(app.staticTexts["待确认"].waitForExistence(timeout: 8),
                     "The member list should show the pending invitation")

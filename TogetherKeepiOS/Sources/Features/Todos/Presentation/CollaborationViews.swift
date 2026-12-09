@@ -178,7 +178,14 @@ struct RecentCollaboratorPicker: View {
         }
         .navigationTitle("选择协作人")
         .searchable(text: $search, prompt: "按名字搜索")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                // UI v1.1: the create picker's footer counts the chosen people
+                // and updates as rows are toggled. The member-invite picker
+                // sends immediately, so there is no selection to count there.
+                Button(todoId == nil ? "完成 · \(selected.count) 人" : "完成") { dismiss() }
+            }
+        }
         .task(id: attempt) {
             loading = true
             failed = false
