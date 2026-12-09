@@ -1,0 +1,28 @@
+# TogetherKeep 共享契约
+
+[服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。这里维护可以用真实实现验证的跨端样例。目前覆盖三端登录后同步清单的 `GET /state` 成功响应。
+
+- [当前响应样例](state/example.json)包含一个用户、一个 Todo 和一条多行事项。ID 是不透明字符串。示例状态未持有编辑锁，`lock` 为 `null`。
+- [服务测试](../tests/test_collaboration.py)启动临时 HTTP 服务和 SQLite 数据库，创建样例数据并对照响应中的字段、JSON 类型和值。现有协作测试另行验证编辑锁及旧数据库迁移。
+- [iOS 解码测试](state/StateContractTests.swift)使用应用现有的 `BoardState` 模型读取同一份样例，也验证未知字段、`createdAt` 缺失和 `null`。Android 的 JSON 转换在 [AndroidTodoRepository.kt](../TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/data/AndroidTodoRepository.kt)，HarmonyOS 的响应类型与读取逻辑在 [TodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/TodoRepository.ets) 和 [LocalTodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/data/LocalTodoRepository.ets)。Android 的 CI 验证编译，HarmonyOS 需按端侧说明构建。当前样例没有 Android 或 HarmonyOS 运行时解码测试。
+
+## 兼容性与维护
+
+在当前响应中保留样例字段的名称、JSON 类型和含义。允许服务增加字段，消费者应忽略不识别的字段。Todo 和事项的 `createdAt` 由服务以 Unix 毫秒整数返回，迁移记录的值可以为 `null`。面向旧服务的客户端还需接受该字段缺失，并按创建时间未知处理。ID 比较使用原字符串。涉及破坏性字段变更时，先决定如何让新旧服务和客户端并行工作，再调整现有字段的使用方式。
+
+修改 `/state` 时，以服务行为和三个消费者为准，在同一个变更中维护样例、行为测试和受影响的客户端。更新服务其他路由时维护[现有接口说明](../service/README.md#数据和请求)与对应服务测试。
+
+在仓库根目录运行服务测试。
+
+```sh
+python3 -m unittest discover -s tests -p 'test_collaboration.py' -v
+```
+
+在 macOS 上用 Xcode 工具链验证共享样例的解码，无需启动模拟器。
+
+```sh
+swiftc -parse-as-library \
+  TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+  contracts/state/StateContractTests.swift -o /tmp/togetherkeep-state-tests
+/tmp/togetherkeep-state-tests contracts/state/example.json
+```
