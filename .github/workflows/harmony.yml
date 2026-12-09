@@ -1,0 +1,72 @@
+name: HarmonyOS validation
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    if: vars.HARMONY_RUNNER_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      selected: ${{ steps.paths.outputs.harmony }}
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the push
+        if: github.event_name == 'push'
+        id: paths
+        env:
+          # Every new PR head needs evidence for all accumulated branch changes.
+          IMPACT_BRANCH_BASE: ${{ github.ref_name != github.event.repository.default_branch && format('origin/{0}', github.event.repository.default_branch) || '' }}
+        run: python3 .github/ci/impact.py
+
+  build:
+    name: HarmonyOS debug build
+    needs: impact
+    if: github.event_name == 'workflow_dispatch' || needs.impact.outputs.selected == 'true'
+    runs-on: [self-hosted, harmony, Windows]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Add Git Bash to the service PATH
+        shell: cmd
+        run: |
+          @echo off
+          for /f "delims=" %%G in ('where git.exe') do (
+            for %%B in ("%%~dpG..\bin") do (
+              if exist "%%~fB\bash.exe" (
+                >> "%GITHUB_PATH%" echo %%~fB
+                exit /b 0
+              )
+            )
+          )
+          echo Git Bash was not found next to a Git installation.
+          exit /b 1
+      - name: Assemble debug HAP
+        id: hap
+        shell: bash
+        run: bash .github/ci/build-harmony.sh 2>&1 | tee "$RUNNER_TEMP/harmony-build.log"
+      - name: Summarize build failure
+        if: failure() && steps.hap.outcome == 'failure'
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/harmony-build.log"
+          if [[ -f "$log" ]]; then
+            {
+              echo '### HarmonyOS build log (last 60 lines)'
+              echo '<pre>'
+              tail -n 60 "$log" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+              echo '</pre>'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
