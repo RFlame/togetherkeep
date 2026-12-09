@@ -162,9 +162,16 @@ jobs:
             config="$ANDROID_AVD_HOME/validation.avd/config.ini"
             sed -i '/^disk\.dataPartition\.size=/d' "$config"
             echo 'disk.dataPartition.size=6G' >> "$config"
+            sed -i '/^hw\.ramSize=/d' "$config"
+            echo 'hw.ramSize=4096' >> "$config"
+            sed -i '/^vm\.heapSize=/d' "$config"
+            echo 'vm.heapSize=512' >> "$config"
             "$emulator" -list-avds | tee "$evidence/avd-list.txt"
             grep -Fxq validation "$evidence/avd-list.txt"
-            "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot > "$evidence/emulator.log" 2>&1 &
+            # SwANGLE (ANGLE over SwiftShader) is the supported headless GPU
+            # backend on the API 37 images; the legacy swiftshader mode leaves
+            # the launcher/system UI crashing right after boot.
+            "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swangle -noaudio -no-boot-anim -no-snapshot -no-metrics -camera-back none -camera-front none > "$evidence/emulator.log" 2>&1 &
             avd_pid=$!
             trap cleanup EXIT
             for i in {1..120}; do

@@ -38,14 +38,40 @@ class Device:
         self.evidence = evidence
 
     def run(self, *args):
-        return subprocess.check_output([*self.command, *args], timeout=35)
+        try:
+            return subprocess.check_output([*self.command, *args], timeout=35, stderr=subprocess.STDOUT)
+        except subprocess.CalledProcessError as error:
+            output = (error.output or b"").decode("utf-8", "replace").strip()
+            raise AssertionError(f"adb {' '.join(args)} failed: {output}") from error
 
     def launch(self):
-        self.run("shell", "am", "start", "-W", "-n", ACTIVITY)
+        # System UI may still be settling right after boot; retry the cold start
+        # and keep the am output in the failure message when it never works.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "am", "start", "-W", "-n", ACTIVITY)
+                return
+            except AssertionError as error:
+                last = error
+                time.sleep(2)
+        raise AssertionError(f"Android activity did not start: {last}")
 
     def nodes(self):
-        self.run("shell", "uiautomator", "dump", "/sdcard/togetherkeep-test.xml")
-        return list(ET.fromstring(self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml")).iter("node"))
+        # uiautomator can return "null root node" while a window transition is
+        # in flight; retry briefly instead of failing on that transient state.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "uiautomator", "dump", "/sdcard/togetherkeep-test.xml")
+                raw = self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml").decode("utf-8", "replace")
+                if "<hierarchy" in raw:
+                    return list(ET.fromstring(raw).iter("node"))
+                last = raw.strip()[:200]
+            except (AssertionError, ET.ParseError) as error:
+                last = error
+            time.sleep(0.5)
+        raise AssertionError(f"Android UI hierarchy unavailable: {last}")
 
     @staticmethod
     def bounds(node):
