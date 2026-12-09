@@ -326,8 +326,18 @@ final class CollaborationTests: XCTestCase {
 
         app.buttons["选择协作人"].tap()
         try require(app.navigationBars["选择协作人"].waitForExistence(timeout: 8), "The collaborator picker should open")
-        let guestRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", guestName)).firstMatch
+        // Scope the row lookup to the picker: the board card behind the sheet
+        // also mentions the invitee in its spoken collaboration label.
+        let guestRowInCell = app.cells.containing(.staticText, identifier: guestName).firstMatch
+        let guestRow: XCUIElement
+        if guestRowInCell.waitForExistence(timeout: 5) {
+            guestRow = guestRowInCell
+        } else {
+            let candidates = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", guestName))
+            guestRow = candidates.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? candidates.firstMatch
+        }
         try require(guestRow.waitForExistence(timeout: 10), "A recent collaborator should be selectable")
+        try require(guestRow.isHittable, "The collaborator row should be tappable, not hidden behind the sheet")
         screenshot("v1-b2-invite-picker")
         guestRow.tap()
         app.buttons["完成"].tap()
