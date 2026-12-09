@@ -229,18 +229,23 @@ final class CollaborationTests: XCTestCase {
         XCTAssertEqual(Set(ownerMembers.compactMap { $0["avatarUrl"] as? String }).count, 2,
                        "Both accepted members should expose their avatar URLs")
 
-        card.press(forDuration: 0.65)
+        // The list row carries the long-press actions directly; the card's
+        // navigation link is a child of the context-menu container.
+        app.buttons["列表"].tap()
+        let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
+        try require(row.waitForExistence(timeout: 8), "The shared board should appear in list mode")
+        row.press(forDuration: 1.0)
         try require(app.buttons["删除"].waitForExistence(timeout: 5), "The creator should see the destructive action")
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("v1-r3-owner-context-menu")
         let archive = app.buttons.matching(identifier: "归档").allElementsBoundByIndex.last
         try XCTUnwrap(archive).tap()
-        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         await fulfillment(of: [hidden], timeout: 8)
         app.buttons["归档"].tap()
-        try require(card.waitForExistence(timeout: 8), "The archived board should move to the archive tab")
+        try require(row.waitForExistence(timeout: 8), "The archived board should move to the archive tab")
         screenshot("v1-r3-owner-archived-tab")
-        card.tap()
+        row.tap()
         try require(app.buttons["取消归档"].waitForExistence(timeout: 8), "The archived detail should offer restoration")
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "已归档")).firstMatch.exists)
@@ -249,13 +254,13 @@ final class CollaborationTests: XCTestCase {
         try logout(app)
 
         try login(app, username: guestName)
-        try require(card.waitForExistence(timeout: 8), "The owner's archive should leave the guest's board visible")
+        try require(row.waitForExistence(timeout: 8), "The owner's archive should leave the guest's board visible")
         app.buttons["归档"].tap()
         XCTAssertTrue(app.staticTexts["暂无归档的 Todo"].waitForExistence(timeout: 8))
         screenshot("v1-r3-guest-archive-empty-personal")
         app.buttons["全部"].tap()
-        try require(card.waitForExistence(timeout: 8), "The guest should return to the shared board")
-        card.press(forDuration: 0.65)
+        try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
+        row.press(forDuration: 1.0)
         // The filter picker also exposes "协作"; the context-menu action is last.
         let collaborate = app.buttons.matching(identifier: "协作").allElementsBoundByIndex.last
         try require(collaborate?.waitForExistence(timeout: 5) ?? false,
@@ -265,6 +270,8 @@ final class CollaborationTests: XCTestCase {
         try XCTUnwrap(collaborate).tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
         app.buttons["完成"].tap()
+        app.buttons["卡片"].tap()
+        try require(card.waitForExistence(timeout: 8), "The guest should return to card mode")
         let check = app.buttons["完成 Available upon acceptance"]
         try require(check.waitForExistence(timeout: 5), "The guest should retain permission to update the board")
         check.tap()
@@ -274,6 +281,7 @@ final class CollaborationTests: XCTestCase {
         try logout(app)
 
         try login(app, username: ownerName)
+        app.buttons["卡片"].tap()
         app.buttons["归档"].tap()
         try require(card.waitForExistence(timeout: 8), "The owner's archive should still hold the board")
         card.tap()
@@ -604,9 +612,28 @@ final class CollaborationTests: XCTestCase {
 
     @MainActor
     private func logout(_ app: XCUIApplication) throws {
-        try openAccountMenu(app)
-        app.buttons["退出登录"].tap()
-        try require(app.textFields["用户名"].waitForExistence(timeout: 8), "The login screen should return")
+        let signOut = app.buttons["退出登录"]
+        for attempt in 0..<3 {
+            if attempt > 0, signOut.exists {
+                // Dismiss a menu that swallowed the previous tap so the retry
+                // starts from a freshly presented menu.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.58)).tap()
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            if !signOut.exists {
+                try openAccountMenu(app)
+            }
+            guard signOut.waitForExistence(timeout: 5) else { break }
+            // The toolbar menu can swallow the first synthesized tap while it is
+            // settling after the previous sheet; tap by coordinate and retry.
+            Thread.sleep(forTimeInterval: 0.3)
+            signOut.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if app.textFields["用户名"].waitForExistence(timeout: 8) { return }
+            dismissSavePasswordPrompt(app, timeout: 2)
+        }
+        screenshot("logout-failure")
+        XCTFail("The login screen should return. UI hierarchy:\n\(app.debugDescription)")
+        throw SmokeError.missingUI
     }
 
     @MainActor
