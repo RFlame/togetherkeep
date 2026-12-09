@@ -156,7 +156,10 @@ jobs:
               kill "$avd_pid" 2>/dev/null || true
               wait "$avd_pid" 2>/dev/null || true
             }
-            avdmanager create avd --force --name validation --package "$AVD_IMAGE" --device pixel_5 <<< no
+            avdmanager create avd --force --name validation --package "$AVD_IMAGE" --device pixel_5 --path "$ANDROID_AVD_HOME/validation.avd" <<< no
+            config="$ANDROID_AVD_HOME/validation.avd/config.ini"
+            sed -i '/^disk\.dataPartition\.size=/d' "$config"
+            echo 'disk.dataPartition.size=6G' >> "$config"
             "$emulator" -list-avds | tee "$evidence/avd-list.txt"
             grep -Fxq validation "$evidence/avd-list.txt"
             "$emulator" -avd validation -port 5554 -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot > "$evidence/emulator.log" 2>&1 &
@@ -178,10 +181,18 @@ jobs:
             } | tee "$evidence/device.txt"
             "$adb" shell input keyevent KEYCODE_WAKEUP
             "$adb" shell wm dismiss-keyguard
+            for i in {1..30}; do
+              unlocked="$("$adb" shell cmd user is-user-unlocked 0 | tr -d '\r')"
+              available="$("$adb" shell df -k /data | awk 'NR == 2 {print $4}')"
+              if [[ "$unlocked" == true && "${available:-0}" -ge 1048576 ]]; then break; fi
+              sleep 2
+            done
+            "$adb" shell df -h /data | tee "$evidence/avd-storage.txt"
+            [[ "$unlocked" == true && "${available:-0}" -ge 1048576 ]]
             "$adb" shell settings put global window_animation_scale 0
             "$adb" shell settings put global transition_animation_scale 0
             "$adb" shell settings put global animator_duration_scale 0
-            "$adb" install "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" | tee "$evidence/todo/install.txt"
+            "$adb" install "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" 2>&1 | tee "$evidence/todo/install.txt"
             "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
             local todo_status=0 profile_status=0
             python3 -u "$work/todo-server.py" --port 18787 --db "$work/todo.sqlite" > "$evidence/todo/server.log" 2>&1 &
