@@ -37,7 +37,7 @@ const item = (id, done) => ({ id, done, text: id, version: 1 })
 const todo = (id, items, members = [owner]) => ({ id, items, members, ownerId: owner.id, title: id, lock: null })
 const ids = (entries) => entries.map(({ id }) => id)
 
-function setup(todos) {
+function setup(todos, incoming = []) {
   const server = structuredClone(todos)
   const posts = []
   const writes = []
@@ -46,7 +46,8 @@ function setup(todos) {
     session: { user: owner },
     viewMode: () => 'cards',
     loadCache: () => structuredClone(server),
-    getState: async () => ({ user: owner, todos: structuredClone(server) }),
+    getState: async () => ({ user: owner, todos: structuredClone(server),
+      incomingInvitations: structuredClone(incoming) }),
     storeCache: (snapshot) => writes.push(structuredClone(snapshot)),
     draft: () => undefined,
     storeDraft: () => {},
@@ -159,6 +160,16 @@ test('full invitation acceptance leaves the same invitation available for retry'
   assert.equal(model.filter, '协作')
   assert.deepEqual(model.incoming, [])
   assert.deepEqual(ids(model.rows()), ['new'])
+})
+
+test('the pending invitation count source keeps unexpired invitations only', async () => {
+  const now = Date.now()
+  const live = { id: 'live', todo: { id: 'shared', title: 'Shared' }, inviter: collaborator,
+    createdAt: now, expiresAt: now + 60000 }
+  const expired = { ...live, id: 'expired', createdAt: now - 120000, expiresAt: now - 1000 }
+  const { model } = setup([todo('shared', [item('one', false)])], [live, expired])
+  await model.check(model.todos[0], model.todos[0].items[0])
+  assert.deepEqual(ids(model.incoming), ['live'])
 })
 
 test('member invitation handles a full response and prevents a request when the snapshot is full', async () => {

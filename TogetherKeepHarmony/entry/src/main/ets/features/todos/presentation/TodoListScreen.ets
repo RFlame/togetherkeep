@@ -10,6 +10,7 @@ import { loadAvatarImage } from './AvatarImage'
 import { CollaborationLine, MemberAvatar } from './CollaborationLine'
 
 const WATERFALL_GAP = 10
+const TODO_MENU_HINT = '长按打开菜单'
 
 function creationTime(createdAt: number | null | undefined): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
@@ -248,6 +249,7 @@ export struct TodoListScreen {
         this.small(creationTime(todo.createdAt))
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
       .onClick(() => { this.model.open(todo.id) })
+      .accessibilityDescription(TODO_MENU_HINT)
       ForEach(this.model.previewItems(todo), (record: Item) => {
         Divider().color($r('app.color.line'))
         this.check(todo, record, true)
@@ -273,6 +275,7 @@ export struct TodoListScreen {
       this.small(this.model.progress(todo) + ' ›')
     }.padding(14).width('100%').backgroundColor($r('app.color.panel')).borderRadius(12)
     .onClick(() => { this.model.open(todo.id) })
+    .accessibilityDescription(TODO_MENU_HINT)
     .bindContextMenu(this.todoMenu(todo), ResponseType.LongPress, {
       preview: MenuPreviewMode.IMAGE, previewBorderRadius: 12, onAppear: () => { this.menuFeedback() }
     })
@@ -363,7 +366,7 @@ export struct TodoListScreen {
     Row() {
       this.action('‹ 面板', () => { this.model.back() })
       Blank()
-      this.action(todo.members.length > 1 ? '成员' : '邀请协作', () => { this.model.navigate('members') })
+      this.action('成员 · ' + todo.members.length, () => { this.model.navigate('members') })
     }.width('100%')
     this.heading(todo.title)
     if (todo.archivedByMe) {
@@ -597,7 +600,7 @@ export struct TodoListScreen {
       }.width('100%').padding(8).backgroundColor($r('app.color.panel')).borderRadius(12)
     }, (user: RecentCollaborator) => JSON.stringify(user))
     if (this.model.page === 'choose-people') {
-      this.action('完成', () => { this.model.navigate('create') }, true)
+      this.action(() => '完成 · ' + this.model.invitees.length + ' 人', () => { this.model.navigate('create') }, true)
     }
   }
 
@@ -614,6 +617,20 @@ export struct TodoListScreen {
       this.small('正在读取成员资料')
     }
     this.action('刷新资料', () => { this.model.loadMemberProfile() }, false, () => !this.model.memberProfileLoading)
+  }
+
+  @Builder
+  invitationInboxEntry() {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 8 }) {
+        Text('协作邀请').layoutWeight(1).fontSize(14).fontColor($r('app.color.collaboration_accent'))
+        if (this.model.incoming.length > 0) {
+          Text(this.model.incoming.length.toString()).fontSize(13).fontColor($r('app.color.collaboration_accent'))
+        }
+      }.width('100%')
+    }.width('100%').height(44).padding({ left: 12, right: 12 })
+    .backgroundColor($r('app.color.panel')).border({ width: 1, color: $r('app.color.line'), radius: 10 })
+    .enabled(!this.model.busy).onClick(() => { this.model.navigate('invitations') })
   }
 
   @Builder
@@ -638,7 +655,7 @@ export struct TodoListScreen {
         else if (this.model.page === 'member-profile') { this.memberProfile() }
         else if (this.model.page === 'more') {
           this.backbar('更多')
-          this.action('协作邀请', () => { this.model.navigate('invitations') })
+          this.invitationInboxEntry()
           this.action('加入协作', () => { this.input = ''; this.model.navigate('join') })
           this.action('账号', () => { this.model.openAccount() })
         }
