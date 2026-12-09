@@ -123,10 +123,22 @@ def uses_collab_errors(method, path, body):
         return False
     if path == '/todos':
         return isinstance(body, dict) and 'invitees' in body
+    return is_collab_post_path(path)
+
+
+def is_collab_post_path(path):
+    """Collaborative POST paths whose errors carry `code`, decided without a parsed body."""
+    parts = path.strip('/').split('/')
+    if path == '/todos':
+        return True
     if len(parts) == 3:
         return ((parts[0] == 'todos' and parts[2] in ('invites', 'archive', 'unarchive')) or
                 (parts[0] == 'invites' and parts[2] in ('accept', 'decline')))
     return len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw'
+
+
+DEFAULT_CODES = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found',
+                 409: 'request_conflict', 413: 'request_too_large', 423: 'locked'}
 
 
 def profile_avatar(value):
@@ -165,6 +177,10 @@ class Database:
                     for column, definition in additions.items():
                         if column not in columns:
                             db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
+                # A rolled-back server can delete a Todo without touching the additive tables.
+                # Clean those orphans in the same idempotent startup transaction.
+                for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+                    db.execute(f'DELETE FROM {table} WHERE todo NOT IN (SELECT id FROM todos)')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -385,8 +401,10 @@ class AccountRequest:
             return self.respond_to_invite(parts[1], parts[2])
         if len(parts) == 5 and parts[0] == 'todos' and parts[2] == 'invites' and parts[4] == 'withdraw':
             self.member_todo(parts[1])
-            deleted = self.db.execute("DELETE FROM targeted_invites WHERE todo=? AND id=? AND status='pending' "
-                                      'AND expires_at>?', (parts[1], parts[3], self.now_ms))
+            # Withdrawing a pending invite works whether or not it has expired; only
+            # declined/accepted/missing invites are invisible to the creator.
+            deleted = self.db.execute("DELETE FROM targeted_invites WHERE todo=? AND id=? AND status='pending'",
+                                      (parts[1], parts[3]))
             if not deleted.rowcount:
                 raise missing_invite()
             return {}
@@ -531,9 +549,11 @@ class AccountRequest:
         if not self.is_member(tid, self.uid):
             self.require_member_slot(tid)
             self.add_member(tid)
-            self.db.execute("UPDATE targeted_invites SET status='accepted' WHERE todo=? AND invitee=? "
-                            "AND status='pending' AND expires_at>?", (tid, self.uid, self.now_ms))
             self.db.execute('DELETE FROM invitations WHERE code=?', (code,))
+        # Joining by link resolves any targeted invite for this invitee, including an
+        # expired pending row, so it no longer shows as expired to the creator.
+        self.db.execute("UPDATE targeted_invites SET status='accepted',responded_at=NULL "
+                        'WHERE todo=? AND invitee=?', (tid, self.uid))
         return {'id': tid}
 
     def require_writable(self, lease):
@@ -699,33 +719,57 @@ class Handler(BaseHTTPRequestHandler):
             status = 200
         except Problem as exc:
             status, response = exc.status, {'error': str(exc)}
-            if uses_collab_errors(self.command, path, body):
-                default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
-                                 409: 'request_conflict', 413: 'request_too_large'}
-                response.update(code=exc.code or default_codes[status], **exc.details)
+            # An oversized body is rejected before it is parsed, so the collaborative
+            # endpoint is identified by path and still gets its machine-readable code.
+            oversized_collab = (status == 413 and self.command == 'POST'
+                                and is_collab_post_path(path))
+            if uses_collab_errors(self.command, path, body) or oversized_collab:
+                code = exc.code or DEFAULT_CODES.get(status)
+                if code:
+                    response.update(code=code, **exc.details)
         except (ValueError, UnicodeError):
             status, response = 400, {'error': '请求格式无效'}
             if uses_collab_errors(self.command, path, body):
                 response['code'] = 'bad_request'
+        except sqlite3.IntegrityError as exc:
+            print('Database integrity:', exc, file=sys.stderr)
+            status, response = 409, {'error': '数据冲突，请重试'}
+            if uses_collab_errors(self.command, path, body):
+                response['code'] = 'request_conflict'
         except sqlite3.OperationalError as exc:
             print('Database operation:', exc, file=sys.stderr)
             status, response = 503, {'error': '数据服务暂不可用，请重试'}
             if uses_collab_errors(self.command, path, body):
                 response['code'] = 'service_unavailable'
         cache = 'no-store'
+        etag = None
         if isinstance(response, tuple):
             content_type, data = response
             cache = 'private, max-age=300'
+            etag = '"' + hashlib.sha256(data).hexdigest() + '"'
         else:
             content_type, data = 'application/json; charset=utf-8', json.dumps(response, ensure_ascii=False).encode()
+        if etag and self.if_none_match(etag):
+            # Conditional avatar request: no body, but keep the validator and cache policy.
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.send_header('Cache-Control', cache)
+            self.end_headers()
+            return
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', cache)
-        if isinstance(response, tuple):
-            self.send_header('ETag', '"' + hashlib.sha256(data).hexdigest() + '"')
+        if etag:
+            self.send_header('ETag', etag)
         self.end_headers()
         self.wfile.write(data)
+
+    def if_none_match(self, etag):
+        header = self.headers.get('If-None-Match', '')
+        candidates = [value.strip() for value in header.split(',') if value.strip()]
+        return '*' in candidates or etag in [
+            value[2:] if value.startswith('W/') else value for value in candidates]
 
     do_GET = handle_request
     do_POST = handle_request

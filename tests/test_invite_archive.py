@@ -6,10 +6,11 @@ import sqlite3
 import threading
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from test_collaboration import CollaborationFixture
-from server import Database, SCHEMA
+from server import Database, Problem, SCHEMA
 
 
 class InviteArchiveAPI(CollaborationFixture):
@@ -273,3 +274,115 @@ class InviteArchiveAPI(CollaborationFixture):
         self.assertTrue(self.snapshot(self.owner)['archivedByMe'])
         self.assertEqual(self.ok('/invites', token=self.peer)['invites'], [])
         self.assertEqual(len(self.ok('/state', token=self.owner)['todos']), 1)
+
+    def test_expired_targeted_invite_is_resolved_by_link_join(self):
+        invite = self.send()
+        code = self.ok(self.base + 'invite', {}, self.owner)['code']
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE targeted_invites SET expires_at=0 WHERE id=?', (invite['id'],))
+        self.assertEqual(self.snapshot(self.owner)['invites'][0]['status'], 'expired')
+
+        self.assertEqual(self.ok('/join', {'code': code}, self.peer)['id'], self.todo)
+        self.assertEqual(self.snapshot(self.owner)['invites'], [])
+        self.assertEqual(self.ok('/invites', token=self.peer)['invites'], [])
+        self.assert_error(self.base + 'invites', {'userId': self.peer_id}, self.owner, 409, 'already_member')
+        with contextlib.closing(self.server.store.connect()) as db:
+            row = db.execute('SELECT status,responded_at FROM targeted_invites WHERE id=?',
+                             (invite['id'],)).fetchone()
+        self.assertEqual((row['status'], row['responded_at']), ('accepted', None))
+
+    def test_startup_removes_orphans_left_by_rolled_back_server(self):
+        keeper = self.ok('/todos', {'title': '保留的清单', 'invitees': [self.peer_id]}, self.owner)['id']
+        self.ok(f'/todos/{keeper}/archive', {}, self.owner)
+        orphan = self.ok('/todos', {'title': '旧版删除的清单', 'invitees': [self.peer_id]}, self.owner)['id']
+        self.ok(f'/todos/{orphan}/archive', {}, self.owner)
+        with contextlib.closing(sqlite3.connect(self.server.store.path)) as db, db:
+            for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+                self.assertIsNotNone(db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (orphan,)).fetchone())
+            # The pre-migration server deletes only the Todo row, leaving additive-table orphans.
+            db.execute('DELETE FROM todos WHERE id=?', (orphan,))
+
+        self.server.store = Database(self.server.store.path)
+        with contextlib.closing(sqlite3.connect(self.server.store.path)) as db:
+            for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+                self.assertIsNone(db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (orphan,)).fetchone())
+                self.assertIsNotNone(db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (keeper,)).fetchone())
+        self.assertEqual({todo['id'] for todo in self.ok('/state', token=self.owner)['todos']},
+                         {self.todo, keeper})
+
+    def test_withdraw_removes_expired_pending_invite(self):
+        invite = self.send()
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE targeted_invites SET expires_at=0 WHERE id=?', (invite['id'],))
+        path = self.base + 'invites/' + invite['id'] + '/withdraw'
+        self.assertEqual(self.snapshot(self.owner)['invites'][0]['status'], 'expired')
+
+        self.assertEqual(self.ok(path, {}, self.owner), {})
+        self.assertEqual(self.snapshot(self.owner)['invites'], [])
+        self.assertEqual(self.ok('/invites', token=self.peer)['invites'], [])
+        self.assert_error(path, {}, self.owner, 404, 'invite_not_found')
+
+        declined = self.send()
+        self.ok('/invites/' + declined['id'] + '/decline', {}, self.peer)
+        self.assert_error(self.base + 'invites/' + declined['id'] + '/withdraw', {}, self.owner,
+                          404, 'invite_not_found')
+
+    def test_oversized_collab_body_returns_request_too_large(self):
+        huge = 'x' * 256001
+        status, result = self.call('/todos', {'title': huge, 'invitees': []}, self.owner)
+        self.assertEqual((status, result.get('code')), (413, 'request_too_large'))
+        self.assertTrue(result['error'])
+        status, result = self.call('/todos', {'title': huge}, self.owner)
+        self.assertEqual((status, result.get('code')), (413, 'request_too_large'))
+        self.assertTrue(result['error'])
+        # Old endpoints keep the legacy body; only the added code is additive.
+        status, result = self.call(self.base + 'items', {'text': huge, 'requestId': 'huge-item'}, self.owner)
+        self.assertEqual(status, 413)
+        self.assertEqual(set(result), {'error'})
+
+    def test_default_error_codes_and_integrity_conflict(self):
+        path = self.base + 'archive'
+        for problem, status, code in (
+            (Problem(404, '示例资源不存在'), 404, 'not_found'),
+            (Problem(423, '示例资源被占用'), 423, 'locked'),
+        ):
+            with patch.object(self.server.store, 'request', side_effect=problem):
+                self.assertEqual(self.call(path, {}, self.owner),
+                                 (status, {'error': str(problem), 'code': code}))
+        with patch.object(self.server.store, 'request',
+                          side_effect=sqlite3.IntegrityError('UNIQUE constraint failed')):
+            self.assertEqual(self.call(path, {}, self.owner),
+                             (409, {'error': '数据冲突，请重试', 'code': 'request_conflict'}))
+        with patch.object(self.server.store, 'request',
+                          side_effect=sqlite3.IntegrityError('UNIQUE constraint failed')):
+            self.assertEqual(self.call(self.base + 'items', {'text': 'x', 'requestId': 'x'}, self.owner),
+                             (409, {'error': '数据冲突，请重试'}))
+
+    def test_avatar_conditional_request_returns_304_without_body(self):
+        image = b'\x89PNG\r\n\x1a\nconditional'
+        avatar = 'data:image/png;base64,' + base64.b64encode(image).decode()
+        self.assertEqual(self.call('/me', {'avatar': avatar}, self.peer, 'PATCH')[0], 200)
+        path = '/users/' + self.peer_id + '/avatar'
+
+        def fetch(etag=None):
+            headers = {'Authorization': 'Bearer ' + self.peer}
+            if etag is not None:
+                headers['If-None-Match'] = etag
+            request = Request(self.address + path, headers=headers)
+            try:
+                with urlopen(request, timeout=5) as response:
+                    return response.status, response.read(), response.headers
+            except HTTPError as exc:
+                with contextlib.closing(exc):
+                    return exc.code, exc.read(), exc.headers
+
+        status, body, headers = fetch()
+        self.assertEqual((status, body), (200, image))
+        etag = headers['ETag']
+        status, body, headers = fetch(etag)
+        self.assertEqual((status, body), (304, b''))
+        self.assertEqual(headers['ETag'], etag)
+        self.assertEqual(headers['Cache-Control'], 'private, max-age=300')
+        status, body, headers = fetch('"stale"')
+        self.assertEqual((status, body), (200, image))
+        self.assertEqual(headers['ETag'], etag)
