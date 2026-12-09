@@ -28,7 +28,12 @@ PNG = OUTPUT / "avatar.png"
 
 
 def adb(*args, timeout=25):
-    return sp.check_output([ADB, "-s", SERIAL, *args], timeout=timeout)
+    try:
+        return sp.check_output([ADB, "-s", SERIAL, *args], timeout=timeout, stderr=sp.PIPE)
+    except sp.CalledProcessError as error:
+        raise RuntimeError(f"adb {args[0]} exited {error.returncode}") from None
+    except sp.TimeoutExpired:
+        raise RuntimeError(f"adb {args[0]} timed out") from None
 
 
 def api(path, method="GET", payload=None, token=None, expected=200):
@@ -39,11 +44,15 @@ def api(path, method="GET", payload=None, token=None, expected=200):
         data=json.dumps(payload).encode("utf-8") if payload is not None else None)
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
-            code, body = response.status, json.load(response)
+            code = response.status
+            if code == expected:
+                return json.load(response)
     except urllib.error.HTTPError as error:
-        code, body = error.code, json.load(error)
-    assert code == expected, (path, method, code, body)
-    return body
+        with error:
+            code = error.code
+        if code == expected:
+            return {}
+    raise AssertionError(f"{method} {path}: expected HTTP {expected}, got {code}")
 
 
 def wait_server(process):
@@ -301,7 +310,7 @@ def main():
         for command in cleanup:
             try:
                 adb(*command)
-            except (OSError, sp.SubprocessError) as error:
+            except (OSError, RuntimeError) as error:
                 errors.append(str(error))
         if errors:
             raise RuntimeError("Device cleanup: " + "; ".join(errors))
