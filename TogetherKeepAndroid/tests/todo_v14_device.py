@@ -1,0 +1,278 @@
+"""Run item 10 against a disposable service DB and Android emulator.
+
+Install the debug APK on a clean emulator and grant local network permission
+where required. Pass the host URL, emulator URL, and the service's SQLite path.
+"""
+
+import argparse
+import json
+import re
+import sqlite3
+import subprocess
+import time
+import uuid
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+
+PACKAGE = "com.togetherkeep.android"
+ACTIVITY = PACKAGE + "/.app.MainActivity"
+PASSWORD = "device-test-password"
+
+
+def wait_for(predicate, reason, timeout=20):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = predicate()
+        if result:
+            return result
+        time.sleep(0.25)
+    raise AssertionError(reason)
+
+
+class Device:
+    def __init__(self, adb, serial, evidence):
+        self.command = [adb, "-s", serial]
+        self.evidence = evidence
+
+    def run(self, *args):
+        try:
+            return subprocess.check_output([*self.command, *args], timeout=35, stderr=subprocess.STDOUT)
+        except subprocess.CalledProcessError as error:
+            output = (error.output or b"").decode("utf-8", "replace").strip()
+            raise AssertionError(f"adb {' '.join(args)} failed: {output}") from error
+
+    def launch(self):
+        # System UI may still be settling right after boot; retry the cold start
+        # and keep the am output in the failure message when it never works.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "am", "start", "-W", "-n", ACTIVITY)
+                return
+            except AssertionError as error:
+                last = error
+                time.sleep(2)
+        raise AssertionError(f"Android activity did not start: {last}")
+
+    def nodes(self):
+        # uiautomator can return "null root node" while a window transition is
+        # in flight; retry briefly instead of failing on that transient state.
+        last = None
+        for _ in range(5):
+            try:
+                self.run("shell", "uiautomator", "dump", "/sdcard/togetherkeep-test.xml")
+                raw = self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml").decode("utf-8", "replace")
+                if "<hierarchy" in raw:
+                    return list(ET.fromstring(raw).iter("node"))
+                last = raw.strip()[:200]
+            except (AssertionError, ET.ParseError) as error:
+                last = error
+            time.sleep(0.5)
+        raise AssertionError(f"Android UI hierarchy unavailable: {last}")
+
+    @staticmethod
+    def bounds(node):
+        return tuple(map(int, re.findall(r"\d+", node.attrib["bounds"])))
+
+    def find(self, label):
+        return wait_for(
+            lambda: next((node for node in self.nodes() if node.get("text") == label), None) is not None,
+            f"Android label missing: {label}",
+        )
+
+    def tap(self, label, index=0):
+        node = wait_for(
+            lambda: [node for node in self.nodes() if node.get("text") == label and node.get("enabled") == "true"],
+            f"Android action unavailable: {label}",
+        )[index]
+        self.tap_node(node)
+
+    def tap_node(self, node):
+        left, top, right, bottom = self.bounds(node)
+        self.run("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+
+    def keys(self, *keys):
+        self.run("shell", "input", "keyevent", *keys)
+
+    def enter(self, value):
+        # Fast key-event input can drop a character on a software-rendered
+        # emulator; verify the focused field and retype instead of failing at
+        # the subsequent login with a misleading 401.
+        for _ in range(3):
+            self.run("shell", "input", "text", value)
+            time.sleep(0.3)
+            focused = [node for node in self.nodes()
+                       if node.get("class") == "android.widget.EditText" and node.get("focused") == "true"]
+            if focused and len(focused[0].get("text", "")) == len(value):
+                return
+            self.run("shell", "input", "keyevent", "KEYCODE_MOVE_END",
+                     *(["KEYCODE_DEL"] * (len(value) + 40)))
+        raise AssertionError(f"Android text input mismatch for {value!r}")
+
+    def screenshot(self, name):
+        (self.evidence / (name + ".png")).write_bytes(self.run("exec-out", "screencap", "-p"))
+        self.nodes()
+        (self.evidence / (name + ".xml")).write_bytes(
+            self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml")
+        )
+
+
+class Service:
+    def __init__(self, url):
+        self.url = url
+
+    def request(self, path, body=None, token="", status=200):
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+        data = None if body is None else json.dumps(body).encode()
+        try:
+            with urlopen(Request(self.url + path, data=data, headers=headers), timeout=10) as response:
+                result = json.load(response)
+                actual = response.status
+        except HTTPError as error:
+            actual, result = error.code, json.load(error)
+        assert actual == status, (path, status, actual, result)
+        return result
+
+    def snapshot(self, token, todo):
+        todos = self.request("/state", token=token)["todos"]
+        return next((entry for entry in todos if entry["id"] == todo), None)
+
+
+def exercise(device, service, emulator_url, database):
+    suffix = uuid.uuid4().hex[:6]
+    owner_name, partner_name = "Owner" + suffix, "Partner" + suffix
+    owner, partner = [
+        service.request("/register", {"username": name, "password": PASSWORD})["token"]
+        for name in (owner_name, partner_name)
+    ]
+    for label in ("LastCard", "NextCard", "ShortCard"):
+        service.request("/todos", {"title": label}, owner)
+    title = "LongCard"
+    todo = service.request("/todos", {"title": title}, owner)["id"]
+    path = "/todos/" + todo
+    code = service.request(path + "/invite", {}, owner)["code"]
+    service.request("/join", {"code": code}, partner)
+
+    def item(text, who):
+        return service.request(path + "/items", {"text": text, "requestId": uuid.uuid4().hex}, who)["id"]
+
+    own_item = item("OwnerItem", owner)
+    partner_item = item("PartnerItem", partner)
+    legacy_item = item("LegacyItem", owner)
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
+
+    device.launch()
+    device.tap("用户名")
+    device.enter(owner_name)
+    device.tap("密码")
+    device.enter(PASSWORD)
+    # Tap the existing URL by its editable value and replace it.
+    editors = [node for node in device.nodes() if node.get("class") == "android.widget.EditText"]
+    device.tap_node(editors[-1])
+    device.keys("KEYCODE_MOVE_END", *["KEYCODE_DEL"] * len(editors[-1].get("text", "")))
+    device.enter(emulator_url)
+    device.keys("KEYCODE_BACK")
+    device.tap("登录", index=-1)
+    device.find("新建 Todo")
+
+    labels = {node.get("text"): node for node in device.nodes()}
+    assert "Todo 面板" not in labels
+    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "卡片", "列表", "协作人 · " + partner_name):
+        assert label in labels, label
+    assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
+    device.screenshot("01-waterfall")
+    device.tap("列表")
+    device.find(title)
+    device.tap("卡片")
+    device.tap(title)
+    nodes = device.nodes()
+    assert sum(node.get("text") == "删除" for node in nodes) == 1
+    device.find("删除 Todo")
+    device.find("LegacyItem")
+    device.screenshot("02-owner-permissions")
+
+    service.request(path + "/delete", {"requestId": "wrong-todo-owner"}, partner, 403)
+    service.request(path + "/delete-item", {"itemId": own_item, "requestId": "wrong-item-owner"}, partner, 403)
+    service.request(path + "/delete-item", {"itemId": partner_item, "requestId": "wrong-partner-item"}, owner, 403)
+    service.request(path + "/delete-item", {"itemId": legacy_item, "requestId": "unknown-creator"}, owner, 403)
+
+    device.tap("编辑标题")
+    device.find("取消")
+    service.request(path + "/lock", {}, partner, 423)
+    device.screenshot("03-title-lock")
+    device.tap(title)
+    device.keys("KEYCODE_MOVE_END", *["KEYCODE_DEL"] * len(title))
+    device.enter("SavedTitle")
+    device.tap("完成")
+    device.find("SavedTitle")
+    saved = service.snapshot(partner, todo)
+    assert saved["title"] == "SavedTitle" and saved["titleVersion"] == 2 and saved["lock"] is None, saved
+
+    # The second client takes over after save, and Android shows its lock.
+    lease = service.request(path + "/lock", {}, partner)["lease"]
+    device.find(partner_name + "正在编辑 · 此 Todo 暂时只读")
+    service.request(path + "/unlock", {"lease": lease}, partner)
+    device.tap("编辑标题")
+    device.tap("取消")
+    device.tap("放弃修改")
+    # closeEditor releases the lease in a coroutine; give the app a moment
+    # instead of racing the server snapshot immediately after the tap.
+    wait_for(lambda: service.snapshot(partner, todo)["lock"] is None, "Cancelled editor kept the lock", timeout=10)
+    lease = service.request(path + "/lock", {}, partner)["lease"]
+    service.request(path + "/unlock", {"lease": lease}, partner)
+
+    # Force-stop the Android process without gracefully releasing its lease.
+    device.tap("编辑标题")
+    device.find("取消")
+    device.run("shell", "am", "force-stop", PACKAGE)
+    service.request(path + "/lock", {}, partner, 423)
+    wait_for(lambda: service.snapshot(partner, todo)["lock"] is None, "Abandoned lock did not expire", timeout=70)
+    lease = service.request(path + "/lock", {}, partner)["lease"]
+    service.request(path + "/unlock", {"lease": lease}, partner)
+    print("PASS title contention, save, cancel and force-stop expiry", flush=True)
+
+    device.launch()
+    device.tap("SavedTitle")
+    device.tap("删除")
+    device.find("删除此事项？")
+    device.screenshot("04-delete-item")
+    dialog = [node for node in device.nodes() if node.get("text") == "删除"]
+    device.tap_node(dialog[-1])
+    wait_for(lambda: own_item not in {i["id"] for i in service.snapshot(partner, todo)["items"]}, "Owner item remains")
+    service.request(path + "/delete-item", {"itemId": partner_item, "requestId": "delete-partner-item"}, partner)
+    assert {i["id"] for i in service.snapshot(partner, todo)["items"]} == {legacy_item}
+    device.tap("删除 Todo")
+    device.find("删除此 Todo？")
+    device.tap("删除")
+    device.find("新建 Todo")
+    assert service.snapshot(partner, todo) is None
+    print("PASS waterfall, navigation and creator-scoped deletion", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--adb", required=True)
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--host-url", required=True)
+    parser.add_argument("--emulator-url", required=True)
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--evidence", type=Path, required=True)
+    args = parser.parse_args()
+    args.evidence.mkdir(parents=True, exist_ok=True)
+    device = Device(args.adb, args.serial, args.evidence)
+    try:
+        exercise(device, Service(args.host_url), args.emulator_url, args.db)
+    except Exception:
+        try:
+            device.screenshot("failure")
+        except Exception as error:
+            print(f"Could not capture device state: {error}", flush=True)
+        raise
+
+
+if __name__ == "__main__":
+    main()

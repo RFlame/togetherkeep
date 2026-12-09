@@ -153,6 +153,7 @@ class ProfileTest {
         override suspend fun join(code: String): String = error("Unexpected join")
         override suspend fun invite(id: String): String = error("Unexpected invite")
         override suspend fun remove(id: String, userId: String): Unit = error("Unexpected remove")
+        override suspend fun delete(id: String, itemId: String?): Unit = error("Unexpected delete")
         override suspend fun acquire(id: String): Lease = error("Unexpected acquire")
         override suspend fun renew(id: String, lease: String): Unit = error("Unexpected renew")
         override suspend fun release(id: String, lease: String): Unit = error("Unexpected release")
