@@ -35,19 +35,12 @@ jobs:
       matrix:
         include:
           - suite: todo
-            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
-            test: testTodoCollaboration
+            test: testTodoCollaboration testAvatarGroupLayout
           - suite: profile
-            backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
             test: testAvatarUpload testOwnProfile
           - suite: combined
-            backend: f460bdfc32b33923399258cd1a9b1c4ed17b782f
-            second_backend: c22de6469f07867a5ecddb8d0eb7737b5acbc116
-            expected_tree: 9a35806d872238c31db641b3e7eca7563133f96b
+            test: testDirectedInvitationAndPersonalArchive testStaleTitleConflict testNewBoardInvitationFlow
     env:
-      BACKEND_SHA: ${{ matrix.backend }}
-      SECOND_BACKEND_SHA: ${{ matrix.second_backend }}
-      EXPECTED_TREE: ${{ matrix.expected_tree }}
       UI_TEST: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v4
@@ -73,24 +66,13 @@ jobs:
         shell: bash
         run: |
           evidence="$RUNNER_TEMP/ios-evidence"
-          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
-            git fetch --no-tags origin "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
-          else
-            git fetch --no-tags --depth=1 origin "$BACKEND_SHA"
-          fi
-          git worktree add --detach "$RUNNER_TEMP/test-backend" "$BACKEND_SHA"
-          git -C "$RUNNER_TEMP/test-backend" rev-parse HEAD | tee "$evidence/backend-sha.txt"
-          if [[ -n "$SECOND_BACKEND_SHA" ]]; then
-            {
-              printf 'Todo commit: %s\nProfile commit: %s\n' "$BACKEND_SHA" "$SECOND_BACKEND_SHA"
-              printf 'Merge base: %s\n' "$(git merge-base "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
-              tree="$(git merge-tree --write-tree "$BACKEND_SHA" "$SECOND_BACKEND_SHA")"
-              printf 'Combined tree: %s\n' "$tree"
-              test "$tree" = "$EXPECTED_TREE"
-              git -C "$RUNNER_TEMP/test-backend" read-tree --reset -u "$tree"
-            } | tee "$evidence/combined-backend.txt"
-          fi
-          python3 -u TogetherKeepiOS/Tests/run_candidate_backend.py "$RUNNER_TEMP/test-backend" \
+          {
+            printf 'Candidate: %s\n' "$(git rev-parse HEAD)"
+            printf 'Service tree: %s\n' "$(git rev-parse HEAD:service)"
+          } | tee "$evidence/backend-sha.txt"
+          # Exercise the service from the merged tree so the v1 invitation and
+          # archive contract is live; nothing here pins a pre-contract backend.
+          python3 -u TogetherKeepiOS/Tests/run_candidate_backend.py "$PWD" \
             --db "$RUNNER_TEMP/test.sqlite3" > "$evidence/backend.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true; tail -n 60 "$evidence/backend.log"' EXIT
@@ -108,7 +90,7 @@ jobs:
           printf '%s\n' "$simulator" | tee "$evidence/simulator.txt"
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
-          if [[ "$UI_TEST" != testTodoCollaboration ]]; then
+          if [[ "$UI_TEST" == *testAvatarUpload* ]]; then
             photo="$RUNNER_TEMP/avatar-fixture.png"
             python3 TogetherKeepiOS/Tests/make_avatar_fixture.py "$photo" | tee "$evidence/avatar-fixture.log"
             xcrun simctl addmedia "$simulator" "$photo"

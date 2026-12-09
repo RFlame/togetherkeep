@@ -2,16 +2,23 @@ import Foundation
 import Observation
 
 enum BoardFilter: String, CaseIterable {
-    case all = "全部", personal = "个人", shared = "协作"
+    case all = "全部", personal = "个人", shared = "协作", archived = "归档"
+
+    func includes(_ todo: Todo) -> Bool {
+        if todo.isArchived { return self == .archived }
+        return self == .all || (self == .shared && todo.shared) || (self == .personal && !todo.shared)
+    }
 }
 
 enum TodoSheet: Identifiable, Equatable {
-    case create, join, profile, members(String), editor(String), read(String, String)
+    case create, join, profile, members(String), editor(String), read(String, String), inbox, incoming(String)
     var id: String {
         switch self {
         case .create: return "create"
         case .join: return "join"
         case .profile: return "profile"
+        case .inbox: return "inbox"
+        case .incoming(let id): return "incoming-" + id
         case .members(let id): return "members-" + id
         case .editor(let key): return "editor-" + key
         case .read(let todo, let item): return "read-" + todo + "/" + item
@@ -30,11 +37,16 @@ final class TodoListModel {
     private var refreshSerial = 0
     private var lastAppliedRefresh = 0
     private var sessionGeneration = 0
+    private var invitationRevision = 0
+    private var inbox: [IncomingInvitation] = []
+    var incomingInvitations: [IncomingInvitation] { inbox.filter { !$0.isExpired } }
+    private(set) var notice: String?
     var conflict: (text: String, version: Int)?
     var filter = BoardFilter.all
     var sheet: TodoSheet?
     var path: [String] = []
     var error: String?
+    private(set) var invalidInvitees: Set<String> = []
     var syncMessage: String?
     var invitation: String?
     var endpoint: String
@@ -48,7 +60,7 @@ final class TodoListModel {
     }
 
     var visibleTodos: [Todo] {
-        todos.filter { filter == .all || (filter == .shared) == $0.shared }
+        todos.filter { filter.includes($0) }
             .withCompletedLast(where: \.isComplete)
     }
 
@@ -63,14 +75,17 @@ final class TodoListModel {
         draftMap = repository.drafts()
     }
 
-    func perform(_ work: () async throws -> Void) async {
+    func perform(collaboration: Bool = false, _ work: () async throws -> Void) async {
         guard !busy else { return }
         busy = true
         error = nil
         defer { busy = false }
         do { try await work() }
         catch is CancellationError { }
-        catch { handle(error) }
+        catch {
+            if collaboration { handleCollaborationError(error) }
+            else { handle(error) }
+        }
     }
 
     private func handle(_ failure: Error) {
@@ -102,12 +117,16 @@ final class TodoListModel {
         conflict = nil
         syncMessage = nil
         invitation = nil
+        inbox = []
+        notice = nil
+        filter = .all
     }
 
     func observe() async {
         await loadProfile()
         while account != nil && !Task.isCancelled {
             await refresh()
+            await refreshInvitations()
             if Task.isCancelled { return }
             if let current = draft, let held = lease, Date() >= renewAt {
                 renewAt = Date().addingTimeInterval(20)
@@ -180,15 +199,139 @@ final class TodoListModel {
         }
     }
 
-    func createOrJoin(_ value: String, joining: Bool) async {
-        await perform {
+    func createOrJoin(_ value: String, joining: Bool, invitees: [Member] = []) async {
+        await perform(collaboration: !joining) {
+            invalidInvitees = []
             let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            let id = try await (joining ? repository.join(input) : repository.create(input))
-            await refresh()
+            if joining {
+                let id = try await repository.join(input)
+                await refresh()
+                sheet = nil
+                filter = .all
+                if todo(id) != nil { path = [id] }
+                return
+            }
+            let receipt = try await repository.create(input, inviting: invitees.map(\.id))
+            lastAppliedRefresh = refreshSerial
+            if todo(receipt.id) == nil, let account {
+                todos.insert(Todo(id: receipt.id, title: input, ownerId: account.id, members: [account], items: [],
+                                  lock: nil, createdAt: nil, titleVersion: nil,
+                                  invites: receipt.invites ?? []), at: 0)
+                repository.cache(todos)
+            }
             sheet = nil
             filter = .all
-            if todo(id) != nil { path = [id] }
+            if invitees.isEmpty { path = [receipt.id] }
+            else { notice = "已发送 \(invitees.count) 个邀请，对方确认后加入" }
+            await refresh()
         }
+    }
+
+    func dismissNotice(_ shown: String) {
+        if notice == shown { notice = nil }
+    }
+
+    func recentCollaborators() async throws -> [Member] {
+        let matches = try await repository.recentCollaborators()
+        var seen = Set<String>()
+        return Array(matches.map(\.user)
+            .filter { $0.id != account?.id && seen.insert($0.id).inserted }
+            .prefix(20))
+    }
+
+    private func handleCollaborationError(_ failure: Error) {
+        let service = failure as? ServiceError
+        switch service?.code {
+        case "members_full": error = "成员已满"
+        case "already_member": error = "对方已是成员"
+        case "invalid_invitee":
+            if sheet == .create { invalidInvitees = Set(service?.invalidUserIds ?? []) }
+            error = "部分协作人不可用"
+        default: error = "操作失败，请重试"
+        }
+    }
+
+    private func refreshInvitations() async {
+        let generation = sessionGeneration
+        let revision = invitationRevision
+        if let incoming = try? await repository.incomingInvitations(),
+           generation == sessionGeneration, revision == invitationRevision, !Task.isCancelled {
+            inbox = incoming
+        }
+    }
+
+    func openMembers(_ id: String) {
+        invitation = nil
+        error = nil
+        sheet = .members(id)
+    }
+
+    func respond(to entry: IncomingInvitation, accept: Bool, fromInbox: Bool) async {
+        await perform(collaboration: true) {
+            try await repository.respond(to: entry.id, accept: accept)
+            invitationRevision += 1
+            inbox.removeAll { $0.id == entry.id }
+            if accept {
+                lastAppliedRefresh = refreshSerial
+                filter = .shared
+                await refresh()
+            }
+            sheet = fromInbox ? .inbox : nil
+        }
+    }
+
+    func withdraw(_ entry: SentInvitation, from todo: String) async {
+        await perform(collaboration: true) {
+            try await repository.withdraw(entry.id, from: todo)
+            lastAppliedRefresh = refreshSerial
+            if let index = todos.firstIndex(where: { $0.id == todo }) {
+                todos[index].invites.removeAll { $0.id == entry.id }
+                repository.cache(todos)
+            }
+            await refresh()
+        }
+    }
+
+    func sendInvitation(to person: Member, for todo: Todo) async {
+        await perform(collaboration: true) {
+            guard (self.todo(todo.id)?.members.count ?? 50) < 50 else {
+                throw ServiceError(status: 409, message: "成员已满", code: "members_full")
+            }
+            let sent = try await repository.sendInvitation(to: person.id, for: todo.id)
+            lastAppliedRefresh = refreshSerial
+            if let index = todos.firstIndex(where: { $0.id == todo.id }) {
+                let history = todos[index].invites
+                todos[index].invites = [sent] + history.filter { $0.id != sent.id && $0.invitee.id != person.id }
+                repository.cache(todos)
+            }
+            await refresh()
+        }
+    }
+
+    func toggleArchive(_ todo: Todo) async {
+        await perform(collaboration: true) {
+            let archived = !todo.isArchived
+            let origin = filter
+            let archivedByMe = try await repository.setArchived(archived, todo: todo.id)
+            lastAppliedRefresh = refreshSerial
+            guard let index = todos.firstIndex(where: { $0.id == todo.id }) else { return }
+            todos[index].archivedByMe = archivedByMe
+            repository.cache(todos)
+            if archivedByMe {
+                repository.storeArchiveOrigin(origin.rawValue, for: todo.id)
+            } else {
+                let previous = repository.archiveOrigin(for: todo.id).flatMap(BoardFilter.init(rawValue:))
+                filter = previous.flatMap { $0.includes(todos[index]) ? $0 : nil } ?? .all
+                repository.storeArchiveOrigin(nil, for: todo.id)
+                if path.last == todo.id { path.removeLast() }
+            }
+            notice = archivedByMe ? "已归档" : "已取消归档"
+            await refresh()
+        }
+    }
+
+    func avatarData(for member: Member) async throws -> Data? {
+        try await repository.avatarData(for: member)
     }
 
     func generateCode(_ todo: String) async {
@@ -210,10 +353,10 @@ final class TodoListModel {
     }
 
     func delete(_ todo: Todo, item: TodoItem?) async {
-        await perform {
+        await perform(collaboration: item == nil) {
             guard canDelete(item == nil ? todo.ownerId : item?.creatorId) else { return }
             do { try await repository.delete(todo.id, item: item?.id) }
-            catch { await refresh(); throw error }
+            catch { if item != nil { await refresh() }; throw error }
             lastAppliedRefresh = refreshSerial
             if let item {
                 if let index = todos.firstIndex(where: { $0.id == todo.id }) {

@@ -7,7 +7,8 @@ final class ServiceTodoRepository: TodoRepository {
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
     private let network: URLSession
-    private var pendingCreation: (title: String, requestId: String)?
+    private let avatarNetwork: URLSession
+    private var pendingCreation: (title: String, invitees: [String], requestId: String)?
     private(set) var session: Session?
     var endpoint: String {
         get { defaults.string(forKey: "service.endpoint") ?? "https://service-dprkqbfy.sealosbja.site" }
@@ -18,6 +19,12 @@ final class ServiceTodoRepository: TodoRepository {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 10
         network = URLSession(configuration: config)
+        let images = URLSessionConfiguration.default
+        images.timeoutIntervalForRequest = 10
+        images.urlCache = URLCache(memoryCapacity: 8 * 1024 * 1024, diskCapacity: 32 * 1024 * 1024,
+                                   diskPath: "togetherkeep-avatars")
+        images.httpCookieStorage = nil
+        avatarNetwork = URLSession(configuration: images)
         session = try? decoder.decode(Session.self, from: credential())
     }
 
@@ -55,6 +62,7 @@ final class ServiceTodoRepository: TodoRepository {
     }
 
     func signOut() {
+        avatarNetwork.configuration.urlCache?.removeAllCachedResponses()
         if let token = session?.token, let url = URL(string: endpoint)?.appendingPathComponent("logout") {
             var revoke = URLRequest(url: url)
             revoke.httpMethod = "POST"
@@ -90,7 +98,9 @@ final class ServiceTodoRepository: TodoRepository {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            throw ServiceError(status: status, message: json?["error"] as? String ?? "服务返回错误（\(status)）")
+            throw ServiceError(status: status, message: json?["error"] as? String ?? "服务返回错误（\(status)）",
+                               code: json?["code"] as? String,
+                               invalidUserIds: json?["invalidUserIds"] as? [String] ?? [])
         }
         return try decoder.decode(T.self, from: data)
     }
@@ -112,12 +122,73 @@ final class ServiceTodoRepository: TodoRepository {
 
     func snapshot() async throws -> BoardState { try await request("/state") }
 
-    func create(_ title: String) async throws -> String {
-        let requestId = (pendingCreation?.title == title ? pendingCreation?.requestId : nil) ?? UUID().uuidString
-        pendingCreation = (title, requestId)
-        let receipt: ItemID = try await request("/todos", body: ["title": title, "requestId": requestId])
+    // Collaboration, invitation and archive contract v1.
+    func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation {
+        let invitees = ids.sorted()
+        let matchingRetry = pendingCreation?.title == title && pendingCreation?.invitees == invitees
+        let requestId = (matchingRetry ? pendingCreation?.requestId : nil) ?? UUID().uuidString
+        pendingCreation = (title, invitees, requestId)
+        var body: [String: Any] = ["title": title, "requestId": requestId]
+        if !invitees.isEmpty { body["invitees"] = invitees }
+        let receipt: TodoCreation = try await request("/todos", body: body)
+        if !invitees.isEmpty && receipt.invites == nil {
+            throw ServiceError(status: 0, message: "服务未返回协作邀请")
+        }
         pendingCreation = nil
-        return receipt.id
+        return receipt
+    }
+
+    private struct RecentResponse: Decodable { let collaborators: [RecentCollaborator] }
+    private struct InboxResponse: Decodable { let invites: [IncomingInvitation] }
+    private struct SentResponse: Decodable { let invite: SentInvitation }
+    private struct ArchiveResponse: Decodable { let archivedByMe: Bool }
+
+    func recentCollaborators() async throws -> [RecentCollaborator] {
+        let response: RecentResponse = try await request("/collaborators/recent")
+        return response.collaborators
+    }
+
+    func incomingInvitations() async throws -> [IncomingInvitation] {
+        let response: InboxResponse = try await request("/invites")
+        return response.invites
+    }
+
+    func respond(to invitation: String, accept: Bool) async throws {
+        let action = accept ? "accept" : "decline"
+        let _: Acknowledged = try await request("/invites/\(invitation)/\(action)", body: [:])
+    }
+
+    func withdraw(_ invitation: String, from todo: String) async throws {
+        let _: Acknowledged = try await request("/todos/\(todo)/invites/\(invitation)/withdraw", body: [:])
+    }
+
+    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation {
+        let response: SentResponse = try await request("/todos/\(todo)/invites", body: ["userId": user])
+        return response.invite
+    }
+
+    func setArchived(_ archived: Bool, todo: String) async throws -> Bool {
+        let action = archived ? "archive" : "unarchive"
+        let response: ArchiveResponse = try await request("/todos/\(todo)/\(action)", body: [:])
+        return response.archivedByMe
+    }
+
+    func avatarData(for member: Member) async throws -> Data? {
+        guard let path = member.avatarUrl, path == "/users/\(member.id)/avatar",
+              let token = session?.token, let base = URL(string: endpoint) else { return nil }
+        var request = URLRequest(url: base.appendingPathComponent(String(path.dropFirst())))
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (data, response) = try await avatarNetwork.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, session?.token == token else { return nil }
+        return data
+    }
+
+    func archiveOrigin(for todo: String) -> String? {
+        defaults.string(forKey: storageKey("archive-origin." + todo))
+    }
+
+    func storeArchiveOrigin(_ origin: String?, for todo: String) {
+        defaults.set(origin, forKey: storageKey("archive-origin." + todo))
     }
 
     func join(_ code: String) async throws -> String {
