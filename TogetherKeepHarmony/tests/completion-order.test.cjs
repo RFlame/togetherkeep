@@ -78,6 +78,9 @@ test('creator and accepted collaborators follow the snapshot order and exclude p
 
 test('personal archives are excluded from other tabs and restore to the original applicable tab', async () => {
   const { model, repo, server } = setup([todo('shared', [], [owner, collaborator]), todo('personal', [])])
+  const origins = new Map()
+  repo.archiveOrigin = (id) => origins.get(id)
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
   repo.setArchived = async (id, archived) => {
     server.find((entry) => entry.id === id).archivedByMe = archived
     return { archivedByMe: archived }
@@ -89,15 +92,17 @@ test('personal archives are excluded from other tabs and restore to the original
   assert.deepEqual(ids(model.rows()), ['personal'])
   model.filter = '归档'
   assert.deepEqual(ids(model.rows()), ['shared'])
-  model.open('shared')
-  await model.archive(model.current())
-  assert.equal(model.page, 'board')
-  assert.equal(model.filter, '协作')
-  assert.deepEqual(ids(model.rows()), ['shared'])
+  const reopened = new TodoListModel(repo)
+  reopened.filter = '归档'
+  reopened.open('shared')
+  await reopened.archive(reopened.current())
+  assert.equal(reopened.page, 'board')
+  assert.equal(reopened.filter, '协作')
+  assert.deepEqual(ids(reopened.rows()), ['shared'])
   repo.setArchived = async () => { throw new ServiceError(403, 'server error', 'forbidden') }
-  await model.archive(model.rows()[0])
-  assert.deepEqual(ids(model.rows()), ['shared'])
-  assert.equal(model.error, '操作失败，请重试')
+  await reopened.archive(reopened.rows()[0])
+  assert.deepEqual(ids(reopened.rows()), ['shared'])
+  assert.equal(reopened.error, '操作失败，请重试')
 })
 
 test('invited creation deduplicates recent choices and preserves selection and retry identity on failure', async () => {

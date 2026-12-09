@@ -44,7 +44,6 @@ export class TodoListModel {
   private pendingCreation: TodoCreation | undefined = undefined
   private memberId: string = ''
   private memberProfileRequest: number = 0
-  private archiveOrigins: Map<string, string> = new Map()
   private invitationOrigin: string = 'board'
 
   constructor(repository: TodoRepository) {
@@ -202,15 +201,15 @@ export class TodoListModel {
         if ((e as ServiceError).status === 401) this.report(e as Error)
         throw new Error('操作失败，请重试')
       }
-      if (archived) this.archiveOrigins.set(todo.id, this.filter)
-      else if (this.page === 'detail') {
-        const origin = this.archiveOrigins.get(todo.id)
+      if (!archived && this.page === 'detail') {
+        let origin = ''
+        try { origin = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
         this.filter = origin === this.category(todo) ? origin : '全部'
         this.selected = ''
         this.draft = undefined
         this.page = 'board'
       }
-      if (!archived) this.archiveOrigins.delete(todo.id)
+      try { this.repo.setArchiveOrigin?.(todo.id, archived ? this.filter : '') } catch (_) {}
       this.todos = this.todos.map((current: Todo) => current.id === todo.id ?
         this.copyTodo(current, current.items, archived, archived ? Date.now() : null) : current)
       this.cacheJSON = ''
@@ -270,7 +269,6 @@ export class TodoListModel {
   private clearSession(): void {
     this.revision++
     this.pendingCreation = undefined
-    this.archiveOrigins.clear()
     this.filter = '全部'
     this.notice = ''
     this.recent = []
@@ -514,7 +512,11 @@ export class TodoListModel {
       const action = item ? 'delete-item' : 'delete'
       const body: Payload = { requestId: action + ':' + todo.id + ':' + (item?.id ?? ''), itemId: item?.id }
       try { await this.repo.post<Object>(this.path(todo.id, action), body) }
-      catch (e) { await this.refresh(); throw e as Error }
+      catch (e) {
+        if (!item) throw this.collaborationError(e as Error)
+        await this.refresh()
+        throw e as Error
+      }
       if (item) {
         this.todos = this.todos.map((current: Todo) => {
           if (current.id !== todo.id) return current
@@ -522,6 +524,7 @@ export class TodoListModel {
         })
       } else {
         this.todos = this.todos.filter((current: Todo) => current.id !== todo.id)
+        try { this.repo.setArchiveOrigin?.(todo.id, '') } catch (_) {}
         this.selected = ''
         this.page = 'board'
       }

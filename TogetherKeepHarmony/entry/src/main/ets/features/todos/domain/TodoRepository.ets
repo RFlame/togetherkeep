@@ -70,6 +70,8 @@ export interface TodoRepository {
   manageInvitation?(todoId: string, invitation: DirectedInvitation, resend: boolean): Promise<void>
   sendInvitation?(todoId: string, userId: string): Promise<void>
   setArchived?(todoId: string, archived: boolean): Promise<ArchiveReply>
+  archiveOrigin?(todoId: string): string
+  setArchiveOrigin?(todoId: string, tab: string): void
   avatarFile?(user: User): Promise<string>
   loadCache(): Todo[]
   storeCache(todos: Todo[]): void

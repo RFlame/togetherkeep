@@ -127,6 +127,15 @@ export class LocalTodoRepository implements TodoRepository {
   setArchived(todoId: string, archived: boolean): Promise<ArchiveReply> {
     return this.post<ArchiveReply>('/todos/' + encodeURIComponent(todoId) + (archived ? '/archive' : '/unarchive'), {})
   }
+  archiveOrigin(todoId: string): string {
+    const path = this.file('archive-origin-' + encodeURIComponent(todoId))
+    return fs.accessSync(path) ? fs.readTextSync(path) : ''
+  }
+  setArchiveOrigin(todoId: string, tab: string): void {
+    const path = this.file('archive-origin-' + encodeURIComponent(todoId))
+    if (tab) this.writeFile(path, tab)
+    else if (fs.accessSync(path)) fs.unlinkSync(path)
+  }
   avatarFile(user: User): Promise<string> {
     return this.session ? this.avatars.get(this.session, user) : Promise.resolve('')
   }
