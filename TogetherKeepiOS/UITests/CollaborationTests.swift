@@ -178,7 +178,7 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: ownerName)
         try require(card.waitForExistence(timeout: 10), "The owner should see the invited board")
         card.tap()
-        let membersButton = app.buttons["邀请协作"]
+        let membersButton = app.buttons["成员 · 1"]
         try require(membersButton.waitForExistence(timeout: 5), "The owner should be able to open the member list")
         membersButton.tap()
         try require(app.buttons["再次邀请"].waitForExistence(timeout: 8), "A declined invitation should offer a retry")
@@ -235,8 +235,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["列表"].tap()
         let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
         try require(row.waitForExistence(timeout: 8), "The shared board should appear in list mode")
-        row.press(forDuration: 1.0)
-        try require(app.buttons["删除"].waitForExistence(timeout: 5), "The creator should see the destructive action")
+        try longPressMenu(app, on: row, menuItem: app.buttons["删除"], title: title)
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("v1-r3-owner-context-menu")
         try tapMenuItem(app, "归档")
@@ -260,8 +259,8 @@ final class CollaborationTests: XCTestCase {
         screenshot("v1-r3-guest-archive-empty-personal")
         app.buttons["全部"].tap()
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
-        row.press(forDuration: 1.0)
         let collaborate = app.collectionViews.buttons["协作"].firstMatch
+        try longPressMenu(app, on: row, menuItem: collaborate, title: title)
         try require(collaborate.waitForExistence(timeout: 5), "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
         screenshot("v1-r3-guest-context-menu-no-delete")
@@ -326,11 +325,25 @@ final class CollaborationTests: XCTestCase {
 
         app.buttons["选择协作人"].tap()
         try require(app.navigationBars["选择协作人"].waitForExistence(timeout: 8), "The collaborator picker should open")
-        let guestRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", guestName)).firstMatch
+        // Scope the row lookup to the picker: the board card behind the sheet
+        // also mentions the invitee in its spoken collaboration label.
+        let guestRowInCell = app.cells.containing(.staticText, identifier: guestName).firstMatch
+        let guestRow: XCUIElement
+        if guestRowInCell.waitForExistence(timeout: 5) {
+            guestRow = guestRowInCell
+        } else {
+            let candidates = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", guestName))
+            guestRow = candidates.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? candidates.firstMatch
+        }
         try require(guestRow.waitForExistence(timeout: 10), "A recent collaborator should be selectable")
+        try require(guestRow.isHittable, "The collaborator row should be tappable, not hidden behind the sheet")
         screenshot("v1-b2-invite-picker")
         guestRow.tap()
-        app.buttons["完成"].tap()
+        let pickerDone = app.buttons["完成 · 1 人"]
+        try require(pickerDone.waitForExistence(timeout: 5),
+                    "The picker footer should count the selected invitees live")
+        screenshot("v1-b2-picker-selected-count")
+        pickerDone.tap()
 
         let chip = app.buttons["移除 " + guestName]
         try require(chip.waitForExistence(timeout: 8), "The selected invitee should appear as a removable chip")
@@ -345,7 +358,11 @@ final class CollaborationTests: XCTestCase {
         try require(card.waitForExistence(timeout: 10), "The new board should appear on the board")
         card.tap()
         try require(app.navigationBars[title].waitForExistence(timeout: 8), "The new board detail should open")
-        app.buttons["邀请协作"].tap()
+        let memberButton = app.buttons["成员 · 1"]
+        try require(memberButton.waitForExistence(timeout: 8),
+                    "The detail should show 成员 · 1 even while the only invitee is pending")
+        screenshot("v1-b2-detail-member-count")
+        memberButton.tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
         try require(app.staticTexts["待确认"].waitForExistence(timeout: 8),
                     "The member list should show the pending invitation")
@@ -768,6 +785,31 @@ final class CollaborationTests: XCTestCase {
         if fromOverflow {
             screenshot("account-actions-from-overflow")
         }
+    }
+
+    @MainActor
+    private func longPressMenu(_ app: XCUIApplication, on element: XCUIElement,
+                               menuItem: XCUIElement, title: String) throws {
+        // Let the list transition settle first: a synthesized press delivered
+        // while the row is still moving can complete as a tap and push the
+        // detail screen instead of opening the context menu.
+        for attempt in 0..<2 {
+            Thread.sleep(forTimeInterval: 0.6)
+            element.press(forDuration: 1.2)
+            if menuItem.waitForExistence(timeout: 5) { return }
+            if app.navigationBars[title].exists {
+                // Known XCUITest race (a long press delivered as a tap): back
+                // out and retry once. The menu action still has to appear, so
+                // the acceptance assertion is unchanged.
+                screenshot("context-menu-navigation-race-\(attempt)")
+                app.navigationBars[title].buttons.firstMatch.tap()
+                _ = element.waitForExistence(timeout: 8)
+                continue
+            }
+            break
+        }
+        try require(menuItem.waitForExistence(timeout: 5),
+                    "The long-press menu should expose the expected action")
     }
 
     @MainActor

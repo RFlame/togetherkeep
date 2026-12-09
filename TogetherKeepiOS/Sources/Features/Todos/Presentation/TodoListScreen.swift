@@ -81,6 +81,7 @@ struct TodoListScreen: View {
                                             }.padding(12).contentShape(Rectangle())
                                         }.buttonStyle(.plain).modifier(BoardActions(model: model, todo: todo))
                                             .accessibilityIdentifier("todo.row." + todo.title)
+                                            .accessibilityHint("长按打开菜单")
                                         Divider()
                                     }
                                 }.background(surface, in: RoundedRectangle(cornerRadius: 14))
@@ -243,7 +244,8 @@ private struct BoardCard: View {
                     }
                     CreationTime(createdAt: todo.createdAt)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title).padding(.bottom, 6)
+            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title)
+                .accessibilityHint("长按打开菜单").padding(.bottom, 6)
             Divider()
             if todo.items.isEmpty {
                 Text("暂无事项").font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -340,7 +342,7 @@ private struct DetailScreen: View {
         .navigationTitle(todo.title)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(todo.shared ? "成员 · \(todo.members.count)" : "邀请协作", systemImage: "person.2") {
+                Button("成员 · \(todo.members.count)", systemImage: "person.2") {
                     model.openMembers(todo.id)
                 }
             }
