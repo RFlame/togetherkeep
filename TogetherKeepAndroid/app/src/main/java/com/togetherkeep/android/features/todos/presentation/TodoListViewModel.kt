@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE, PROFILE }
+enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE, PROFILE, MEMBER_PROFILE }
 enum class Filter(val label: String) { ALL("全部"), PERSONAL("个人"), SHARED("协作") }
 
 class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
@@ -32,6 +32,8 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var invitation by mutableStateOf(""); private set
     var profile by mutableStateOf<Profile?>(null); private set
     var profileDraft by mutableStateOf<Profile?>(null); private set
+    var memberProfile by mutableStateOf<Profile?>(null); private set
+    private var memberProfileId: String? = null
     val service get() = repository.endpoint
     val todo get() = snapshot?.todos?.find { it.id == selected }
     private val network = Mutex()
@@ -88,6 +90,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
         profile = null; profileDraft = null
+        memberProfile = null; memberProfileId = null
     }
     private fun handle(e: Exception, quiet: Boolean = false) {
         if (e is ApiFailure && e.status == 401 && repository.signedIn) reset()
@@ -129,6 +132,28 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         profileDraft = null
         offline = false
         page = Page.PROFILE
+    }
+    fun openMemberProfile(userId: String) {
+        if (busy || page != Page.DETAIL || userId == snapshot?.user?.id ||
+            todo?.members?.any { it.id == userId } != true) return
+        memberProfileId = userId
+        page = Page.MEMBER_PROFILE
+        reloadMemberProfile()
+    }
+    fun reloadMemberProfile() {
+        val userId = memberProfileId ?: return
+        if (busy || page != Page.MEMBER_PROFILE) return
+        memberProfile = null
+        action(false) {
+            memberProfile = repository.memberProfile(userId)
+            offline = false
+        }
+    }
+    fun backFromMemberProfile() {
+        if (busy) return
+        memberProfile = null
+        memberProfileId = null
+        if (todo == null) board() else show(selected)
     }
     fun editProfile() {
         if (!busy) profileDraft = profile

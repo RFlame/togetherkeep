@@ -72,10 +72,11 @@ fun TodoListScreen(model: TodoListViewModel) {
                 Page.READ -> model.show(model.selected)
                 Page.DETAIL -> model.board()
                 Page.PROFILE -> model.backFromProfile()
+                Page.MEMBER_PROFILE -> model.backFromMemberProfile()
                 else -> Unit
             }
         }
-        BackHandler(enabled = model.page in listOf(Page.READ, Page.DETAIL, Page.WRITE, Page.PROFILE), onBack = back)
+        BackHandler(enabled = model.page in listOf(Page.READ, Page.DETAIL, Page.WRITE, Page.PROFILE, Page.MEMBER_PROFILE), onBack = back)
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().fillMaxSize().padding(horizontal = 16.dp)) {
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -107,6 +108,7 @@ fun TodoListScreen(model: TodoListViewModel) {
                     }
                     Page.WRITE -> Editor(model, back)
                     Page.PROFILE -> ProfileScreen(model)
+                    Page.MEMBER_PROFILE -> MemberProfileScreen(model)
                 }
             }
         }
@@ -349,6 +351,12 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
             todo.members.forEach { person ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(person.name + if (person.id == todo.ownerId) " · 创建者" else "", Modifier.weight(1f))
+                    if (person.id != model.snapshot?.user?.id) {
+                        TextButton({
+                            close()
+                            model.openMemberProfile(person.id)
+                        }, enabled = !model.busy) { Text("查看资料") }
+                    }
                     if (owner && person.id != todo.ownerId) TextButton({ remove = person.id to person.name }) { Text("移除") }
                 }
             }

@@ -1,6 +1,7 @@
 package com.togetherkeep.android.features.todos.data
 
 import android.content.Context
+import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -125,7 +126,10 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         prefs.edit().putString(scope + "cache", data.toString()).apply()
         return result
     }
-    override suspend fun profile(): Profile = ownProfile(request("/me"))
+    override suspend fun profile(): Profile = profileResponse(request("/me"), prefs.getString("user", null))
+
+    override suspend fun memberProfile(userId: String): Profile =
+        profileResponse(request("/users/${Uri.encode(userId)}/profile"), userId)
 
     override suspend fun updateProfile(original: Profile, edited: Profile): Profile {
         val changes = JSONObject()
@@ -133,12 +137,12 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         if (original.avatar != edited.avatar) changes.put("avatar", edited.avatar ?: JSONObject.NULL)
         if (original.gender != edited.gender) changes.put("gender", edited.gender ?: JSONObject.NULL)
         if (changes.length() == 0) return original
-        return ownProfile(request("/me", changes, method = "PATCH"))
+        return profileResponse(request("/me", changes, method = "PATCH"), prefs.getString("user", null))
     }
 
-    private fun ownProfile(result: JSONObject): Profile {
+    private fun profileResponse(result: JSONObject, expectedId: String?): Profile {
         val user = result.getJSONObject("user")
-        check(user.getString("id") == prefs.getString("user", null)) { "资料与当前账号不匹配" }
+        check(user.getString("id") == expectedId) { "返回的资料与请求不匹配" }
         return Profile(user.getString("name"), user.opt("avatar") as? String, user.opt("gender") as? String)
     }
     override suspend fun create(title: String): String {

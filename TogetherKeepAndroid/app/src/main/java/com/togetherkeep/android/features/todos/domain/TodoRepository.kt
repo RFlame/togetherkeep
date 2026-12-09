@@ -31,6 +31,7 @@ interface TodoRepository {
     fun clearSession()
     suspend fun refresh(): Snapshot
     suspend fun profile(): Profile
+    suspend fun memberProfile(userId: String): Profile
     suspend fun updateProfile(original: Profile, edited: Profile): Profile
     suspend fun create(title: String): String
     suspend fun join(code: String): String

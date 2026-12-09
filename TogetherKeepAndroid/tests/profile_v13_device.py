@@ -144,13 +144,82 @@ def profile_page():
     show("编辑资料")
 
 
-def app_login():
+def app_login(username=OLD_NAME):
     show("创建新账号")
-    write_field("用户名", OLD_NAME)
+    write_field("用户名", username)
     write_field("密码", PASS)
     write_field("服务地址", DEVICE_BASE, "https://service-dprkqbfy.sealosbja.site")
     tap("登录")
     show("更多", timeout=25)
+
+
+def app_logout():
+    tap("更多")
+    tap("退出账号", exact=False)
+    tap("退出")
+    show("创建新账号")
+
+
+def assert_absent(*labels):
+    current = nodes()
+    assert all(not any(label in (node.get("text"), node.get("content-desc")) for node in current)
+               for label in labels), "Unexpected controls or stale member profile values"
+
+
+def share_todo(title, owner_token, member_token):
+    todo = api("/todos", "POST", {"title": title}, owner_token)["id"]
+    code = api(f"/todos/{todo}/invite", "POST", {}, owner_token)["code"]
+    assert api("/join", "POST", {"code": code}, member_token)["id"] == todo
+    return todo
+
+
+def member_profile_checks(owner_token, peer_token, saved):
+    member_path = "/users/" + saved["id"] + "/profile"
+    peer_id = profile(peer_token)["id"]
+    api(member_path, expected=401)
+    api(member_path, token=peer_token, expected=404)
+    api(member_path, "PATCH", {"name": "RenamedByPeer"}, peer_token, expected=404)
+    first = share_todo("ProfileSharedOne", owner_token, peer_token)
+    second = share_todo("ProfileSharedTwo", owner_token, peer_token)
+
+    tap("返回面板")
+    app_logout()
+    app_login(OTHER_NAME)
+    tap("ProfileSharedOne")
+    tap("成员", exact=False)
+    tap("查看资料")
+    show("协作者资料")
+    show(saved["name"])
+    show("男")
+    show("头像")
+    assert_absent("编辑资料", "保存", "选择头像")
+    shot("06-member-readonly.png")
+
+    updated_name = "UpdatedAfterMemberOpened"
+    api("/me", "PATCH", {"name": updated_name, "gender": "other"}, owner_token)
+    tap("刷新资料")
+    show(updated_name)
+    show("其他")
+    api(f"/todos/{first}/remove-member", "POST", {"userId": peer_id}, owner_token)
+    tap("刷新资料")
+    show(updated_name)
+    show("头像")
+    shot("07-member-still-shared.png")
+
+    api(f"/todos/{second}/remove-member", "POST", {"userId": peer_id}, owner_token)
+    tap("刷新资料")
+    show("资料暂不可查看")
+    assert_absent(updated_name, "头像", "其他", "姓名", "性别")
+    shot("08-member-access-revoked.png")
+    api(member_path, token=peer_token, expected=404)
+    api("/me", "PATCH", {"name": saved["name"], "gender": saved["gender"]}, owner_token)
+    tap("返回清单")
+    app_logout()
+    app_login()
+    profile_page()
+    show(saved["name"])
+    print("Member profile read-only, refreshed, preserved for one shared Todo and hidden when last access was revoked",
+          flush=True)
 
 
 def png_chunk(name, data):
@@ -233,12 +302,10 @@ def exercise():
     show("头像")
     saved = profile(old_token)
     assert saved["name"] == NEW_NAME and saved["gender"] == "male"
-    assert saved["avatar"].startswith("data:image/jpeg;base64,")
+    assert saved["avatar"].startswith("data:image/png;base64,")
     assert len(base64.b64decode(saved["avatar"].split(",")[1])) <= 256 * 1024
     tap("返回面板")
-    tap("更多")
-    tap("退出账号", exact=False)
-    tap("退出")
+    app_logout()
     app_login()
     profile_page()
     show(NEW_NAME)
@@ -251,6 +318,7 @@ def exercise():
     api("/me", "PATCH", {"userId": saved["id"], "name": "Forbidden"}, other_token, expected=400)
     assert profile(other_token)["name"] == OTHER_NAME and profile(old_token) == saved
     print("Two-account API verification rejected another account target and preserved both accounts", flush=True)
+    member_profile_checks(old_token, other_token, saved)
 
     tap("编辑资料")
     tap("移除头像")

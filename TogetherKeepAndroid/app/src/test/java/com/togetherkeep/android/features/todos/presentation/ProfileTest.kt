@@ -76,6 +76,42 @@ class ProfileTest {
         assertNull(model.profileDraft)
     }
 
+    @Test fun memberProfileReloadsAndClearsOldValuesOnDenial() {
+        model.backFromProfile()
+        model.show("todo")
+        model.openMemberProfile("peer")
+        assertEquals(Page.MEMBER_PROFILE, model.page)
+        assertEquals(original, model.memberProfile)
+        assertNull(model.profileDraft)
+        assertEquals(0, repository.updates)
+
+        repository.peerProfile = replacement
+        model.reloadMemberProfile()
+        assertEquals(replacement, model.memberProfile)
+        repository.memberError = ApiFailure(404, "资料不可查看")
+        model.reloadMemberProfile()
+        assertNull(model.memberProfile)
+        assertEquals("资料不可查看", model.message)
+        assertEquals(3, repository.memberReads)
+    }
+
+    @Test fun failedMemberReloadHidesDataAndCanRecover() {
+        model.backFromProfile()
+        model.show("todo")
+        model.openMemberProfile("peer")
+        repository.memberError = java.io.IOException("offline")
+        model.reloadMemberProfile()
+        assertNull(model.memberProfile)
+        assertTrue(model.offline)
+        repository.memberError = null
+        model.reloadMemberProfile()
+        assertEquals(original, model.memberProfile)
+        assertFalse(model.offline)
+        model.backFromMemberProfile()
+        assertEquals(Page.DETAIL, model.page)
+        assertNull(model.memberProfile)
+    }
+
     private class ProfileRepository(var saved: Profile) : TodoRepository {
         override val endpoint = "http://localhost"
         override var signedIn = true
@@ -83,8 +119,16 @@ class ProfileTest {
         var updates = 0
         var reject = false
         var expired = false
+        var peerProfile = saved
+        var memberError: Exception? = null
+        var memberReads = 0
 
-        override fun cached() = Snapshot(Member("account", saved.name), emptyList())
+        override fun cached(): Snapshot {
+            val me = Member("account", saved.name)
+            val todo = Todo("todo", "Todo", me.id, listOf(me, Member("peer", peerProfile.name)),
+                emptyList(), null, null)
+            return Snapshot(me, listOf(todo))
+        }
         override suspend fun authenticate(endpoint: String, name: String, password: String, register: Boolean) {
             signedIn = true
         }
@@ -92,6 +136,12 @@ class ProfileTest {
         override fun clearSession() { signedIn = false }
         override suspend fun refresh() = cached()
         override suspend fun profile() = saved
+        override suspend fun memberProfile(userId: String): Profile {
+            check(userId == "peer")
+            memberReads++
+            memberError?.let { throw it }
+            return peerProfile
+        }
         override suspend fun updateProfile(original: Profile, edited: Profile): Profile {
             updates++
             if (expired) throw ApiFailure(401, "会话已过期")
