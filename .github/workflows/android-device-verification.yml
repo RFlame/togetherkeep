@@ -5,6 +5,12 @@ on:
     paths:
       - 'TogetherKeepAndroid/**'
       - '.github/workflows/android-device-verification.yml'
+  pull_request:
+    types: [opened, reopened]
+    branches: [main]
+    paths:
+      - 'TogetherKeepAndroid/**'
+      - '.github/workflows/android-device-verification.yml'
 permissions:
   contents: read
 concurrency:
@@ -12,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   device:
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'RFlame/android-todo-panel')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -20,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -56,12 +64,14 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -accel-check | tee -a evidence/kvm.txt
           echo "AVD_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Build and verify both combinations on one AVD
+        env:
+          TODO_APP_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           root="$PWD"
           evidence="$root/evidence"
           work="$RUNNER_TEMP/android-validation"
-          todo_app=2cc9823b50b76d619f78e1885dba2342312ad33b
+          todo_app="$TODO_APP_SHA"
           todo_backend=f460bdfc32b33923399258cd1a9b1c4ed17b782f
           profile_app=649d720abae8357ee2d119e1bae0c5b4e45787a5
           profile_backend=c22de6469f07867a5ecddb8d0eb7737b5acbc116
@@ -70,14 +80,18 @@ jobs:
           export ANDROID_SERIAL=emulator-5554
 
           build() {
-            git fetch --no-tags origin "$todo_app" "$legacy_backend" refs/pull/7/head:refs/verification/pr7 refs/pull/8/head:refs/verification/pr8 refs/pull/9/head:refs/verification/pr9 refs/pull/11/head:refs/verification/pr11
-            [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-            [[ "$(git rev-parse refs/verification/pr8)" == "$GITHUB_SHA" ]]
+            git fetch --no-tags origin "$legacy_backend" "$profile_app" refs/pull/7/head:refs/verification/pr7 refs/pull/8/head:refs/verification/pr8 refs/pull/9/head:refs/verification/pr9 refs/pull/11/head:refs/verification/pr11
+            [[ "$(git rev-parse HEAD)" == "$todo_app" ]]
+            [[ "$(git rev-parse refs/verification/pr8)" == "$todo_app" ]]
             [[ "$(git rev-parse refs/verification/pr7)" == "$todo_backend" ]]
             [[ "$(git rev-parse refs/verification/pr9)" == "$profile_backend" ]]
-            [[ "$(git rev-parse refs/verification/pr11)" == "$profile_app" ]]
-            git diff --exit-code "$todo_app" "$GITHUB_SHA" -- TogetherKeepAndroid
-            echo "Workflow and current PR 8 head $GITHUB_SHA" | tee "$evidence/candidates.txt"
+            git merge-base --is-ancestor "$profile_app" refs/verification/pr11
+            {
+              printf 'Workflow definition %s\nCheckout and current PR 8 head %s\nCurrent PR 11 head %s\n' "${GITHUB_WORKFLOW_SHA:-$GITHUB_SHA}" "$todo_app" "$(git rev-parse refs/verification/pr11)"
+              if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+                printf 'Synthetic merge commit %s\n' "$GITHUB_SHA"
+              fi
+            } | tee "$evidence/candidates.txt"
             cat > "$work/plugin-repositories.init.gradle" <<'GRADLE'
           settingsEvaluated { settings ->
               def repositories = settings.pluginManagement.repositories
@@ -88,26 +102,41 @@ jobs:
           GRADLE
             printf 'Todo Android %s\nTodo backend %s\nProfile Android %s\nProfile backend %s\nMigration origin %s\n' \
               "$todo_app" "$todo_backend" "$profile_app" "$profile_backend" "$legacy_backend" >> "$evidence/candidates.txt"
+            mkdir -p "$work/profile"
+            git archive "$profile_app" TogetherKeepAndroid | tar -x -C "$work/profile"
             for feature in todo profile; do
-              local ref_var="${feature}_app"
-              mkdir -p "$work/$feature"
-              git archive "${!ref_var}" TogetherKeepAndroid | tar -x -C "$work/$feature"
+              local source="$root/TogetherKeepAndroid"
+              if [[ "$feature" == profile ]]; then source="$work/profile/TogetherKeepAndroid"; fi
               (
-                cd "$work/$feature/TogetherKeepAndroid"
+                cd "$source"
                 ./gradlew --no-daemon --stacktrace --info -I "$work/plugin-repositories.init.gradle" :app:assembleDebug
-                sha256sum app/build/outputs/apk/debug/app-debug.apk
               ) 2>&1 | tee "$evidence/$feature-build.txt"
             done
+            sha256sum "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$root/TogetherKeepAndroid/tests/todo_v14_device.py" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" | tee "$evidence/apk-and-scripts.txt"
             git show "$todo_backend:service/server.py" > "$work/todo-server.py"
             mkdir -p "$evidence/profile" "$evidence/todo"
             git show "$legacy_backend:service/server.py" > "$evidence/profile/legacy-server.py"
             git show "$profile_backend:service/server.py" > "$evidence/profile/profile-server.py"
           }
 
+          run_test() {
+            timeout 420 python3 -u -c '
+          import runpy, sys, traceback
+          sys.argv = sys.argv[1:]
+          try:
+              runpy.run_path(sys.argv[0], run_name="__main__")
+          except Exception as error:
+              print(type(error).__name__, file=sys.stderr)
+              for frame in traceback.extract_tb(error.__traceback__):
+                  print(f"{frame.filename}:{frame.lineno} in {frame.name}", file=sys.stderr)
+              raise SystemExit(1)
+          ' "$@" 2>&1 | awk 'tolower($0) ~ /data:image\/|[\x22\x27]token[\x22\x27][[:space:]]*:|bearer[[:space:]]+[[:alnum:]]/ {print "[sensitive diagnostic omitted]"; next} {print}'
+          }
+
           device() {
-            local emulator="$ANDROID_HOME/emulator/emulator"
-            local adb="$ANDROID_HOME/platform-tools/adb"
-            local avd_pid backend_pid=''
+            emulator="$ANDROID_HOME/emulator/emulator"
+            adb="$ANDROID_HOME/platform-tools/adb"
+            backend_pid=''
             cleanup() {
               if [[ -n "${backend_pid:-}" ]]; then kill "$backend_pid" 2>/dev/null || true; fi
               timeout 12 "$adb" logcat -d -s AndroidRuntime:E > "$evidence/logcat-final.txt" || true
@@ -135,7 +164,7 @@ jobs:
             "$adb" shell settings put global window_animation_scale 0
             "$adb" shell settings put global transition_animation_scale 0
             "$adb" shell settings put global animator_duration_scale 0
-            "$adb" install "$work/todo/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" | tee "$evidence/todo/install.txt"
+            "$adb" install "$root/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" | tee "$evidence/todo/install.txt"
             "$adb" shell pm grant "$app_id" android.permission.ACCESS_LOCAL_NETWORK
             local todo_status=0 profile_status=0
             python3 -u "$work/todo-server.py" --port 18787 --db "$work/todo.sqlite" > "$evidence/todo/server.log" 2>&1 &
@@ -145,7 +174,7 @@ jobs:
               sleep 1
             done
             set +e
-            timeout 420 python3 -u "$work/todo/TogetherKeepAndroid/tests/todo_v14_device.py" \
+            run_test "$root/TogetherKeepAndroid/tests/todo_v14_device.py" \
               --adb "$adb" --serial "$ANDROID_SERIAL" --host-url http://127.0.0.1:18787 \
               --emulator-url http://10.0.2.2:18787 --db "$work/todo.sqlite" --evidence "$evidence/todo" \
               2>&1 | tee "$evidence/todo/results.txt"
@@ -157,7 +186,7 @@ jobs:
             "$adb" uninstall "$app_id"
             local clean_status=$?
             if [[ "$clean_status" == 0 ]]; then
-              timeout 420 python3 -u "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" \
+              run_test "$work/profile/TogetherKeepAndroid/tests/profile_v13_device.py" \
                 "$evidence/profile" "$work/profile/TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk" \
                 2>&1 | tee "$evidence/profile/results.txt"
               profile_status=${PIPESTATUS[0]}
