@@ -205,7 +205,9 @@ export class TodoListModel {
         // Unarchive from a card/list long-press or the detail page must leave the archive tab.
         let origin = ''
         try { origin = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
-        this.filter = origin === this.category(todo) ? origin : '全部'
+        const validOrigin = origin === '全部' || origin === '个人' || origin === '协作'
+        // Never treat 归档 itself (or an unknown/empty origin) as a destination tab.
+        this.filter = validOrigin && origin === this.category(todo) ? origin : '全部'
         if (this.page === 'detail') {
           this.selected = ''
           this.draft = undefined

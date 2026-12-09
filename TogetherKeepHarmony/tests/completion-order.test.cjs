@@ -160,6 +160,46 @@ test('unarchiving falls back to 全部 when the recorded tab no longer matches t
   assert.equal(origins.get('shared'), '')
 })
 
+test('invalid archive origins fall back to 全部', async () => {
+  for (const origin of ['归档', '', '未知']) {
+    const { model, repo, server } = setup([{ ...todo('shared', [], [owner, collaborator]), archivedByMe: true }])
+    const origins = new Map([['shared', origin]])
+    repo.archiveOrigin = (id) => origins.get(id) ?? ''
+    repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+    repo.setArchived = async (id, archived) => {
+      server.find((todoEntry) => todoEntry.id === id).archivedByMe = archived
+      return { archivedByMe: archived }
+    }
+    model.filter = '归档'
+    await model.archive(model.rows()[0])
+    assert.equal(model.filter, '全部')
+    assert.ok(model.rows().some((entry) => entry.id === 'shared'))
+  }
+})
+
+test('a failed unarchive does not lose the origin for a later successful retry', async () => {
+  const { model, repo, server } = setup([{ ...todo('shared', [], [owner, collaborator]), archivedByMe: true }])
+  const origins = new Map([['shared', '协作']])
+  repo.archiveOrigin = (id) => origins.get(id) ?? ''
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+  let attempts = 0
+  repo.setArchived = async (id, archived) => {
+    if (++attempts === 1) throw new ServiceError(403, 'server error', 'forbidden')
+    server.find((todoEntry) => todoEntry.id === id).archivedByMe = archived
+    return { archivedByMe: archived }
+  }
+  model.filter = '归档'
+  await model.archive(model.rows()[0])
+  assert.equal(model.filter, '归档')
+  assert.equal(model.error, '操作失败，请重试')
+  assert.equal(origins.get('shared'), '协作')
+  assert.equal(model.rows()[0].archivedByMe, true)
+  await model.archive(model.rows()[0])
+  assert.equal(model.filter, '协作')
+  assert.equal(model.notice, '已取消归档')
+  assert.ok(model.rows().some((entry) => entry.id === 'shared'))
+})
+
 test('a failed unarchive keeps the archive tab and the archived state', async () => {
   const { model, repo, server } = setup([{ ...todo('shared', [], [owner, collaborator]), archivedByMe: true }])
   const origins = new Map([['shared', '协作']])
