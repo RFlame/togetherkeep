@@ -260,7 +260,7 @@ final class CollaborationTests: XCTestCase {
         app.buttons["全部"].tap()
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
         row.press(forDuration: 1.0)
-        let collaborate = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == YES", "协作")).firstMatch
+        let collaborate = app.collectionViews.buttons["协作"].firstMatch
         try require(collaborate.waitForExistence(timeout: 5), "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")
         screenshot("v1-r3-guest-context-menu-no-delete")
@@ -660,8 +660,10 @@ final class CollaborationTests: XCTestCase {
         if scoped.waitForExistence(timeout: 3) {
             item = scoped
         } else {
-            item = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == YES", label)).firstMatch
-            try require(item.waitForExistence(timeout: 3), "The menu should contain \(label)")
+            let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
+            try require(matches.firstMatch.waitForExistence(timeout: 3), "The menu should contain \(label)")
+            // hittable is an element property, not a valid XCUIElementQuery key path.
+            item = matches.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? matches.firstMatch
         }
         // SwiftUI menus accept the action tap only after their presentation settles.
         Thread.sleep(forTimeInterval: 0.6)
