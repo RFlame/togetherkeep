@@ -35,11 +35,11 @@ jobs:
       matrix:
         include:
           - suite: todo
-            test: testTodoCollaboration
+            test: testTodoCollaboration testAvatarGroupLayout
           - suite: profile
             test: testAvatarUpload testOwnProfile
           - suite: combined
-            test: testDirectedInvitationAndPersonalArchive
+            test: testDirectedInvitationAndPersonalArchive testStaleTitleConflict testNewBoardInvitationFlow
     env:
       UI_TEST: ${{ matrix.test }}
     steps:

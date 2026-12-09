@@ -84,7 +84,17 @@ struct TodoDisplayOrderTests {
         ])
         precondition(roster.owner?.id == owner.id && roster.members.count == 5)
         expectIDs(roster.collaborators, ["legacy", "first", "second", "third"], "authoritative join order")
-        precondition(roster.invites?.first?.currentStatus == .pending && roster.isArchived)
+        precondition(roster.invites.first?.currentStatus == .pending && roster.isArchived)
+
+        // N2: an old backend, or a snapshot cached before the v1 contract, may
+        // omit `invites` (and other collaboration-only fields). Decoding must
+        // default them instead of failing the whole board.
+        let legacyRoster: Todo = decodeFixture([
+            "id": "legacy-roster", "title": "Legacy", "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]]
+        ])
+        precondition(legacyRoster.invites.isEmpty, "a missing invites field must default to an empty array")
+        precondition(legacyRoster.items.isEmpty && legacyRoster.creator == nil && legacyRoster.archivedByMe == nil)
 
         let incoming: IncomingInvitation = decodeFixture([
             "id": "incoming", "todo": ["id": "new", "title": "Invited"],

@@ -78,10 +78,12 @@ struct CollaborationLine: View {
             creator(maxWidth: nameWidth)
             HStack(spacing: 3) {
                 if avatars != nil {
-                    HStack(spacing: -4) {
+                    // PRD v1.4 (and the confirmed 2dp spec): avatars sit side
+                    // by side with a 2dp gap, never overlapping and without the
+                    // retired white outline.
+                    HStack(spacing: 2) {
                         ForEach(people.prefix(shown)) { person in
                             MemberAvatar(model: model, member: person, size: avatarSize)
-                                .overlay { Circle().stroke(.white, lineWidth: 1) }
                         }
                     }
                     if people.count > shown {

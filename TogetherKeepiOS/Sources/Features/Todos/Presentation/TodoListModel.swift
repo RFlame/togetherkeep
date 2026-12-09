@@ -215,7 +215,8 @@ final class TodoListModel {
             lastAppliedRefresh = refreshSerial
             if todo(receipt.id) == nil, let account {
                 todos.insert(Todo(id: receipt.id, title: input, ownerId: account.id, members: [account], items: [],
-                                  lock: nil, createdAt: nil, titleVersion: nil, invites: receipt.invites), at: 0)
+                                  lock: nil, createdAt: nil, titleVersion: nil,
+                                  invites: receipt.invites ?? []), at: 0)
                 repository.cache(todos)
             }
             sheet = nil
@@ -284,7 +285,7 @@ final class TodoListModel {
             try await repository.withdraw(entry.id, from: todo)
             lastAppliedRefresh = refreshSerial
             if let index = todos.firstIndex(where: { $0.id == todo }) {
-                todos[index].invites?.removeAll { $0.id == entry.id }
+                todos[index].invites.removeAll { $0.id == entry.id }
                 repository.cache(todos)
             }
             await refresh()
@@ -299,7 +300,7 @@ final class TodoListModel {
             let sent = try await repository.sendInvitation(to: person.id, for: todo.id)
             lastAppliedRefresh = refreshSerial
             if let index = todos.firstIndex(where: { $0.id == todo.id }) {
-                let history = todos[index].invites ?? []
+                let history = todos[index].invites
                 todos[index].invites = [sent] + history.filter { $0.id != sent.id && $0.invitee.id != person.id }
                 repository.cache(todos)
             }

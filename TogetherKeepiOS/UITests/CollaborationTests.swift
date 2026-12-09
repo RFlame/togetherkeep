@@ -140,9 +140,10 @@ final class CollaborationTests: XCTestCase {
         var probe = URLRequest(url: try XCTUnwrap(URL(string: endpoint + "/invites")))
         probe.setValue("Bearer " + guest, forHTTPHeaderField: "Authorization")
         let (_, response) = try await URLSession.shared.data(for: probe)
-        let status = (response as? HTTPURLResponse)?.statusCode
-        try XCTSkipIf(status == 404, "The smoke workflow pins a backend before the v1 invitation contract")
-        XCTAssertEqual(status, 200)
+        let status = try XCTUnwrap((response as? HTTPURLResponse)?.statusCode)
+        // The candidate backend ships with the contract; a missing endpoint is a
+        // failure, not a skip, so an old backend can never silently pass.
+        XCTAssertEqual(status, 200, "GET /invites must be served by the candidate backend, got HTTP \(status)")
 
         let guestProfile = try await profile(guest)
         let guestId = try XCTUnwrap(guestProfile["id"] as? String)
@@ -287,6 +288,122 @@ final class CollaborationTests: XCTestCase {
         try require(card.waitForExistence(timeout: 10), "The restored board should return to the previous tab")
         XCTAssertTrue(app.buttons["全部"].exists)
         screenshot("v1-r3-owner-unarchived")
+        try logout(app)
+    }
+
+    @MainActor
+    func testNewBoardInvitationFlow() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "Creator-\(suffix)"
+        let guestName = "NewInvitee-\(suffix)"
+        let owner = try await register(ownerName)
+        let guest = try await register(guestName)
+        let guestProfile = try await profile(guest)
+        let guestId = try XCTUnwrap(guestProfile["id"] as? String)
+
+        // Seed an accepted collaboration so the guest is one of the creator's
+        // recent collaborators and therefore selectable in the create sheet.
+        let warmup = try await request("/todos", token: owner,
+                                       body: ["title": "Warmup Board", "invitees": [guestId]])
+        let warmupInvites = try XCTUnwrap(warmup["invites"] as? [[String: Any]])
+        let warmupInvite = try XCTUnwrap(warmupInvites.first)
+        let warmupInviteId = try XCTUnwrap(warmupInvite["id"] as? String)
+        _ = try await request("/invites/\(warmupInviteId)/accept", token: guest, body: [:])
+
+        let title = "Board Created With Invite"
+        let app = launchApp()
+        try login(app, username: ownerName)
+
+        let newButton = app.buttons["新建 Todo"]
+        try require(newButton.waitForExistence(timeout: 8), "The board should offer a new Todo action")
+        newButton.tap()
+        try require(app.navigationBars["新建 Todo"].waitForExistence(timeout: 8), "The create sheet should open")
+        let titleField = app.textFields["例如：周末采购"]
+        try require(titleField.waitForExistence(timeout: 8), "The create sheet should ask for a title")
+        titleField.tap()
+        titleField.typeText(title)
+
+        app.buttons["选择协作人"].tap()
+        try require(app.navigationBars["选择协作人"].waitForExistence(timeout: 8), "The collaborator picker should open")
+        let guestRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", guestName)).firstMatch
+        try require(guestRow.waitForExistence(timeout: 10), "A recent collaborator should be selectable")
+        screenshot("v1-b2-invite-picker")
+        guestRow.tap()
+        app.buttons["完成"].tap()
+
+        let chip = app.buttons["移除 " + guestName]
+        try require(chip.waitForExistence(timeout: 8), "The selected invitee should appear as a removable chip")
+        screenshot("v1-b2-invite-chip")
+        app.buttons["创建"].tap()
+
+        let toast = app.staticTexts["已发送 1 个邀请，对方确认后加入"]
+        try require(toast.waitForExistence(timeout: 8), "Creating with an invitee should confirm the sent invitation")
+        screenshot("v1-b2-invite-sent-toast")
+
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The new board should appear on the board")
+        card.tap()
+        try require(app.navigationBars[title].waitForExistence(timeout: 8), "The new board detail should open")
+        app.buttons["邀请协作"].tap()
+        try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
+        try require(app.staticTexts["待确认"].waitForExistence(timeout: 8),
+                    "The member list should show the pending invitation")
+        XCTAssertTrue(app.staticTexts[guestName].exists, "The pending invitee should be listed by name")
+        screenshot("v1-b2-invite-pending-member")
+
+        // The server snapshot must agree: pending is not a member yet.
+        let state = try await request("/state", token: owner, method: "GET", body: nil)
+        let todos = try XCTUnwrap(state["todos"] as? [[String: Any]])
+        let created = try XCTUnwrap(todos.first { ($0["title"] as? String) == title })
+        let members = try XCTUnwrap(created["members"] as? [[String: Any]])
+        XCTAssertEqual(members.count, 1, "A pending invitee must not count as a member yet")
+        let invites = try XCTUnwrap(created["invites"] as? [[String: Any]])
+        XCTAssertEqual(invites.first?["status"] as? String, "pending")
+        XCTAssertEqual((invites.first?["invitee"] as? [String: Any])?["id"] as? String, guestId)
+
+        app.buttons["完成"].tap()
+        app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testAvatarGroupLayout() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "RosterOwner-\(suffix)"
+        let owner = try await register(ownerName)
+        let board = try await request("/todos", token: owner, body: ["title": "Roster Board"])
+        let id = try XCTUnwrap(board["id"] as? String)
+        var collaboratorNames: [String] = []
+        for index in 1...7 {
+            let name = "Roster\(index)-\(suffix)"
+            let collaborator = try await register(name)
+            let invitation = try await request("/todos/\(id)/invite", token: owner, body: [:])
+            _ = try await request("/join", token: collaborator,
+                                  body: ["code": try XCTUnwrap(invitation["code"] as? String)])
+            collaboratorNames.append(name)
+        }
+
+        let app = launchApp()
+        try login(app, username: ownerName)
+        let card = app.descendants(matching: .any)["todo.card.Roster Board"].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The roster board should be visible")
+
+        // The collaboration line keeps the join order in its spoken label even
+        // when the avatars themselves shrink to fit the card width.
+        let count = "共 8 人"
+        let spoken = "协作成员：" + collaboratorNames.joined(separator: "、") + "，" + count
+        let exact = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", spoken)).firstMatch
+        let contained = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", spoken)).firstMatch
+        try require(exact.waitForExistence(timeout: 10) || contained.exists,
+                    "The avatar group should read every collaborator in join order with the full count")
+        XCTAssertFalse(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "仅自己")).firstMatch.exists,
+                       "A shared board must not be announced as a personal one")
+        screenshot("v1-b1-avatar-group-multi")
         try logout(app)
     }
 

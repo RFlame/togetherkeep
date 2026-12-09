@@ -523,7 +523,7 @@ private struct MembersScreen: View {
                     }
                 }
                 ForEach(InvitationStatus.allCases, id: \.self) { status in
-                    let entries = (todo.invites ?? []).filter { $0.currentStatus == status }
+                    let entries = todo.invites.filter { $0.currentStatus == status }
                     if !entries.isEmpty {
                         Section(status.label) {
                             ForEach(entries) { entry in
