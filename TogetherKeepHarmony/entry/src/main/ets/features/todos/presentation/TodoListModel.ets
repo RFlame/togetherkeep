@@ -201,13 +201,16 @@ export class TodoListModel {
         if ((e as ServiceError).status === 401) this.report(e as Error)
         throw new Error('操作失败，请重试')
       }
-      if (!archived && this.page === 'detail') {
+      if (!archived) {
+        // Unarchive from a card/list long-press or the detail page must leave the archive tab.
         let origin = ''
         try { origin = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
         this.filter = origin === this.category(todo) ? origin : '全部'
-        this.selected = ''
-        this.draft = undefined
-        this.page = 'board'
+        if (this.page === 'detail') {
+          this.selected = ''
+          this.draft = undefined
+          this.page = 'board'
+        }
       }
       try { this.repo.setArchiveOrigin?.(todo.id, archived ? this.filter : '') } catch (_) {}
       this.todos = this.todos.map((current: Todo) => current.id === todo.id ?
