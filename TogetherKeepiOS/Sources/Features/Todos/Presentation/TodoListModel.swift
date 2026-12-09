@@ -203,18 +203,26 @@ final class TodoListModel {
         await perform(collaboration: !joining) {
             invalidInvitees = []
             let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            let id = try await (joining ? repository.join(input) : repository.create(input, inviting: invitees.map(\.id)))
-            if !joining, todo(id) == nil, let account {
-                lastAppliedRefresh = refreshSerial
-                todos.insert(Todo(id: id, title: input, ownerId: account.id, members: [account], items: [],
-                                  lock: nil, createdAt: nil, titleVersion: nil), at: 0)
+            if joining {
+                let id = try await repository.join(input)
+                await refresh()
+                sheet = nil
+                filter = .all
+                if todo(id) != nil { path = [id] }
+                return
+            }
+            let receipt = try await repository.create(input, inviting: invitees.map(\.id))
+            lastAppliedRefresh = refreshSerial
+            if todo(receipt.id) == nil, let account {
+                todos.insert(Todo(id: receipt.id, title: input, ownerId: account.id, members: [account], items: [],
+                                  lock: nil, createdAt: nil, titleVersion: nil, invites: receipt.invites), at: 0)
                 repository.cache(todos)
             }
-            await refresh()
             sheet = nil
             filter = .all
-            if todo(id) != nil && invitees.isEmpty { path = [id] }
-            if !invitees.isEmpty { notice = "已发送 \(invitees.count) 个邀请，对方确认后加入" }
+            if invitees.isEmpty { path = [receipt.id] }
+            else { notice = "已发送 \(invitees.count) 个邀请，对方确认后加入" }
+            await refresh()
         }
     }
 
@@ -234,9 +242,10 @@ final class TodoListModel {
         let service = failure as? ServiceError
         switch service?.code {
         case "members_full": error = "成员已满"
+        case "already_member": error = "对方已是成员"
         case "invalid_invitee":
             if sheet == .create { invalidInvitees = Set(service?.invalidUserIds ?? []) }
-            error = "部分协作人不可用，请移除后重试"
+            error = "部分协作人不可用"
         default: error = "操作失败，请重试"
         }
     }
@@ -262,6 +271,7 @@ final class TodoListModel {
             invitationRevision += 1
             inbox.removeAll { $0.id == entry.id }
             if accept {
+                lastAppliedRefresh = refreshSerial
                 filter = .shared
                 await refresh()
             }

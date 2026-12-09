@@ -69,6 +69,10 @@ struct TodoListScreen: View {
                                                 VStack(alignment: .leading, spacing: 4) {
                                                     Text(todo.title).foregroundStyle(.primary)
                                                     CollaborationLine(model: model, todo: todo, avatarSize: 13)
+                                                    if let lock = todo.lock, !lock.mine {
+                                                        Label(lock.name + "正在编辑", systemImage: "lock.fill")
+                                                            .font(.caption).foregroundStyle(ochre)
+                                                    }
                                                     CreationTime(createdAt: todo.createdAt)
                                                 }
                                                 Spacer()
@@ -466,7 +470,7 @@ private struct TodoInput: View {
                                         HStack {
                                             MemberAvatar(model: model, member: person, size: 22)
                                             Text(person.readableName)
-                                                .foregroundStyle(model.invalidInvitees.contains(person.id) && model.error != nil ? .red : .primary)
+                                                .foregroundStyle(model.invalidInvitees.contains(person.id) && model.error != nil ? Color.red : Color.primary)
                                             Image(systemName: "xmark").font(.caption2)
                                         }
                                     }.buttonStyle(.borderless).accessibilityLabel("移除 " + person.readableName)

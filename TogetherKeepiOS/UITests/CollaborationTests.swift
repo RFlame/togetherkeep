@@ -20,6 +20,12 @@ final class CollaborationTests: XCTestCase {
         let invitation = try await request(path + "/invite", token: owner, body: [:])
         let code = try XCTUnwrap(invitation["code"] as? String)
         _ = try await request("/join", token: guest, body: ["code": code])
+        for index in 1...3 {
+            let collaborator = try await register("Other\(index)-\(suffix)")
+            let next = try await request(path + "/invite", token: owner, body: [:])
+            let nextCode = try XCTUnwrap(next["code"] as? String)
+            _ = try await request("/join", token: collaborator, body: ["code": nextCode])
+        }
         _ = try await request(path + "/items", token: owner, body: ["text": "Owner item", "requestId": UUID().uuidString])
         _ = try await request(path + "/items", token: guest, body: ["text": "Guest item", "requestId": UUID().uuidString])
         _ = try await request("/todos", token: guest, body: ["title": "Empty Board"])
@@ -32,12 +38,16 @@ final class CollaborationTests: XCTestCase {
         let emptyCard = app.descendants(matching: .any)["todo.card.Empty Board"].firstMatch
         XCTAssertTrue(emptyCard.exists)
         XCTAssertNotEqual(card.frame.minX, emptyCard.frame.minX)
-        let countLabel = "共 2 人"
+        let countLabel = "共 5 人"
         let accessibleCount = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
         XCTAssertTrue(accessibleCount.exists || card.label.contains(countLabel))
         XCTAssertFalse(app.staticTexts["协作人 · " + ownerName].exists)
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("01-board-collaborators")
+        app.buttons["归档"].tap()
+        XCTAssertTrue(app.staticTexts["暂无归档的 Todo"].exists)
+        screenshot("01-archive-empty")
+        app.buttons["全部"].tap()
         card.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
@@ -114,6 +124,73 @@ final class CollaborationTests: XCTestCase {
         app.alerts["删除此 Todo？"].buttons["删除 Todo"].tap()
         XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
         screenshot("06-owner-deleted-todo")
+        try logout(app)
+    }
+
+    @MainActor
+    func testDirectedInvitationAndPersonalArchive() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "Sender-\(suffix)"
+        let guestName = "Invitee-\(suffix)"
+        let owner = try await register(ownerName)
+        let guest = try await register(guestName)
+        var probe = URLRequest(url: try XCTUnwrap(URL(string: endpoint + "/invites")))
+        probe.setValue("Bearer " + guest, forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: probe)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        try XCTSkipIf(status == 404, "The smoke workflow pins a backend before the v1 invitation contract")
+        XCTAssertEqual(status, 200)
+
+        let guestProfile = try await profile(guest)
+        let guestId = try XCTUnwrap(guestProfile["id"] as? String)
+        let title = "Directed Board"
+        let receipt = try await request("/todos", token: owner, body: ["title": title, "invitees": [guestId]])
+        let id = try XCTUnwrap(receipt["id"] as? String)
+        _ = try await request("/todos/\(id)/items", token: owner, body: [
+            "text": "Available upon acceptance", "requestId": UUID().uuidString
+        ])
+
+        let app = launchApp()
+        try login(app, username: guestName)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        let banner = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "邀请你协作")).firstMatch
+        try require(banner.waitForExistence(timeout: 10), "The guest should see the invitation banner")
+        XCTAssertFalse(card.exists)
+        screenshot("v1-guest-pending-invite")
+        banner.tap()
+        try require(app.buttons["接受"].waitForExistence(timeout: 5), "The guest should see the invitation decision")
+        XCTAssertFalse(app.staticTexts["Available upon acceptance"].exists)
+        app.buttons["接受"].tap()
+        try require(card.waitForExistence(timeout: 10), "The board should appear immediately after accepting")
+        screenshot("v1-guest-accepted")
+        try logout(app)
+
+        try login(app, username: ownerName)
+        try require(card.waitForExistence(timeout: 10), "The owner should see the shared board")
+        card.press(forDuration: 0.65)
+        try require(app.buttons["删除"].waitForExistence(timeout: 5), "The owner should see the context menu")
+        screenshot("v1-owner-context-menu")
+        let archive = app.buttons.matching(identifier: "归档").allElementsBoundByIndex.last
+        try XCTUnwrap(archive).tap()
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
+        await fulfillment(of: [hidden], timeout: 8)
+        app.buttons["归档"].tap()
+        try require(card.waitForExistence(timeout: 8), "The archived board should move to the archive tab")
+        card.tap()
+        try require(app.buttons["取消归档"].waitForExistence(timeout: 8), "The archived detail should offer restoration")
+        screenshot("v1-owner-archived-detail")
+        app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+
+        try login(app, username: guestName)
+        try require(card.waitForExistence(timeout: 8), "The owner's archive should leave the guest's board visible")
+        let check = app.buttons["完成 Available upon acceptance"]
+        try require(check.waitForExistence(timeout: 5), "The guest should retain permission to update the board")
+        check.tap()
+        try require(app.buttons["取消完成 Available upon acceptance"].waitForExistence(timeout: 8),
+                    "The guest should be able to complete an item")
+        screenshot("v1-guest-after-owner-archive")
         try logout(app)
     }
 

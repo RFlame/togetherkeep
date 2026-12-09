@@ -95,6 +95,11 @@ struct IncomingInvitation: Decodable, Identifiable {
     var isExpired: Bool { Double(expiresAt) <= Date().timeIntervalSince1970 * 1_000 }
 }
 
+struct TodoCreation: Decodable {
+    let id: String
+    let invites: [SentInvitation]?
+}
+
 struct RecentCollaborator: Decodable {
     let user: Member
     let lastCollaboratedAt: Int64?
@@ -155,7 +160,7 @@ protocol TodoRepository: AnyObject {
     func snapshot() async throws -> BoardState
     func profile() async throws -> Member
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member
-    func create(_ title: String, inviting ids: [String]) async throws -> String
+    func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation
     func recentCollaborators() async throws -> [RecentCollaborator]
     func incomingInvitations() async throws -> [IncomingInvitation]
     func respond(to invitation: String, accept: Bool) async throws

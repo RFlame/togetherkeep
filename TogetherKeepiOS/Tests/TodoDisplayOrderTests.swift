@@ -65,6 +65,41 @@ struct TodoDisplayOrderTests {
 
         precondition(!model.canDelete(nil) && !model.canDelete(collaborator.id) && model.canDelete(owner.id))
         precondition(complete.collaborators.map(\.id) == [collaborator.id])
+
+        let roster: Todo = decodeFixture([
+            "id": "roster", "title": "Roster", "ownerId": owner.id, "items": [],
+            "creator": ["id": owner.id, "name": owner.name],
+            "members": [
+                ["id": owner.id, "name": owner.name],
+                ["id": "legacy", "name": "Legacy", "joinedAt": NSNull()],
+                ["id": "first", "name": "First", "joinedAt": 1000],
+                ["id": "second", "name": "Second", "joinedAt": 2000],
+                ["id": "third", "name": "Third", "joinedAt": 3000]
+            ],
+            "invites": [[
+                "id": "pending", "invitee": ["id": "future", "name": "Future"], "status": "pending",
+                "expiresAt": Int64(Date().timeIntervalSince1970 * 1000) + 60_000
+            ]],
+            "archivedByMe": true
+        ])
+        precondition(roster.owner?.id == owner.id && roster.members.count == 5)
+        expectIDs(roster.collaborators, ["legacy", "first", "second", "third"], "authoritative join order")
+        precondition(roster.invites?.first?.currentStatus == .pending && roster.isArchived)
+
+        let incoming: IncomingInvitation = decodeFixture([
+            "id": "incoming", "todo": ["id": "new", "title": "Invited"],
+            "inviter": ["id": collaborator.id, "name": collaborator.name],
+            "expiresAt": Int64(Date().timeIntervalSince1970 * 1000) + 60_000
+        ])
+        repository.invitationError = ServiceError(status: 409, message: "Full", code: "members_full")
+        model.sheet = .incoming(incoming.id)
+        await model.respond(to: incoming, accept: true, fromInbox: false)
+        precondition(model.error == "成员已满" && model.sheet == .incoming(incoming.id) && model.filter == .all)
+        repository.invitationError = nil
+        await model.respond(to: incoming, accept: true, fromInbox: false)
+        precondition(model.error == nil && model.sheet == nil && model.filter == .shared)
+        precondition(repository.respondedInvitations == [incoming.id, incoming.id], "retry uses the original invite")
+
         let legacy: Member = decodeFixture(["id": owner.id, "name": owner.name])
         precondition(legacy.avatar == nil && legacy.gender == nil)
         await model.openProfile()
@@ -152,6 +187,8 @@ private final class TestRepository: TodoRepository {
     var rejectProfile = false
     var rejectLock = false
     var rejectArchive = false
+    var invitationError: ServiceError?
+    var respondedInvitations: [String] = []
     private var archiveOrigins: [String: String] = [:]
     var releasedLeases: [String] = []
     var submittedDraft: Draft?
@@ -189,10 +226,13 @@ private final class TestRepository: TodoRepository {
         storedProfile = Member(id: original.id, name: name, avatar: avatar, gender: gender)
         return storedProfile
     }
-    func create(_ title: String, inviting ids: [String]) async throws -> String { fatalError("Unexpected create") }
+    func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation { fatalError("Unexpected create") }
     func recentCollaborators() async throws -> [RecentCollaborator] { [] }
     func incomingInvitations() async throws -> [IncomingInvitation] { [] }
-    func respond(to invitation: String, accept: Bool) async throws { fatalError("Unexpected invitation response") }
+    func respond(to invitation: String, accept: Bool) async throws {
+        respondedInvitations.append(invitation)
+        if let invitationError { throw invitationError }
+    }
     func withdraw(_ invitation: String, from todo: String) async throws { fatalError("Unexpected withdrawal") }
     func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation { fatalError("Unexpected send") }
     func avatarData(for member: Member) async throws -> Data? { nil }

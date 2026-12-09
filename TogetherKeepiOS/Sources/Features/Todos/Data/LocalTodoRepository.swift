@@ -123,24 +123,23 @@ final class ServiceTodoRepository: TodoRepository {
     func snapshot() async throws -> BoardState { try await request("/state") }
 
     // Collaboration, invitation and archive contract v1.
-    func create(_ title: String, inviting ids: [String]) async throws -> String {
+    func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation {
         let invitees = ids.sorted()
         let matchingRetry = pendingCreation?.title == title && pendingCreation?.invitees == invitees
         let requestId = (matchingRetry ? pendingCreation?.requestId : nil) ?? UUID().uuidString
         pendingCreation = (title, invitees, requestId)
         var body: [String: Any] = ["title": title, "requestId": requestId]
         if !invitees.isEmpty { body["invitees"] = invitees }
-        let receipt: CreationResponse = try await request("/todos", body: body)
+        let receipt: TodoCreation = try await request("/todos", body: body)
         if !invitees.isEmpty && receipt.invites == nil {
             throw ServiceError(status: 0, message: "服务未返回协作邀请")
         }
         pendingCreation = nil
-        return receipt.id
+        return receipt
     }
 
     private struct RecentResponse: Decodable { let collaborators: [RecentCollaborator] }
     private struct InboxResponse: Decodable { let invites: [IncomingInvitation] }
-    private struct CreationResponse: Decodable { let id: String; let invites: [SentInvitation]? }
     private struct SentResponse: Decodable { let invite: SentInvitation }
     private struct ArchiveResponse: Decodable { let archivedByMe: Bool }
 
