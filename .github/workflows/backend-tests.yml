@@ -81,7 +81,47 @@ jobs:
           fi
       - name: Assemble debug APK
         working-directory: TogetherKeepAndroid
-        run: ./gradlew --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence_dir="$RUNNER_TEMP/android-build-evidence"
+          mkdir -p "$evidence_dir"
+          results=()
+          build_status=1
+
+          for attempt in 1 2 3; do
+            echo "Android build attempt $attempt/3"
+            gradle_args=(--no-daemon)
+            if (( attempt > 1 )); then
+              gradle_args+=(--refresh-dependencies)
+            fi
+
+            if ./gradlew "${gradle_args[@]}" :app:assembleDebug 2>&1 | tee "$evidence_dir/android-attempt-$attempt.log"; then
+              results+=("Attempt $attempt/3: succeeded")
+              build_status=0
+              break
+            else
+              build_status=$?
+              results+=("Attempt $attempt/3: failed (exit $build_status)")
+            fi
+
+            if (( attempt < 3 )); then
+              sleep "$((attempt * 10))"
+            fi
+          done
+
+          {
+            echo "### Android debug build attempts"
+            printf -- '- %s\n' "${results[@]}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$build_status"
+      - name: Upload Android build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-evidence
+          path: ${{ runner.temp }}/android-build-evidence/android-attempt-*.log
+          if-no-files-found: ignore
 
   ios:
     name: iOS build and model tests
