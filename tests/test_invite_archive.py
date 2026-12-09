@@ -3,6 +3,7 @@ import base64
 import concurrent.futures
 import contextlib
 import http.client
+import io
 import json
 import sqlite3
 import threading
@@ -183,13 +184,95 @@ class InviteArchiveAPI(CollaborationFixture):
             with patch.object(self.server.store, 'request', side_effect=error):
                 self.assertEqual(self.call(path, {}, self.owner),
                                  (status, {'error': str(error), 'code': code}))
-        with patch.object(self.server.store, 'request', side_effect=sqlite3.IntegrityError('UNIQUE failed')):
+        # An unmapped status keeps `error` and omits `code` instead of raising KeyError.
+        with patch.object(self.server.store, 'request', side_effect=Problem(418, '未知状态')):
+            self.assertEqual(self.call(path, {}, self.owner), (418, {'error': '未知状态'}))
+        with patch.object(self.server.store, 'request', side_effect=Problem(409, '满员', 'members_full')):
             self.assertEqual(self.call(path, {}, self.owner),
-                             (409, {'error': '数据冲突，请重试', 'code': 'request_conflict'}))
+                             (409, {'error': '满员', 'code': 'members_full'}))
+        log = io.StringIO()
+        # Uniqueness races stay retryable conflicts.
+        for error in ('UNIQUE constraint failed: users.name', 'PRIMARY KEY must be unique'):
+            with self.subTest(error=error), contextlib.redirect_stderr(log), patch.object(
+                    self.server.store, 'request', side_effect=sqlite3.IntegrityError(error)):
+                self.assertEqual(self.call(path, {}, self.owner),
+                                 (409, {'error': '数据冲突，请重试', 'code': 'request_conflict'}))
+        for error in ('FOREIGN KEY constraint failed',
+                      'NOT NULL constraint failed: todos.title',
+                      'CHECK constraint failed: status',
+                      'some other integrity problem'):
+            with self.subTest(error=error), contextlib.redirect_stderr(log), patch.object(
+                    self.server.store, 'request', side_effect=sqlite3.IntegrityError(error)):
+                self.assertEqual(self.call(path, {}, self.owner),
+                                 (503, {'error': '数据服务暂不可用，请重试',
+                                        'code': 'service_unavailable'}))
+        # Non-uniqueness faults are logged as server data problems.
+        self.assertIn('FOREIGN KEY constraint failed', log.getvalue())
         # Existing endpoints keep the bare `error` body for the same mapping.
-        with patch.object(self.server.store, 'request', side_effect=Problem(423, '正在编辑')):
-            self.assertEqual(self.call(self.base + 'check', {'itemId': self.item, 'done': True}, self.owner),
-                             (423, {'error': '正在编辑'}))
+        for error, expected in ((Problem(423, '正在编辑'), (423, {'error': '正在编辑'})),
+                                (sqlite3.IntegrityError('FOREIGN KEY constraint failed'),
+                                 (503, {'error': '数据服务暂不可用，请重试'}))):
+            with self.subTest(error=str(error)), patch.object(self.server.store, 'request', side_effect=error):
+                self.assertEqual(self.call(self.base + 'check', {'itemId': self.item, 'done': True}, self.owner),
+                                 expected)
+
+    def test_startup_removes_orphans_in_batches(self):
+        path = Path(self.server.store.path)
+        rows = 1201
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.executemany('INSERT INTO targeted_invites(id,todo,inviter,invitee,status,created_at,expires_at) '
+                           'VALUES(?,?,?,?,?,?,?)',
+                           [(f'ghost-invite-{index}', f'ghost-todo-{index}', 'ghost-inviter',
+                             f'ghost-invitee-{index}', 'pending', 1, 2) for index in range(rows)])
+            db.executemany('INSERT INTO todo_archives VALUES(?,?,?)',
+                           [(f'ghost-todo-{index}', f'ghost-user-{index}', 1) for index in range(rows)])
+            db.executemany('INSERT INTO member_joined VALUES(?,?,?)',
+                           [(f'ghost-todo-{index}', f'ghost-user-{index}', 1) for index in range(rows)])
+        log = io.StringIO()
+        with contextlib.redirect_stderr(log):
+            self.server.store = Database(path)
+        with contextlib.closing(self.server.store.connect()) as db:
+            remaining = {table: db.execute("SELECT COUNT(*) FROM " + table + " WHERE todo LIKE 'ghost-%'")
+                         .fetchone()[0] for table in ('targeted_invites', 'todo_archives', 'member_joined')}
+        self.assertEqual(remaining, {'targeted_invites': 0, 'todo_archives': 0, 'member_joined': 0})
+        for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+            self.assertIn(f'removed orphan rows from {table}: {rows} row(s)', log.getvalue())
+        # The real membership row is untouched.
+        self.assertEqual(len(self.snapshot(self.owner)['members']), 1)
+
+    def test_startup_backfills_invites_for_existing_members(self):
+        declined = self.send()
+        self.ok('/invites/' + declined['id'] + '/decline', {}, self.peer)
+        other, other_id = self.register('历史成员')
+        pending = self.send(other_id)
+        # Recreate the PR #21 history: members added without resolving an old invite.
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE targeted_invites SET expires_at=0 WHERE id=?', (pending['id'],))
+            for uid in (self.peer_id, other_id):
+                db.execute('INSERT INTO members VALUES(?,?)', (self.todo, uid))
+                db.execute('INSERT INTO member_joined VALUES(?,?,?)', (self.todo, uid, 1))
+        path = Path(self.server.store.path)
+        log = io.StringIO()
+        with contextlib.redirect_stderr(log):
+            self.server.store = Database(path)
+        with contextlib.closing(self.server.store.connect()) as db:
+            rows = [dict(row) for row in db.execute(
+                'SELECT status,responded_at FROM targeted_invites WHERE todo=? ORDER BY invitee',
+                (self.todo,))]
+        self.assertEqual(rows, [{'status': 'accepted', 'responded_at': None}] * 2)
+        self.assertIn('accepted historical invites for existing members: 2 row(s)', log.getvalue())
+        self.assertEqual(self.snapshot(self.owner)['invites'], [])
+        for token in (self.peer, other):
+            self.assertEqual(self.ok('/invites', token=token)['invites'], [])
+        self.assert_error(self.base + 'invites', {'userId': self.peer_id}, self.owner, 409, 'already_member')
+        self.assert_error(self.base + 'invites', {'userId': other_id}, self.owner, 409, 'already_member')
+        # Re-running the startup migration is idempotent.
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.server.store = Database(path)
+        with contextlib.closing(self.server.store.connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM targeted_invites WHERE todo=? "
+                                        "AND status='accepted' AND responded_at IS NULL",
+                                        (self.todo,)).fetchone()[0], 2)
 
     def seed_members(self, total):
         user_ids = [f'fixture-user-{index:02}' for index in range(total)]
@@ -197,6 +280,14 @@ class InviteArchiveAPI(CollaborationFixture):
             db.executemany('INSERT INTO users VALUES(?,?,?,?)', [(uid, uid, b'', b'') for uid in user_ids])
             db.executemany('INSERT INTO members VALUES(?,?)', [(self.todo, uid) for uid in user_ids])
         return user_ids
+
+    def test_legacy_code_join_full_error_has_no_code(self):
+        self.seed_members(49)
+        code = self.ok(self.base + 'invite', {}, self.owner)['code']
+        # /join is a legacy endpoint: the 409 body keeps only `error`.
+        self.assertEqual(self.call('/join', {'code': code}, self.peer),
+                         (409, {'error': '成员已满（最多 50 人）'}))
+        self.assertEqual(len(self.snapshot(self.owner)['members']), 50)
 
     def test_member_cap_is_atomic_for_code_join_and_accept(self):
         members = self.seed_members(48)
@@ -319,19 +410,28 @@ class InviteArchiveAPI(CollaborationFixture):
         self.assertEqual(invite['invitee']['avatarUrl'], path)
         etag = verify_binary(self.peer)
         self.assertEqual(verify_binary(self.owner), etag)
-        cached = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
-                                                       'If-None-Match': etag})
-        with self.assertRaises(HTTPError) as response:
-            urlopen(cached, timeout=5)
-        self.assertEqual(response.exception.code, 304)
-        self.assertEqual(response.exception.read(), b'')
-        self.assertEqual(response.exception.headers['ETag'], etag)
-        self.assertEqual(response.exception.headers['Cache-Control'], 'private, max-age=300')
-        self.assertIsNone(response.exception.headers['Content-Length'])
-        stale = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
-                                                      'If-None-Match': '"stale"'})
-        with urlopen(stale, timeout=5) as response:
-            self.assertEqual((response.status, response.read()), (200, image))
+
+        def verify_cached(header):
+            cached = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
+                                                           'If-None-Match': header})
+            with self.assertRaises(HTTPError) as response:
+                urlopen(cached, timeout=5)
+            self.assertEqual(response.exception.code, 304)
+            self.assertEqual(response.exception.read(), b'')
+            self.assertEqual(response.exception.headers['ETag'], etag)
+            self.assertEqual(response.exception.headers['Cache-Control'], 'private, max-age=300')
+            self.assertIsNone(response.exception.headers['Content-Length'])
+
+        # If-None-Match is a comma-separated list with optional weak prefixes, or `*`.
+        for header in (etag, '"stale", ' + etag, 'W/' + etag, '*', ' "other" , w/' + etag + ' '):
+            with self.subTest(header=header):
+                verify_cached(header)
+        for header in ('"stale"', 'W/"stale"', '"other", "stale"'):
+            with self.subTest(header=header):
+                stale = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
+                                                              'If-None-Match': header})
+                with urlopen(stale, timeout=5) as response:
+                    self.assertEqual((response.status, response.read()), (200, image))
         self.ok('/invites/' + invite['id'] + '/decline', {}, self.peer)
         self.assert_error(path, None, self.owner, 404, 'avatar_not_found')
         self.share()

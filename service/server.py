@@ -21,6 +21,7 @@ INVITE_SECONDS = 24 * 3600
 HASH_ROUNDS = 310000
 AVATAR_MAX_BYTES = 256 * 1024
 MAX_MEMBERS = 50
+ORPHAN_BATCH = 500
 PROFILE_FIELDS = ('name', 'avatar', 'gender')
 AVATAR_SIGNATURES = {
     'data:image/jpeg;base64': b'\xff\xd8\xff',
@@ -138,6 +139,67 @@ def uses_collab_errors(method, path, body):
     return collab_path(method, path)
 
 
+def integrity_problem(exc):
+    """Split retryable uniqueness races from server-side data faults."""
+    message = str(exc)
+    if 'UNIQUE constraint failed' in message or 'PRIMARY KEY' in message:
+        return 409, '数据冲突，请重试', 'request_conflict'
+    return 503, '数据服务暂不可用，请重试', 'service_unavailable'
+
+
+def weak_etag_match(header, etag):
+    """RFC 7232 weak comparison over a comma-separated If-None-Match value."""
+    if not header or not etag:
+        return False
+    for candidate in header.split(','):
+        candidate = candidate.strip()
+        if candidate == '*':
+            return True
+        if candidate[:2].upper() == 'W/':
+            candidate = candidate[2:].strip()
+        if candidate == etag:
+            return True
+    return False
+
+
+def batched_migration(db, statement, description):
+    """Run LIMITed writes in independent transactions until they stop changing rows."""
+    total = 0
+    while True:
+        with db:
+            changed = db.execute(statement).rowcount
+        total += changed
+        if changed < ORPHAN_BATCH:
+            break
+    if total:
+        print(f'Startup migration: {description}: {total} row(s)', file=sys.stderr)
+    return total
+
+
+def cleanup_orphans(db):
+    # An old server deletes Todos without knowing the collaboration tables.
+    for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+        batched_migration(
+            db,
+            f'DELETE FROM {table} WHERE rowid IN (SELECT rowid FROM {table} '
+            f'WHERE todo NOT IN (SELECT id FROM todos) LIMIT {ORPHAN_BATCH})',
+            f'removed orphan rows from {table}',
+        )
+
+
+def backfill_member_invites(db):
+    # PR #21 could add a member without resolving an older declined/expired invite.
+    batched_migration(
+        db,
+        "UPDATE targeted_invites SET status='accepted',responded_at=NULL "
+        'WHERE rowid IN (SELECT i.rowid FROM targeted_invites i JOIN members m '
+        "ON m.todo=i.todo AND m.user_id=i.invitee "
+        "WHERE NOT (i.status='accepted' AND i.responded_at IS NULL) "
+        f'LIMIT {ORPHAN_BATCH})',
+        'accepted historical invites for existing members',
+    )
+
+
 def profile_avatar(value):
     if value is None:
         return None
@@ -174,9 +236,10 @@ class Database:
                     for column, definition in additions.items():
                         if column not in columns:
                             db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
-                # An older server can delete a Todo without knowing the collaboration tables.
-                for table in ('targeted_invites', 'todo_archives', 'member_joined'):
-                    db.execute(f'DELETE FROM {table} WHERE todo NOT IN (SELECT id FROM todos)')
+            # Keep the migration short: cleanup and backfill use their own
+            # per-batch transactions so a big database does not hold the lock.
+            cleanup_orphans(db)
+            backfill_member_invites(db)
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -230,7 +293,11 @@ class Database:
                 hashed = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, HASH_ROUNDS)
                 try:
                     db.execute('INSERT INTO users VALUES(?,?,?,?)', (uid, name, salt, hashed))
-                except sqlite3.IntegrityError:
+                except sqlite3.IntegrityError as exc:
+                    # Only a duplicate name is expected here; surface real data faults.
+                    message = str(exc)
+                    if 'UNIQUE constraint failed' not in message and 'PRIMARY KEY' not in message:
+                        raise
                     raise Problem(409, '该用户名已被使用')
             else:
                 user = db.execute('SELECT u.id,u.salt,u.password,COALESCE(p.name,u.name) AS name '
@@ -542,6 +609,7 @@ class AccountRequest:
             raise Problem(404, '邀请码无效、已使用或已过期')
         tid = invite['todo']
         if not self.is_member(tid, self.uid):
+            # /join is a legacy endpoint: a full Todo returns 409 with `error` only.
             self.require_member_slot(tid)
             self.add_member(tid)
             self.db.execute('DELETE FROM invitations WHERE code=?', (code,))
@@ -719,17 +787,21 @@ class Handler(BaseHTTPRequestHandler):
             if uses_collab_errors(self.command, path, body) or exc.code == 'request_too_large':
                 default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
                                  404: 'not_found', 409: 'request_conflict', 413: 'request_too_large',
-                                 423: 'locked'}
-                response.update(code=exc.code or default_codes[status], **exc.details)
+                                 423: 'locked', 503: 'service_unavailable'}
+                code = exc.code or default_codes.get(status)
+                if code is not None:
+                    response['code'] = code
+                response.update(exc.details)
         except (ValueError, UnicodeError):
             status, response = 400, {'error': '请求格式无效'}
             if uses_collab_errors(self.command, path, body):
                 response['code'] = 'bad_request'
         except sqlite3.IntegrityError as exc:
-            print('Database conflict:', exc, file=sys.stderr)
-            status, response = 409, {'error': '数据冲突，请重试'}
+            status, message, code = integrity_problem(exc)
+            print('Database integrity error:', exc, file=sys.stderr)
+            response = {'error': message}
             if uses_collab_errors(self.command, path, body):
-                response['code'] = 'request_conflict'
+                response['code'] = code
         except sqlite3.OperationalError as exc:
             print('Database operation:', exc, file=sys.stderr)
             status, response = 503, {'error': '数据服务暂不可用，请重试'}
@@ -742,7 +814,7 @@ class Handler(BaseHTTPRequestHandler):
             etag = '"' + hashlib.sha256(data).hexdigest() + '"'
         else:
             content_type, data = 'application/json; charset=utf-8', json.dumps(response, ensure_ascii=False).encode()
-        if etag is not None and self.headers.get('If-None-Match', '').strip() == etag:
+        if etag is not None and weak_etag_match(self.headers.get('If-None-Match', ''), etag):
             self.send_response(304)
             self.send_header('ETag', etag)
             self.send_header('Cache-Control', cache)
