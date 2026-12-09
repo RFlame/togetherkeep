@@ -1,0 +1,237 @@
+package com.togetherkeep.android.features.todos.presentation
+
+import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
+import com.togetherkeep.android.features.todos.domain.Profile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+
+private const val AvatarBytes = 256 * 1024
+private const val AvatarPixels = 512
+private val genders = mapOf(null to "未设置", "male" to "男", "female" to "女", "other" to "其他")
+
+@Composable
+internal fun ProfileScreen(model: TodoListViewModel) {
+    val profile = model.profile ?: return
+    val draft = model.profileDraft
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(if (draft == null) "个人资料" else "编辑个人资料", style = MaterialTheme.typography.headlineMedium)
+        if (draft == null) {
+            ProfileSummary(profile)
+            Button(model::editProfile, enabled = !model.busy) { Text("编辑资料") }
+            TextButton(model::backFromProfile, enabled = !model.busy) { Text("返回面板") }
+        } else {
+            ProfileAvatar(draft)
+            ProfileFields(model, draft)
+        }
+    }
+}
+
+@Composable
+internal fun MemberProfileScreen(model: TodoListViewModel) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("协作者资料", style = MaterialTheme.typography.headlineMedium)
+        val profile = model.memberProfile
+        if (profile != null) ProfileSummary(profile)
+        else if (model.busy) Text("正在读取资料…")
+        else Text("资料暂不可查看")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(model::reloadMemberProfile, enabled = !model.busy) { Text("刷新资料") }
+            TextButton(model::backFromMemberProfile, enabled = !model.busy) { Text("返回清单") }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSummary(profile: Profile) {
+    ProfileAvatar(profile)
+    Text("姓名", style = MaterialTheme.typography.labelLarge)
+    Text(profile.name)
+    Text("性别", style = MaterialTheme.typography.labelLarge)
+    Text(genders[profile.gender] ?: "未设置")
+}
+
+@Composable
+private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
+    var reading by remember { mutableStateOf(false) }
+    var avatarError by remember { mutableStateOf(false) }
+    val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            reading = true
+            avatarError = false
+            try {
+                val avatar = withContext(Dispatchers.IO) { encodeAvatar(resolver, uri) }
+                model.profileDraft?.let { model.changeProfile(it.copy(avatar = avatar)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                avatarError = true
+            } finally {
+                reading = false
+            }
+        }
+    }
+    Row {
+        TextButton({ picker.launch("image/*") }, enabled = !model.busy && !reading) { Text("选择头像") }
+        TextButton({
+            avatarError = false
+            model.changeProfile(draft.copy(avatar = null))
+        }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
+    }
+    if (reading) Text("正在读取头像…")
+    if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
+    OutlinedTextField(
+        draft.name, { model.changeProfile(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
+        label = { Text("姓名") }, supportingText = { Text("1 至 40 个字符") },
+        singleLine = true, enabled = !model.busy
+    )
+    Text("性别", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        genders.forEach { (value, label) ->
+            FilterChip(
+                selected = draft.gender == value,
+                onClick = { model.changeProfile(draft.copy(gender = value)) },
+                label = { Text(label) },
+                enabled = !model.busy
+            )
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(model::saveProfile, enabled = !model.busy && !reading && draft.name.isNotBlank()) { Text("保存") }
+        TextButton(model::backFromProfile, enabled = !model.busy) { Text("取消") }
+    }
+}
+
+@Composable
+private fun ProfileAvatar(profile: Profile) {
+    val bitmap by produceState<Bitmap?>(null, profile.avatar) {
+        value = null
+        value = withContext(Dispatchers.Default) {
+            profile.avatar?.let { runCatching { decodeAvatar(it) }.getOrNull() }
+        }
+    }
+    val image = bitmap
+    if (image != null) {
+        Image(
+            image.asImageBitmap(), contentDescription = "头像",
+            modifier = Modifier.size(96.dp).clip(CircleShape), contentScale = ContentScale.Crop
+        )
+    } else {
+        Surface(Modifier.size(96.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("默认头像", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+private fun avatarSample(bounds: BitmapFactory.Options): Int {
+    val largest = maxOf(bounds.outWidth, bounds.outHeight)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Invalid image")
+    var sample = 1
+    while (largest / sample > 2 * AvatarPixels) sample *= 2
+    return sample
+}
+
+private fun decodeAvatar(avatar: String): Bitmap? {
+    if (avatar.length > 4 * ((AvatarBytes + 2) / 3) + 24) return null
+    val mime = avatar.substringBefore(',').removePrefix("data:").removeSuffix(";base64")
+    if (mime != "image/jpeg" && mime != "image/png") return null
+    val bytes = Base64.decode(avatar.substringAfter(','), Base64.NO_WRAP)
+    if (bytes.size > AvatarBytes) return null
+    val options = avatarOptions(bytes)
+    if (options.outMimeType != mime) return null
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+}
+
+private fun encodeAvatar(resolver: ContentResolver, uri: Uri): String {
+    val original = resolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(AvatarBytes + 1)
+        var size = 0
+        while (size < buffer.size) {
+            val count = input.read(buffer, size, buffer.size - size)
+            if (count <= 0) break
+            size += count
+        }
+        buffer.copyOf(size)
+    } ?: throw IOException("Unreadable image")
+    if (original.size <= AvatarBytes) {
+        val options = avatarOptions(original)
+        val mime = options.outMimeType
+        if (mime == "image/jpeg" || mime == "image/png") {
+            val image = BitmapFactory.decodeByteArray(original, 0, original.size, options)
+                ?: throw IOException("Unreadable image")
+            image.recycle()
+            return "data:$mime;base64," + Base64.encodeToString(original, Base64.NO_WRAP)
+        }
+    }
+    return compressAvatar(resolver, uri)
+}
+
+private fun compressAvatar(resolver: ContentResolver, uri: Uri): String {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    options.inSampleSize = avatarSample(options)
+    options.inJustDecodeBounds = false
+    val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: throw IOException("Unreadable image")
+    val scale = AvatarPixels.toFloat() / maxOf(bitmap.width, bitmap.height)
+    val scaled = if (scale < 1) {
+        bitmap.scale((bitmap.width * scale).toInt().coerceAtLeast(1),
+            (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+    } else bitmap
+    return try {
+        ByteArrayOutputStream().use { output ->
+            for (quality in listOf(90, 75, 60, 45)) {
+                output.reset()
+                if (scaled.compress(Bitmap.CompressFormat.JPEG, quality, output) && output.size() <= AvatarBytes) {
+                    return "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                }
+            }
+            throw IOException("Image exceeds avatar size")
+        }
+    } finally {
+        if (scaled !== bitmap) scaled.recycle()
+        bitmap.recycle()
+    }
+}
+
+private fun avatarOptions(bytes: ByteArray): BitmapFactory.Options {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    options.inSampleSize = avatarSample(options)
+    options.inJustDecodeBounds = false
+    return options
+}

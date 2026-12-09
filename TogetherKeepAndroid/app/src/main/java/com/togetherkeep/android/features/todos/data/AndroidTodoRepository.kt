@@ -3,6 +3,7 @@ package com.togetherkeep.android.features.todos.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -91,20 +92,28 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         get() = prefs.getBoolean(scope + "cards", true)
         set(value) = prefs.edit().putBoolean(scope + "cards", value).apply()
 
-    private suspend fun request(path: String, body: JSONObject? = null, base: String = endpoint, bearer: String = token): JSONObject =
+    private suspend fun request(
+        path: String,
+        body: JSONObject? = null,
+        base: String = endpoint,
+        bearer: String = token,
+        method: String = if (body == null) "GET" else "POST"
+    ): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = URL(base + path).openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 5000
                 connection.readTimeout = 7000
                 connection.instanceFollowRedirects = false
+                connection.requestMethod = method
                 connection.setRequestProperty("Accept", "application/json")
                 if (bearer.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer " + bearer)
                 if (body != null) {
-                    connection.requestMethod = "POST"
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    // Optional JSON slash escapes can push an otherwise valid Base64 avatar over the request limit.
+                    val payload = body.toString().replace("\\/", "/")
+                    connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 }
                 val status = connection.responseCode
                 if (status !in 200..299) {
@@ -143,6 +152,25 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         val result = snapshot(data)
         prefs.edit().putString(scope + "cache", data.toString()).apply()
         return result
+    }
+    override suspend fun profile(): Profile = profileResponse(request("/me"), prefs.getString("user", null))
+
+    override suspend fun memberProfile(userId: String): Profile =
+        profileResponse(request("/users/${Uri.encode(userId)}/profile"), userId)
+
+    override suspend fun updateProfile(original: Profile, edited: Profile): Profile {
+        val changes = JSONObject()
+        if (original.name != edited.name) changes.put("name", edited.name)
+        if (original.avatar != edited.avatar) changes.put("avatar", edited.avatar ?: JSONObject.NULL)
+        if (original.gender != edited.gender) changes.put("gender", edited.gender ?: JSONObject.NULL)
+        if (changes.length() == 0) return original
+        return profileResponse(request("/me", changes, method = "PATCH"), prefs.getString("user", null))
+    }
+
+    private fun profileResponse(result: JSONObject, expectedId: String?): Profile {
+        val user = result.getJSONObject("user")
+        check(user.getString("id") == expectedId) { "返回的资料与请求不匹配" }
+        return Profile(user.getString("name"), user.opt("avatar") as? String, user.opt("gender") as? String)
     }
     override suspend fun create(title: String, invitees: List<String>): CreatedTodo {
         val creation = pendingCreation?.takeIf { it.title == title && it.invitees == invitees }

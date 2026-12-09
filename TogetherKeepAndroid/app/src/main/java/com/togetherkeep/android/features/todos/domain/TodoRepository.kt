@@ -10,6 +10,7 @@ enum class InviteStatus { PENDING, DECLINED, EXPIRED }
 data class SentInvite(val id: String, val invitee: Member, val status: InviteStatus)
 data class ReceivedInvite(val id: String, val title: String, val inviter: Member)
 data class CreatedTodo(val id: String, val invitationsSent: Int)
+data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
 data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int, val createdAt: Long?,
                     val creatorId: String? = null) {
@@ -54,6 +55,9 @@ interface TodoRepository {
     fun archiveOrigin(id: String): String?
     fun setArchiveOrigin(id: String, origin: String?)
     suspend fun avatar(path: String): Bitmap?
+    suspend fun profile(): Profile
+    suspend fun memberProfile(userId: String): Profile
+    suspend fun updateProfile(original: Profile, edited: Profile): Profile
     suspend fun join(code: String): String
     suspend fun invite(id: String): String
     suspend fun remove(id: String, userId: String)
