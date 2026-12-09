@@ -332,7 +332,91 @@ class CollaborationAPI(unittest.TestCase):
             self.assertEqual(todo, self.ok('/state', token=self.owner)['todos'][0])
             self.assertEqual(todo['createdAt'], now * 1000 + 125)
             self.assertEqual(todo['items'], [{'id': item['id'], 'text': '订两张票', 'done': True,
-                                             'version': 2, 'createdAt': now * 1000 + 2500}])
+                                             'version': 2, 'createdAt': now * 1000 + 2500, 'creatorId': self.peer_id}])
+
+    def test_creator_deletions_are_authorized_atomic_and_replayable(self):
+        self.share()
+        item_payload = {'text': '协作事项', 'requestId': 'peer-item'}
+        peer_item = self.ok(self.base + 'items', item_payload, self.peer)['id']
+        invitation = self.ok(self.base + 'invite', {}, self.owner)['code']
+        owner_item = {'itemId': self.item, 'requestId': 'delete-owner-item'}
+        peer_item_request = {'itemId': peer_item, 'requestId': 'delete-peer-item'}
+        todo_request = {'requestId': 'delete-todo'}
+        self.assertEqual(self.call(self.base + 'delete-item', owner_item, self.peer)[0], 403)
+        self.assertEqual(self.call(self.base + 'delete-item',
+                                   dict(owner_item, creatorId=self.ok('/state', token=self.owner)['user']['id']),
+                                   self.peer)[0], 403)
+        self.assertEqual(self.call(self.base + 'delete-item', peer_item_request, self.owner)[0], 403)
+        self.assertEqual(self.call(self.base + 'delete', todo_request, self.peer)[0], 403)
+
+        lease = self.ok(self.base + 'lock', {}, self.peer)['lease']
+        self.assertEqual(self.call(self.base + 'delete', todo_request, self.owner)[0], 423)
+        self.assertEqual(self.call(self.base + 'delete-item', owner_item, self.owner)[0], 423)
+        self.ok(self.base + 'unlock', {'lease': lease}, self.peer)
+        self.ok(self.base + 'delete-item', peer_item_request, self.peer)
+        self.ok(self.base + 'delete-item', peer_item_request, self.peer)
+        self.assertEqual(self.call(self.base + 'delete-item', dict(peer_item_request, requestId='another-delete'), self.peer)[0], 404)
+        self.assertEqual(self.ok(self.base + 'items', item_payload, self.peer)['id'], peer_item)
+        self.assertEqual([i['id'] for i in self.ok('/state', token=self.owner)['todos'][0]['items']], [self.item])
+
+        self.ok(self.base + 'lock', {}, self.owner)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = list(pool.map(lambda _: self.ok(self.base + 'delete', todo_request, self.owner), range(2)))
+        self.assertEqual(attempts, [{}, {}])
+        self.server.store = Database(self.server.store.path)
+        self.ok(self.base + 'delete', todo_request, self.owner)
+        self.assertEqual(self.call(self.base + 'delete', todo_request, self.peer)[0], 403)
+        self.assertEqual(self.call(self.base + 'delete-item', dict(owner_item, **todo_request), self.owner)[0], 409)
+        for token in (self.owner, self.peer):
+            self.assertEqual(self.ok('/state', token=token)['todos'], [])
+        self.assertEqual(self.call('/join', {'code': invitation}, self.peer)[0], 404)
+        with contextlib.closing(self.server.store.connect()) as db:
+            for table in ('items', 'invitations', 'leases', 'members'):
+                self.assertIsNone(db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (self.todo,)).fetchone())
+
+    def test_title_edit_uses_shared_lease_and_version(self):
+        self.share()
+        initial = self.ok('/state', token=self.owner)['todos'][0]
+        self.assertEqual([member['name'] for member in initial['members']], ['林夏', '周宁'])
+        ready = threading.Barrier(2)
+
+        def acquire(token):
+            ready.wait()
+            return self.call(self.base + 'lock', {}, token)
+
+        devices = [self.owner, self.peer]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = list(pool.map(acquire, devices))
+        self.assertEqual(sorted(code for code, _ in attempts), [200, 423])
+        winner = 0 if attempts[0][0] == 200 else 1
+        self.assertIn('正在编辑', attempts[1 - winner][1]['error'])
+        self.ok(self.base + 'unlock', {'lease': attempts[winner][1]['lease']}, devices[winner])
+        stale = self.ok(self.base + 'lock', {}, self.owner)
+
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE leases SET until=0 WHERE todo=?', (self.todo,))
+        fresh = self.ok(self.base + 'lock', {}, self.peer)
+        for action in ('unlock', 'renew'):
+            self.assertEqual(self.call(self.base + action, {'lease': stale['lease']}, self.owner)[0], 409)
+        self.assertTrue(self.ok('/state', token=self.peer)['todos'][0]['lock']['mine'])
+        edit = {'title': '新的标题', 'version': fresh['todo']['titleVersion'],
+                'requestId': 'title-save', 'lease': fresh['lease']}
+        self.assertEqual(self.call(self.base + 'edit-title', edit, self.owner)[0], 409)
+        self.ok(self.base + 'edit-title', edit, self.peer)
+        final = self.ok('/state', token=self.owner)['todos'][0]
+        self.assertEqual((final['title'], final['titleVersion'], final['lock']), ('新的标题', 2, None))
+        self.assertEqual(final['items'], initial['items'])
+        stale_edit = dict(edit, title='过期草稿', lease=stale['lease'], requestId='stale-title')
+        self.assertEqual(self.call(self.base + 'edit-title', stale_edit, self.owner)[0], 409)
+        reacquired = self.ok(self.base + 'lock', {}, self.owner)
+        self.assertEqual(self.call(self.base + 'edit-title', dict(stale_edit, lease=reacquired['lease']), self.owner)[0], 409)
+        self.ok(self.base + 'edit-title', dict(stale_edit, title='确认后的标题', lease=reacquired['lease'], version=2), self.owner)
+        self.ok(self.base + 'edit-title', edit, self.peer)
+        final = self.ok('/state', token=self.peer)['todos'][0]
+        self.assertEqual((final['title'], final['titleVersion']), ('确认后的标题', 3))
+        self.ok(self.base + 'remove-member', {'userId': self.peer_id}, self.owner)
+        self.assertEqual(self.ok('/state', token=self.peer)['todos'], [])
+        self.assertEqual(self.ok('/state', token=self.owner)['todos'][0]['members'], initial['members'][:1])
 
     def test_migrating_legacy_records_keeps_creation_time_unknown(self):
         legacy = Path(self.temp.name) / 'legacy.sqlite3'
@@ -361,8 +445,13 @@ class CollaborationAPI(unittest.TestCase):
         self.assertEqual([new_todo['id'], old_todo['id']], [new_id, self.todo])
         self.assertIsInstance(new_todo['createdAt'], int)
         self.assertIsNone(old_todo['createdAt'])
+        self.assertEqual(old_todo['titleVersion'], 1)
         old_item, new_item = old_todo['items']
         self.assertEqual(old_item['id'], self.item)
         self.assertTrue(old_item['done'])
         self.assertIsNone(old_item['createdAt'])
+        self.assertIsNone(old_item['creatorId'])
+        self.assertEqual(self.call(self.base + 'delete-item', {'itemId': self.item, 'requestId': 'legacy-delete'}, self.owner)[0], 403)
+        self.assertEqual(new_item['creatorId'], self.peer_id)
         self.assertIsInstance(new_item['createdAt'], int)
+        self.ok(self.base + 'delete', {'requestId': 'legacy-todo-delete'}, self.owner)
