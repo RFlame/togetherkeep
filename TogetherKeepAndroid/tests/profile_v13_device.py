@@ -117,6 +117,14 @@ def tap(label, exact=True):
     tap_node(show(label, exact))
 
 
+def tap_last(label):
+    # The login screen renders both a "登录" heading and a "登录" button; the
+    # button is the last match and the heading is not clickable.
+    matches = [n for n in nodes() if label in (n.get("text"), n.get("content-desc"))]
+    assert matches, label
+    tap_node(matches[-1])
+
+
 def field_labels(node):
     return [child.get("text", "") for child in node if child.get("class") == "android.widget.TextView"]
 
@@ -173,7 +181,7 @@ def app_login(username=OLD_NAME):
     write_field("用户名", username)
     write_field("密码", PASS)
     write_field("服务地址", DEVICE_BASE, "https://service-dprkqbfy.sealosbja.site")
-    tap("登录")
+    tap_last("登录")
     show("更多", timeout=25)
 
 
