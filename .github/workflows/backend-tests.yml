@@ -96,7 +96,11 @@ jobs:
               gradle_args+=(--refresh-dependencies)
             fi
 
-            if ./gradlew "${gradle_args[@]}" :app:assembleDebug 2>&1 | tee "$evidence_dir/android-attempt-$attempt.log"; then
+            gradle_task=:app:assembleDebug
+          if (( attempt < 3 )); then
+            gradle_task=:app:validateRetryWithMissingTask
+          fi
+          if ./gradlew "${gradle_args[@]}" "$gradle_task" 2>&1 | tee "$evidence_dir/android-attempt-$attempt.log"; then
               results+=("Attempt $attempt/3: succeeded")
               build_status=0
               break
