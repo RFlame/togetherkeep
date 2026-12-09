@@ -2,11 +2,10 @@ import { BusinessError } from '@kit.BasicServicesKit'
 import { i18n, intl } from '@kit.LocalizationKit'
 import { scanBarcode, scanCore } from '@kit.ScanKit'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
-import { fileIo as fs } from '@kit.CoreFileKit'
-import { util } from '@kit.ArkTS'
 import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
 import { Gender, Item, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
+import { loadAvatarImage } from './AvatarImage'
 
 const WATERFALL_GAP = 10
 
@@ -28,11 +27,13 @@ export struct TodoListScreen {
   @Local input: string = ''
   @Local scanning: boolean = false
   @Local choosingAvatar: boolean = false
+  private avatarRequest: number = 0
 
   aboutToAppear(): void { this.address = this.model.endpoint }
 
   private async chooseAvatar(): Promise<void> {
     if (this.choosingAvatar || this.model.busy) return
+    const request = ++this.avatarRequest
     this.choosingAvatar = true
     this.model.error = ''
     try {
@@ -40,34 +41,15 @@ export struct TodoListScreen {
       const result = await picker.select({
         MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE, maxSelectNumber: 1
       })
-      if (this.model.page !== 'profile' || !result.photoUris.length) return
-      const file = fs.openSync(result.photoUris[0], fs.OpenMode.READ_ONLY)
-      try {
-        const maxSize = 256 * 1024
-        const data = new ArrayBuffer(maxSize + 1)
-        let size = 0
-        while (size <= maxSize) {
-          const chunk = new ArrayBuffer(data.byteLength - size)
-          const read = fs.readSync(file.fd, chunk)
-          if (read === 0) break
-          new Uint8Array(data, size, read).set(new Uint8Array(chunk, 0, read))
-          size += read
-        }
-        if (size > maxSize) throw new Error('头像大小不能超过 256 KiB')
-        const bytes = new Uint8Array(data, 0, size)
-        const png = size >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71 &&
-          bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10
-        const jpeg = size >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-        if (!png && !jpeg) throw new Error('请选择 JPEG 或 PNG 图片')
-        this.model.profileAvatar = 'data:image/' + (png ? 'png' : 'jpeg') + ';base64,' +
-          new util.Base64Helper().encodeToStringSync(bytes)
-      } finally {
-        fs.closeSync(file)
-      }
+      if (request !== this.avatarRequest || this.model.page !== 'profile' || !result.photoUris.length) return
+      const avatar = await loadAvatarImage(result.photoUris[0])
+      if (request === this.avatarRequest && this.model.page === 'profile') this.model.profileAvatar = avatar
     } catch (error) {
-      if (this.model.page === 'profile') this.model.error = (error as Error).message || '无法读取所选图片'
+      if (request === this.avatarRequest && this.model.page === 'profile') {
+        this.model.error = (error as Error).message || '无法读取所选图片'
+      }
     } finally {
-      this.choosingAvatar = false
+      if (request === this.avatarRequest) this.choosingAvatar = false
     }
   }
 
@@ -79,9 +61,9 @@ export struct TodoListScreen {
   }
 
   @Builder
-  avatar(value: string | null, label: string = '本人头像') {
-    if (value) {
-      Image(value).width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText(label)
+  avatar(value: () => string | null, label: string = '本人头像') {
+    if (value()) {
+      Image(value() ?? '').width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText(label)
     } else {
       Text('暂无头像').width(72).height(72).borderRadius(36).backgroundColor($r('app.color.tint'))
         .fontSize(13).fontColor($r('app.color.secondary_ink')).textAlign(TextAlign.Center)
@@ -92,7 +74,7 @@ export struct TodoListScreen {
   profileEditor() {
     this.backbar('编辑个人资料')
     Row({ space: 8 }) {
-      this.avatar(this.model.profileAvatar)
+      this.avatar(() => this.model.profileAvatar)
       this.action('选择头像', () => { this.chooseAvatar() }, false, () => !this.choosingAvatar)
       if (this.model.profileAvatar) {
         this.action('移除头像', () => { this.model.profileAvatar = null }, false, () => !this.choosingAvatar)
@@ -452,7 +434,7 @@ export struct TodoListScreen {
     this.backbar('成员资料')
     if (this.model.memberProfile) {
       this.heading(this.model.memberProfile.name)
-      this.avatar(this.model.memberProfile.avatar ?? null, '成员头像')
+      this.avatar(() => this.model.memberProfile?.avatar ?? null, '成员头像')
       this.small('性别 · ' + this.genderLabel(this.model.memberProfile.gender))
     } else if (this.model.memberProfileError) {
       this.notice(this.model.memberProfileError)
@@ -479,11 +461,15 @@ export struct TodoListScreen {
         else if (this.model.page === 'member-profile') { this.memberProfile() }
         else if (this.model.page === 'account') {
           this.backbar('账号')
-          this.avatar(this.model.profile?.avatar ?? null)
+          this.avatar(() => this.model.profile?.avatar ?? null)
           this.heading(this.model.username)
           if (this.model.profile) {
             this.small('性别 · ' + this.genderLabel(this.model.profile.gender))
-            this.action('编辑个人资料', () => { this.model.editProfile() }, true)
+            this.action('编辑个人资料', () => {
+              this.avatarRequest++
+              this.choosingAvatar = false
+              this.model.editProfile()
+            }, true)
           } else if (!this.model.busy) {
             this.action('重试读取资料', () => { this.model.loadProfile() })
           }
