@@ -8,6 +8,8 @@ import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
 import { Gender, Item, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
+const WATERFALL_GAP = 10
+
 function creationTime(createdAt: number | null | undefined): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
   const formatter = new intl.DateTimeFormat(i18n.System.getSystemLocale(), { dateStyle: 'short', timeStyle: 'short' })
@@ -17,6 +19,7 @@ function creationTime(createdAt: number | null | undefined): string {
 @ComponentV2
 export struct TodoListScreen {
   @Local waterfallColumns: string = '1fr'
+  @Local waterfallItemWidth: number = 0
   @Require @Param model: TodoListModel
   @Local name: string = ''
   @Local password: string = ''
@@ -250,7 +253,7 @@ export struct TodoListScreen {
         Text('查看全部 ' + todo.items.length + ' 项 ›').fontSize(13).fontColor($r('app.color.accent'))
           .height(40).onClick(() => { this.model.open(todo.id) })
       }
-    }.width('100%').padding(12).alignItems(HorizontalAlign.Start)
+    }.width(this.waterfallItemWidth || '100%').padding(12).alignItems(HorizontalAlign.Start)
     .backgroundColor($r('app.color.panel')).borderRadius(15).border({ width: 1, color: $r('app.color.line') })
   }
   @Builder
@@ -283,11 +286,14 @@ export struct TodoListScreen {
       WaterFlow() {
         ForEach(this.model.rows(), (todo: Todo) => {
           FlowItem() { this.card(todo) }
+            .width(this.waterfallItemWidth || '100%')
         }, (todo: Todo) => JSON.stringify(todo))
-      }.width('100%').layoutWeight(1).columnsTemplate(this.waterfallColumns).columnsGap(10).rowsGap(10)
+      }.width('100%').layoutWeight(1).columnsTemplate(this.waterfallColumns).columnsGap(WATERFALL_GAP).rowsGap(WATERFALL_GAP)
         .onSizeChange((_old: SizeOptions, current: SizeOptions) => {
-          if (typeof current.width === 'number') {
-            const columns = Math.max(1, Math.floor((current.width + 10) / 155))
+          if (typeof current.width === 'number' && current.width > 0) {
+            const columns = Math.max(1, Math.floor((current.width + WATERFALL_GAP) / 155))
+            // A percentage width on the card can resolve against WaterFlow instead of its column.
+            this.waterfallItemWidth = (current.width - (columns - 1) * WATERFALL_GAP) / columns
             this.waterfallColumns = '1fr '.repeat(columns).trim()
           }
         })
