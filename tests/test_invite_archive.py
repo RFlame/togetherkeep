@@ -2,14 +2,17 @@
 import base64
 import concurrent.futures
 import contextlib
+import http.client
+import json
 import sqlite3
 import threading
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from test_collaboration import CollaborationFixture
-from server import Database, SCHEMA
+from server import Database, Problem, SCHEMA
 
 
 class InviteArchiveAPI(CollaborationFixture):
@@ -86,6 +89,51 @@ class InviteArchiveAPI(CollaborationFixture):
         self.assertEqual(self.snapshot(self.owner)['invites'], [])
         self.assert_error('/invites/' + another['id'] + '/accept', {}, other, 404, 'invite_not_found')
 
+    def test_code_join_resolves_expired_and_declined_targeted_invites(self):
+        invite = self.send()
+        code = self.ok(self.base + 'invite', {}, self.owner)['code']
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE targeted_invites SET expires_at=0 WHERE id=?', (invite['id'],))
+        self.assertEqual(self.snapshot(self.owner)['invites'][0]['status'], 'expired')
+        self.assertEqual(self.ok('/join', {'code': code}, self.peer), {'id': self.todo})
+        self.assertEqual(self.snapshot(self.owner)['invites'], [])
+        self.assertEqual(self.ok('/invites', token=self.peer)['invites'], [])
+        self.assert_error(self.base + 'invites', {'userId': self.peer_id}, self.owner, 409, 'already_member')
+        with contextlib.closing(self.server.store.connect()) as db:
+            row = db.execute('SELECT status,responded_at FROM targeted_invites WHERE id=?',
+                             (invite['id'],)).fetchone()
+        self.assertEqual(dict(row), {'status': 'accepted', 'responded_at': None})
+
+        second = self.ok('/todos', {'title': '第二张', 'invitees': [self.peer_id]}, self.owner)
+        declined = second['invites'][0]
+        self.ok('/invites/' + declined['id'] + '/decline', {}, self.peer)
+        code = self.ok('/todos/' + second['id'] + '/invite', {}, self.owner)['code']
+        self.assertEqual(self.ok('/join', {'code': code}, self.peer), {'id': second['id']})
+        snapshot = next(todo for todo in self.ok('/state', token=self.owner)['todos'] if todo['id'] == second['id'])
+        self.assertEqual(snapshot['invites'], [])
+
+    def test_expired_pending_invite_can_be_withdrawn(self):
+        invite = self.send()
+        path = self.base + 'invites/' + invite['id'] + '/withdraw'
+        with contextlib.closing(self.server.store.connect()) as db, db:
+            db.execute('UPDATE targeted_invites SET expires_at=0 WHERE id=?', (invite['id'],))
+        self.assertEqual(self.snapshot(self.owner)['invites'][0]['status'], 'expired')
+        self.assertEqual(self.ok(path, {}, self.owner), {})
+        self.assertEqual(self.snapshot(self.owner)['invites'], [])
+        self.assertEqual(self.ok('/invites', token=self.peer)['invites'], [])
+        self.assert_error(path, {}, self.owner, 404, 'invite_not_found')
+
+        declined = self.send()
+        self.ok('/invites/' + declined['id'] + '/decline', {}, self.peer)
+        self.assert_error(self.base + 'invites/' + declined['id'] + '/withdraw',
+                          {}, self.owner, 404, 'invite_not_found')
+
+        member, member_id = self.register('已接受邀请')
+        accepted = self.send(member_id)
+        self.ok('/invites/' + accepted['id'] + '/accept', {}, member)
+        self.assert_error(self.base + 'invites/' + accepted['id'] + '/withdraw',
+                          {}, self.owner, 404, 'invite_not_found')
+
     def test_create_with_invitees_is_atomic_and_retryable(self):
         owner_id = self.ok('/state', token=self.owner)['user']['id']
         request = {'title': '带邀请', 'requestId': 'create-with-invitees'}
@@ -105,6 +153,43 @@ class InviteArchiveAPI(CollaborationFixture):
         self.assert_error(self.base + 'invites', {'userId': owner_id}, self.owner, 409, 'already_member')
         result = self.assert_error(self.base + 'invites', {'userId': 'missing'}, self.owner, 400, 'invalid_invitee')
         self.assertEqual(result['invalidUserIds'], ['missing'])
+
+    def test_oversized_request_adds_code_only_for_collaboration_paths(self):
+        def send(method, path, length):
+            connection = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
+            try:
+                connection.putrequest(method, path)
+                connection.putheader('Content-Type', 'application/json')
+                connection.putheader('Authorization', 'Bearer ' + self.owner)
+                connection.putheader('Content-Length', str(length))
+                connection.endheaders()
+                response = connection.getresponse()
+                return response.status, json.load(response)
+            finally:
+                connection.close()
+
+        # The server rejects on Content-Length before reading, so the code is path based.
+        for path in ('/todos', self.base + 'invites'):
+            status, result = send('POST', path, 300_000)
+            self.assertEqual((status, result.get('code')), (413, 'request_too_large'))
+            self.assertTrue(result['error'])
+        # An existing endpoint keeps its pre-collaboration body with only `error`.
+        self.assertEqual(send('PATCH', '/me', 400_000), (413, {'error': '请求正文过大'}))
+
+    def test_default_codes_and_integrity_error_mapping_for_new_endpoints(self):
+        path = self.base + 'archive'
+        for error, status, code in ((Problem(404, '不存在'), 404, 'not_found'),
+                                    (Problem(423, '正在编辑'), 423, 'locked')):
+            with patch.object(self.server.store, 'request', side_effect=error):
+                self.assertEqual(self.call(path, {}, self.owner),
+                                 (status, {'error': str(error), 'code': code}))
+        with patch.object(self.server.store, 'request', side_effect=sqlite3.IntegrityError('UNIQUE failed')):
+            self.assertEqual(self.call(path, {}, self.owner),
+                             (409, {'error': '数据冲突，请重试', 'code': 'request_conflict'}))
+        # Existing endpoints keep the bare `error` body for the same mapping.
+        with patch.object(self.server.store, 'request', side_effect=Problem(423, '正在编辑')):
+            self.assertEqual(self.call(self.base + 'check', {'itemId': self.item, 'done': True}, self.owner),
+                             (423, {'error': '正在编辑'}))
 
     def seed_members(self, total):
         user_ids = [f'fixture-user-{index:02}' for index in range(total)]
@@ -232,7 +317,21 @@ class InviteArchiveAPI(CollaborationFixture):
 
         invite = self.send()
         self.assertEqual(invite['invitee']['avatarUrl'], path)
-        self.assertEqual(verify_binary(self.peer), verify_binary(self.owner))
+        etag = verify_binary(self.peer)
+        self.assertEqual(verify_binary(self.owner), etag)
+        cached = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
+                                                       'If-None-Match': etag})
+        with self.assertRaises(HTTPError) as response:
+            urlopen(cached, timeout=5)
+        self.assertEqual(response.exception.code, 304)
+        self.assertEqual(response.exception.read(), b'')
+        self.assertEqual(response.exception.headers['ETag'], etag)
+        self.assertEqual(response.exception.headers['Cache-Control'], 'private, max-age=300')
+        self.assertIsNone(response.exception.headers['Content-Length'])
+        stale = Request(self.address + path, headers={'Authorization': 'Bearer ' + self.owner,
+                                                      'If-None-Match': '"stale"'})
+        with urlopen(stale, timeout=5) as response:
+            self.assertEqual((response.status, response.read()), (200, image))
         self.ok('/invites/' + invite['id'] + '/decline', {}, self.peer)
         self.assert_error(path, None, self.owner, 404, 'avatar_not_found')
         self.share()
@@ -264,7 +363,14 @@ class InviteArchiveAPI(CollaborationFixture):
             db.execute('UPDATE items SET text=? WHERE id=?', ('旧服务写入', self.item))
             db.execute('DELETE FROM members WHERE todo=?', (orphan_todo,))
             db.execute('DELETE FROM todos WHERE id=?', (orphan_todo,))
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            orphans = {table: db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (orphan_todo,)).fetchone()
+                       for table in ('member_joined', 'todo_archives', 'targeted_invites')}
+        self.assertTrue(all(orphans.values()), orphans)
         self.server.store = Database(path)
+        with contextlib.closing(self.server.store.connect()) as db:
+            for table in ('member_joined', 'todo_archives', 'targeted_invites'):
+                self.assertIsNone(db.execute(f'SELECT 1 FROM {table} WHERE todo=?', (orphan_todo,)).fetchone())
         snapshot = self.snapshot(self.peer)
         self.assertEqual([member['joinedAt'] for member in snapshot['members']], [None, None])
         self.assertEqual(snapshot['items'][0]['text'], '旧服务写入')
