@@ -1,9 +1,13 @@
 import { BusinessError } from '@kit.BasicServicesKit'
 import { i18n, intl } from '@kit.LocalizationKit'
 import { scanBarcode, scanCore } from '@kit.ScanKit'
+import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
-import { Item, Todo, User } from '../domain/TodoRepository'
+import { Gender, Item, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
+import { loadAvatarImage } from './AvatarImage'
+
+const WATERFALL_GAP = 10
 
 function creationTime(createdAt: number | null | undefined): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
@@ -13,6 +17,8 @@ function creationTime(createdAt: number | null | undefined): string {
 
 @ComponentV2
 export struct TodoListScreen {
+  @Local waterfallColumns: string = '1fr'
+  @Local waterfallItemWidth: number = 0
   @Require @Param model: TodoListModel
   @Local name: string = ''
   @Local password: string = ''
@@ -20,8 +26,83 @@ export struct TodoListScreen {
   @Local register: boolean = false
   @Local input: string = ''
   @Local scanning: boolean = false
+  @Local choosingAvatar: boolean = false
+  private avatarRequest: number = 0
 
   aboutToAppear(): void { this.address = this.model.endpoint }
+
+  private async chooseAvatar(): Promise<void> {
+    if (this.choosingAvatar || this.model.busy) return
+    const request = ++this.avatarRequest
+    this.choosingAvatar = true
+    this.model.error = ''
+    try {
+      const picker = new photoAccessHelper.PhotoViewPicker()
+      const result = await picker.select({
+        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE, maxSelectNumber: 1
+      })
+      if (request !== this.avatarRequest || this.model.page !== 'profile' || !result.photoUris.length) return
+      const avatar = await loadAvatarImage(result.photoUris[0])
+      if (request === this.avatarRequest && this.model.page === 'profile') this.model.profileAvatar = avatar
+    } catch (error) {
+      if (request === this.avatarRequest && this.model.page === 'profile') {
+        this.model.error = (error as Error).message || '无法读取所选图片'
+      }
+    } finally {
+      if (request === this.avatarRequest) this.choosingAvatar = false
+    }
+  }
+
+  private genderLabel(gender: Gender): string {
+    if (gender === 'male') return '男'
+    if (gender === 'female') return '女'
+    if (gender === 'other') return '其他'
+    return '未设置'
+  }
+
+  @Builder
+  avatar(value: () => string | null, label: string = '本人头像') {
+    if (value()) {
+      Image(value() ?? '').width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText(label)
+    } else {
+      Text('暂无头像').width(72).height(72).borderRadius(36).backgroundColor($r('app.color.tint'))
+        .fontSize(13).fontColor($r('app.color.secondary_ink')).textAlign(TextAlign.Center)
+    }
+  }
+
+  @Builder
+  profileEditor() {
+    this.backbar('编辑个人资料')
+    Row({ space: 8 }) {
+      this.avatar(() => this.model.profileAvatar)
+      this.action('选择头像', () => { this.chooseAvatar() }, false, () => !this.choosingAvatar)
+      if (this.model.profileAvatar) {
+        this.action('移除头像', () => { this.model.profileAvatar = null }, false, () => !this.choosingAvatar)
+      }
+    }
+    this.small('姓名')
+    TextInput({ text: this.model.profileName, placeholder: '姓名' })
+      .accessibilityText('姓名').enabled(!this.model.busy)
+      .onChange((name: string) => { this.model.profileName = name })
+    this.small('性别')
+    Row({ space: 6 }) {
+      this.genderOption(null)
+      this.genderOption('male')
+      this.genderOption('female')
+      this.genderOption('other')
+    }
+    Row({ space: 8 }) {
+      this.action('取消', () => { this.model.cancelProfile() }, false, () => !this.choosingAvatar)
+      this.action('保存', () => { this.model.saveProfile() }, true,
+        () => !!this.model.profileName.trim() && !this.choosingAvatar)
+    }
+  }
+
+  @Builder
+  genderOption(gender: Gender) {
+    this.action(this.genderLabel(gender), () => { this.model.profileGender = gender },
+      this.model.profileGender === gender)
+  }
 
   private async scanInvitation(): Promise<void> {
     if (this.scanning || this.model.page !== 'join') return
@@ -51,12 +132,13 @@ export struct TodoListScreen {
   }
 
   @Builder
-  action(label: string, click: () => void, primary: boolean = false, enabled: boolean = true) {
-    Button(label, { type: ButtonType.Capsule })
+  action(label: string | (() => string), click: () => void, primary: boolean = false,
+    enabled: () => boolean = () => true) {
+    Button(typeof label === 'string' ? label : label(), { type: ButtonType.Capsule })
       .fontColor(primary ? $r('app.color.strong_ink') : $r('app.color.accent'))
       .backgroundColor(primary ? $r('app.color.action') : $r('app.color.tint'))
       .fontSize(14).fontWeight(FontWeight.Medium).height(40).constraintSize({ minWidth: 44 })
-      .padding({ left: 12, right: 12 }).enabled(enabled && !this.model.busy)
+      .padding({ left: 12, right: 12 }).enabled(enabled() && !this.model.busy)
       .onClick(click)
   }
 
@@ -87,19 +169,20 @@ export struct TodoListScreen {
 
   @Builder
   auth() {
-    this.heading(this.register ? '创建账号' : '登录一起记')
+    if (this.register) { this.heading('创建账号') }
+    else { this.heading('登录一起记') }
     TextInput({ text: this.address, placeholder: '服务地址，如 http://192.168.1.2:8787' })
       .accessibilityText('服务地址').onChange((v: string) => { this.address = v })
     TextInput({ text: this.name, placeholder: '用户名' }).maxLength(40)
       .onChange((v: string) => { this.name = v })
     TextInput({ text: this.password, placeholder: '密码（至少 6 位）' }).type(InputType.Password).maxLength(128)
       .onChange((v: string) => { this.password = v })
-    this.action(this.register ? '注册并登录' : '登录', () => {
+    this.action(() => this.register ? '注册并登录' : '登录', () => {
       this.model.auth(this.register, this.name, this.password, this.address).then(() => {
         if (this.model.page !== 'auth') this.password = ''
       })
-    }, true, !!this.name.trim() && this.password.length >= 6)
-    this.action(this.register ? '已有账号，去登录' : '创建新账号', () => {
+    }, true, () => !!this.name.trim() && this.password.length >= 6)
+    this.action(() => this.register ? '已有账号，去登录' : '创建新账号', () => {
       this.model.error = ''
       this.register = !this.register
     })
@@ -138,10 +221,13 @@ export struct TodoListScreen {
         if (this.model.blocked(todo)) {
           this.small(todo.lock!.name + '正在编辑 · 只读')
         }
+        if (this.model.collaborators(todo)) {
+          this.small('协作人 · ' + this.model.collaborators(todo))
+        }
         this.small(creationTime(todo.createdAt))
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
       .onClick(() => { this.model.open(todo.id) })
-      ForEach(todo.items.slice(0,3), (record: Item) => {
+      ForEach(this.model.previewItems(todo), (record: Item) => {
         Divider().color($r('app.color.line'))
         this.check(todo, record, true)
       }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
@@ -149,9 +235,8 @@ export struct TodoListScreen {
         Text('查看全部 ' + todo.items.length + ' 项 ›').fontSize(13).fontColor($r('app.color.accent'))
           .height(40).onClick(() => { this.model.open(todo.id) })
       }
-    }.width('49%').padding(12).alignItems(HorizontalAlign.Start)
+    }.width(this.waterfallItemWidth || '100%').padding(12).alignItems(HorizontalAlign.Start)
     .backgroundColor($r('app.color.panel')).borderRadius(15).border({ width: 1, color: $r('app.color.line') })
-    .margin({ bottom: 8 })
   }
   @Builder
   listRow(todo: Todo) {
@@ -168,10 +253,6 @@ export struct TodoListScreen {
 
   @Builder
   board() {
-    Row({ space: 5 }) {
-      Text('Todo 面板').fontSize(31).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).layoutWeight(1)
-      this.action('＋ 新建', () => { this.input = ''; this.model.navigate('create') }, true)
-    }.width('100%')
     Row({ space: 6 }) {
       ForEach(['全部', '个人', '协作'], (tab: string) => {
         Button(tab).height(38).fontSize(14).fontColor($r('app.color.ink'))
@@ -184,19 +265,43 @@ export struct TodoListScreen {
     if (!this.model.rows().length) {
       this.small('暂无 Todo')
     } else if (this.model.cards) {
-      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Start }) {
-        ForEach(this.model.rows(), (todo: Todo) => { this.card(todo) }, (todo: Todo) => JSON.stringify(todo))
-      }.width('100%')
+      WaterFlow() {
+        ForEach(this.model.rows(), (todo: Todo) => {
+          FlowItem() { this.card(todo) }
+            .width(this.waterfallItemWidth || '100%')
+        }, (todo: Todo) => JSON.stringify(todo))
+      }.width('100%').layoutWeight(1).columnsTemplate(this.waterfallColumns).columnsGap(WATERFALL_GAP).rowsGap(WATERFALL_GAP)
+        .onSizeChange((_old: SizeOptions, current: SizeOptions) => {
+          if (typeof current.width === 'number' && current.width > 0) {
+            const columns = Math.max(1, Math.floor((current.width + WATERFALL_GAP) / 155))
+            // A percentage width on the card can resolve against WaterFlow instead of its column.
+            this.waterfallItemWidth = (current.width - (columns - 1) * WATERFALL_GAP) / columns
+            this.waterfallColumns = '1fr '.repeat(columns).trim()
+          }
+        })
     } else {
-      ForEach(this.model.rows(), (todo: Todo) => { this.listRow(todo) }, (todo: Todo) => JSON.stringify(todo))
+      List({ space: 8 }) {
+        ForEach(this.model.rows(), (todo: Todo) => {
+          ListItem() { this.listRow(todo) }
+        }, (todo: Todo) => JSON.stringify(todo))
+      }.width('100%').layoutWeight(1)
     }
     Row({ space: 8 }) {
       this.action('加入协作', () => { this.input = ''; this.model.navigate('join') })
-      this.action('账号', () => { this.model.navigate('account') })
+      this.action('账号', () => { this.model.openAccount() })
+      Blank()
+      this.action('＋ 新建', () => { this.input = ''; this.model.navigate('create') }, true)
     }.width('100%')
   }
   @Builder
   detail(todo: Todo) {
+    // Builder arguments are passed by value. Render the latest snapshot for this identity.
+    ForEach(this.model.todos.filter((current: Todo) => current.id === todo.id), (current: Todo) => {
+      this.detailContent(current)
+    }, (current: Todo) => JSON.stringify(current))
+  }
+  @Builder
+  detailContent(todo: Todo) {
     Row() {
       this.action('‹ 面板', () => { this.model.back() })
       Blank()
@@ -208,10 +313,19 @@ export struct TodoListScreen {
     if (todo.lock) {
       this.notice(todo.lock.mine ? '你正在编辑 · 此 Todo 已锁定' : todo.lock.name + '正在编辑 · 此 Todo 当前只读')
     }
+    if (todo.titleVersion !== undefined) {
+      Row({ space: 8 }) {
+        this.action('编辑标题', () => { this.model.editTitle() }, false, () => this.model.online)
+        if (this.model.owner(todo)) {
+          this.action('删除 Todo', () => { this.confirmDelete(todo) }, false,
+            () => this.model.online && !this.model.blocked(todo))
+        }
+      }
+    }
     if (this.model.draft) {
       this.action('继续本机草稿', () => { this.model.resume() })
     }
-    ForEach(todo.items, (record: Item) => {
+    ForEach(this.model.orderedItems(todo), (record: Item) => {
       Row({ space: 8 }) {
         this.check(todo, record, false)
         Column({ space: 4 }) {
@@ -223,29 +337,49 @@ export struct TodoListScreen {
         }.layoutWeight(1).alignItems(HorizontalAlign.Start).onClick(() => { this.model.start(record) })
         Text(this.model.blocked(todo) ? '只读' : '›').fontSize(14).fontColor($r('app.color.secondary_ink'))
           .onClick(() => { this.model.start(record) })
+        if (this.model.canDelete(record.creatorId)) {
+          this.action('删除', () => { this.confirmDelete(todo, record) }, false,
+            () => this.model.online && !this.model.blocked(todo))
+        }
       }.width('100%').constraintSize({ minHeight: 48 })
       Divider().color($r('app.color.line'))
     }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
     this.action(this.model.blocked(todo) ? '＋ 写一条草稿' : '＋ 添加事项', () => { this.model.start() }, true)
   }
+  private confirmDelete(todo: Todo, item?: Item): void {
+    this.getUIContext().showAlertDialog({
+      title: item ? '删除此事项？' : '删除此 Todo？',
+      message: item ? item.text.split('\n')[0] : '此 Todo、其中的事项和协作邀请将一并删除。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '删除', action: () => { this.model.delete(todo, item) } }
+    })
+  }
+
   @Builder
   edit() {
     Row() {
       this.action('取消', () => { this.model.leaveDraft(true) })
       Blank()
-      Text(this.model.draft?.itemId ? '编辑事项' : '添加事项').fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+      Text(this.model.editingTitle() ? '编辑标题' : (this.model.draft?.itemId ? '编辑事项' : '添加事项'))
+        .fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
       Blank()
-      this.action('完成', () => { this.model.save() }, true, !!this.model.editingText.trim() && !this.model.conflict)
+      this.action('完成', () => { this.model.save() }, true, () => !!this.model.editingText.trim() && !this.model.conflict)
     }.width('100%')
     this.small((this.model.current()?.title ?? '') + (this.model.draft?.lease ? '  ·  已锁定 Todo' : '  ·  本机草稿'))
     if (this.model.conflict) {
       this.notice('最新内容\n' + this.model.conflict)
-      this.action('确认保存合并后的草稿', () => { this.model.confirmMerge() }, true, !!this.model.editingText.trim())
+      this.action('确认保存合并后的草稿', () => { this.model.confirmMerge() }, true, () => !!this.model.editingText.trim())
     }
-    TextArea({ text: this.model.editingText, placeholder: '写下你要做的事…' })
-      .backgroundColor($r('app.color.paper')).fontColor($r('app.color.ink')).fontSize(18).height(270)
-      .defaultFocus(true).enabled(!this.model.busy && !this.model.draft?.pending)
-      .onChange((v: string) => { this.model.changeText(v) })
+    if (this.model.editingTitle()) {
+      TextInput({ text: this.model.editingText, placeholder: 'Todo 标题' }).maxLength(120)
+        .defaultFocus(true).enabled(!this.model.busy && !this.model.draft?.pending)
+        .onChange((v: string) => { this.model.changeText(v) })
+    } else {
+      TextArea({ text: this.model.editingText, placeholder: '写下你要做的事…' })
+        .backgroundColor($r('app.color.paper')).fontColor($r('app.color.ink')).fontSize(18).height(270)
+        .defaultFocus(true).enabled(!this.model.busy && !this.model.draft?.pending)
+        .onChange((v: string) => { this.model.changeText(v) })
+    }
     if (this.model.draft?.pending) { this.small('上次保存等待确认，点「完成」重试。') }
     this.action('保留草稿并返回', () => { this.model.leaveDraft(false) })
   }
@@ -264,20 +398,24 @@ export struct TodoListScreen {
     this.heading(todo.title)
     ForEach(todo.members, (user: User) => {
       Row() {
-        Text(user.name).fontSize(16).fontColor($r('app.color.ink'))
+        if (this.model.isSelf(user)) {
+          Text(this.model.memberName(user)).fontSize(16).fontColor($r('app.color.ink'))
+        } else {
+          this.action(this.model.memberName(user), () => { this.model.openMemberProfile(user) })
+        }
         Blank()
         if (user.id === todo.ownerId) { this.small('创建者') }
         else if (this.model.owner(todo)) {
           this.action('移除', () => {
             this.getUIContext().showAlertDialog({
-              title: '移除' + user.name + '？', message: '此成员将失去对此 Todo 的访问权限。',
+              title: '移除' + this.model.memberName(user) + '？', message: '此成员将失去对此 Todo 的访问权限。',
               primaryButton: { value: '取消', action: () => {} },
               secondaryButton: { value: '移除成员', action: () => { this.model.removeMember(user.id) } }
             })
           })
         }
       }.width('100%').constraintSize({ minHeight: 44 })
-    }, (user: User) => user.id)
+    }, (user: User) => JSON.stringify(user))
     if (this.model.owner(todo)) {
       this.action('生成邀请码', () => { this.model.invite() }, true)
       if (this.model.code) {
@@ -291,34 +429,79 @@ export struct TodoListScreen {
     }
   }
 
-  build() {
-    Scroll() {
-      Column({ space: 12 }) {
+  @Builder
+  memberProfile() {
+    this.backbar('成员资料')
+    if (this.model.memberProfile) {
+      this.heading(this.model.memberProfile.name)
+      this.avatar(() => this.model.memberProfile?.avatar ?? null, '成员头像')
+      this.small('性别 · ' + this.genderLabel(this.model.memberProfile.gender))
+    } else if (this.model.memberProfileError) {
+      this.notice(this.model.memberProfileError)
+    } else {
+      this.small('正在读取成员资料')
+    }
+    this.action('刷新资料', () => { this.model.loadMemberProfile() }, false, () => !this.model.memberProfileLoading)
+  }
+
+  @Builder
+  pageContent() {
+    Column({ space: 12 }) {
         if (this.model.page !== 'auth' && !this.model.online) { this.notice('正在连接服务 · 当前显示上次同步内容') }
         if (this.model.error) { this.notice(this.model.error) }
         if (this.model.page === 'auth') { this.auth() }
         else if (this.model.page === 'board') { this.board() }
-        else if (this.model.page === 'detail' && this.model.current()) { this.detail(this.model.current()!) }
+        else if (this.model.page === 'detail' && this.model.current()) {
+          // Rebuild the detail builder when its by-value snapshot changes.
+          ForEach([this.model.current()!], (todo: Todo) => { this.detail(todo) },
+            (todo: Todo) => JSON.stringify(todo))
+        }
         else if (this.model.page === 'editor') { this.edit() }
         else if (this.model.page === 'read' && this.model.current()) { this.read(this.model.current()!) }
-        else if (this.model.page === 'members' && this.model.current()) { this.members(this.model.current()!) }
+        else if (this.model.page === 'members' && this.model.current()) {
+          ForEach([this.model.current()!], (todo: Todo) => { this.members(todo) },
+            (todo: Todo) => JSON.stringify(todo))
+        }
+        else if (this.model.page === 'member-profile') { this.memberProfile() }
         else if (this.model.page === 'account') {
           this.backbar('账号')
+          this.avatar(() => this.model.profile?.avatar ?? null)
           this.heading(this.model.username)
+          if (this.model.profile) {
+            this.small('性别 · ' + this.genderLabel(this.model.profile.gender))
+            this.action('编辑个人资料', () => {
+              this.avatarRequest++
+              this.choosingAvatar = false
+              this.model.editProfile()
+            }, true)
+          } else if (!this.model.busy) {
+            this.action('重试读取资料', () => { this.model.loadProfile() })
+          }
           this.small(this.model.endpoint)
           this.action('退出登录', () => { this.model.logout() })
+        } else if (this.model.page === 'profile') {
+          this.profileEditor()
         } else if (this.model.page === 'create' || this.model.page === 'join') {
           this.backbar(this.model.page === 'join' ? '加入协作' : '新建 Todo')
           if (this.model.page === 'join') {
-            this.action('扫描邀请二维码', () => { this.scanInvitation() }, false, !this.scanning)
+            this.action('扫描邀请二维码', () => { this.scanInvitation() }, false, () => !this.scanning)
           }
           TextInput({ text: this.input, placeholder: this.model.page === 'join' ? '邀请码' : 'Todo 标题' })
             .defaultFocus(this.model.page === 'create').onChange((v: string) => { this.input = v })
           this.action(this.model.page === 'join' ? '确认加入' : '创建', () => {
             this.model.createOrJoin(this.input, this.model.page === 'join')
-          }, true, !!this.input.trim() && !this.scanning)
+          }, true, () => !!this.input.trim() && !this.scanning)
         }
-      }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
-    }.width('100%').height('100%').align(Alignment.Top).backgroundColor($r('app.color.paper'))
+    }.width('100%').height(this.model.page === 'board' ? '100%' : undefined)
+      .padding(16).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.paper'))
+  }
+
+  build() {
+    if (this.model.page === 'board') {
+      this.pageContent()
+    } else {
+      Scroll() { this.pageContent() }
+        .width('100%').height('100%').align(Alignment.Top).backgroundColor($r('app.color.paper'))
+    }
   }
 }

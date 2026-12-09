@@ -1,0 +1,261 @@
+name: Repository checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches:
+      - main
+  merge_group:
+    types: [checks_requested]
+
+concurrency:
+  group: repository-checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    name: Detect change impact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
+      harmony: ${{ steps.paths.outputs.harmony }}
+      backend: ${{ steps.paths.outputs.backend }}
+      generator: ${{ steps.paths.outputs.generator }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify dispatch rules
+        run: python3 -m unittest discover -s .github/ci -v
+      - name: Classify the event diff
+        id: paths
+        run: python3 .github/ci/impact.py
+
+  backend-tests:
+    needs: impact
+    if: needs.impact.outputs.backend == 'true' || needs.impact.outputs.generator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Run collaboration, HTTP contract and generator tests
+        if: needs.impact.outputs.backend == 'true'
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Verify standalone project generation
+        if: needs.impact.outputs.backend == 'false'
+        run: python -m unittest discover -s tests -p 'test_generator.py' -v
+
+  android:
+    name: Android debug build
+    needs: impact
+    if: needs.impact.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Ensure Android SDK 37 is installed
+        shell: bash
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) > /dev/null
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 'platforms;android-37.0'
+          fi
+      - name: Assemble debug APK
+        working-directory: TogetherKeepAndroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence_dir="$RUNNER_TEMP/android-build-evidence"
+          mkdir -p "$evidence_dir"
+          results=()
+          build_status=1
+
+          for attempt in 1 2 3; do
+            echo "Android build attempt $attempt/3"
+            gradle_args=(--no-daemon)
+            if (( attempt > 1 )); then
+              gradle_args+=(--refresh-dependencies)
+            fi
+
+            if ./gradlew "${gradle_args[@]}" :app:assembleDebug 2>&1 | tee "$evidence_dir/android-attempt-$attempt.log"; then
+              results+=("Attempt $attempt/3: succeeded")
+              build_status=0
+              break
+            else
+              build_status=$?
+              results+=("Attempt $attempt/3: failed (exit $build_status)")
+            fi
+
+            if (( attempt < 3 )); then
+              sleep "$((attempt * 10))"
+            fi
+          done
+
+          {
+            echo "### Android debug build attempts"
+            printf -- '- %s\n' "${results[@]}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$build_status"
+      - name: Upload Android build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-evidence
+          path: ${{ runner.temp }}/android-build-evidence/android-attempt-*.log
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS build and model tests
+    needs: impact
+    if: needs.impact.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test display ordering
+        run: |
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift \
+            TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
+            -o "$RUNNER_TEMP/ios-model-tests"
+          "$RUNNER_TEMP/ios-model-tests"
+      - name: Test the shared state response with the iOS decoder
+        run: |
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            contracts/state/StateContractTests.swift \
+            -o "$RUNNER_TEMP/ios-state-tests"
+          "$RUNNER_TEMP/ios-state-tests" contracts/state/example.json
+      - name: Build for the iOS Simulator SDK
+        working-directory: TogetherKeepiOS
+        run: |
+          xcodebuild -project TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  harmony:
+    name: Verify HarmonyOS build evidence
+    needs: impact
+    if: >-
+      needs.impact.outputs.harmony == 'true' &&
+      vars.HARMONY_RUNNER_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Wait for the HarmonyOS workflow on the exact head SHA
+        shell: bash
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/harmony.yml/runs"
+          for attempt in {1..90}; do
+            if runs=$(gh api --method GET "$endpoint" -f head_sha="$BUILD_SHA" -f branch="$BUILD_BRANCH"); then
+              run=$(jq -c '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] |
+                max_by(.id) // empty' <<< "$runs")
+              if [[ -n "$run" && $(jq -r .status <<< "$run") == completed ]]; then
+                id=$(jq -r .id <<< "$run")
+                url=$(jq -r .html_url <<< "$run")
+                result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+                  --jq '.jobs[] | select(.name == "HarmonyOS debug build") | .conclusion')
+                printf 'HarmonyOS debug build for `%s`: [%s](%s).\n' \
+                  "$BUILD_SHA" "${result:-missing}" "$url" >> "$GITHUB_STEP_SUMMARY"
+                [[ "$result" == success ]]
+                exit
+              fi
+            fi
+            sleep 20
+          done
+          printf 'No completed HarmonyOS workflow for `%s` before the deadline.\n' \
+            "$BUILD_SHA" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+  repository-ci:
+    name: Repository CI
+    needs: [impact, backend-tests, android, ios, harmony]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMPACT_RESULT: ${{ needs.impact.result }}
+      BACKEND_SELECTED: ${{ needs.impact.outputs.backend }}
+      PYTHON_SELECTED: ${{ needs.impact.outputs.backend == 'true' || needs.impact.outputs.generator == 'true' }}
+      PYTHON_RESULT: ${{ needs.backend-tests.result }}
+      ANDROID_SELECTED: ${{ needs.impact.outputs.android }}
+      ANDROID_RESULT: ${{ needs.android.result }}
+      IOS_SELECTED: ${{ needs.impact.outputs.ios }}
+      IOS_RESULT: ${{ needs.ios.result }}
+      HARMONY_SELECTED: ${{ needs.impact.outputs.harmony }}
+      HARMONY_RESULT: ${{ needs.harmony.result }}
+      HARMONY_WAIVED: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:harmony-skip-approved') }}
+    steps:
+      - name: Report executed checks and coverage gaps
+        shell: bash
+        run: |
+          if [[ "$IMPACT_RESULT" != success ]]; then
+            echo "Change impact detection ended with $IMPACT_RESULT." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          failed=0
+          report() {
+            local label=$1 selected=$2 result=$3
+            case "$selected:$result" in
+              true:success) printf '| %s | Passed |\n' "$label" ;;
+              false:skipped) printf '| %s | Skipped (no matching changes) |\n' "$label" ;;
+              *)
+                printf '| %s | %s (selected: %s) |\n' "$label" "$result" "$selected"
+                failed=1
+                ;;
+            esac
+          }
+
+          {
+            echo '| Check | Outcome |'
+            echo '| --- | --- |'
+            if [[ "$BACKEND_SELECTED" == true ]]; then
+              report 'Collaboration, HTTP contract and generator' "$PYTHON_SELECTED" "$PYTHON_RESULT"
+            else
+              report 'Project generator' "$PYTHON_SELECTED" "$PYTHON_RESULT"
+            fi
+            report Android "$ANDROID_SELECTED" "$ANDROID_RESULT"
+            report iOS "$IOS_SELECTED" "$IOS_RESULT"
+            if [[ "$HARMONY_SELECTED:$HARMONY_RESULT:$HARMONY_WAIVED" == true:skipped:true ]]; then
+              echo '| HarmonyOS | Waived by ci:harmony-skip-approved (build skipped) |'
+            elif [[ "$HARMONY_SELECTED:$HARMONY_RESULT" == true:skipped ]]; then
+              echo '| HarmonyOS | **Unverified** (build skipped and no approved waiver) |'
+              failed=1
+            else
+              report HarmonyOS "$HARMONY_SELECTED" "$HARMONY_RESULT"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$failed"

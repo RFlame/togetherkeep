@@ -1,0 +1,501 @@
+import ImageIO
+import XCTest
+
+final class CollaborationTests: XCTestCase {
+    private let endpoint = "http://127.0.0.1:8787"
+    private let password = "simulator-test-password"
+
+    @MainActor
+    func testTodoCollaboration() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "Owner-\(suffix)"
+        let guestName = "Guest-\(suffix)"
+        let owner = try await register(ownerName)
+        let guest = try await register(guestName)
+        let title = "Shared Board"
+        let board = try await request("/todos", token: owner, body: ["title": title])
+        let id = try XCTUnwrap(board["id"] as? String)
+        let path = "/todos/\(id)"
+        let invitation = try await request(path + "/invite", token: owner, body: [:])
+        let code = try XCTUnwrap(invitation["code"] as? String)
+        _ = try await request("/join", token: guest, body: ["code": code])
+        _ = try await request(path + "/items", token: owner, body: ["text": "Owner item", "requestId": UUID().uuidString])
+        _ = try await request(path + "/items", token: guest, body: ["text": "Guest item", "requestId": UUID().uuidString])
+        _ = try await request("/todos", token: guest, body: ["title": "Empty Board"])
+
+        let app = launchApp()
+        try login(app, username: guestName)
+        XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let emptyCard = app.descendants(matching: .any)["todo.card.Empty Board"].firstMatch
+        XCTAssertTrue(emptyCard.exists)
+        XCTAssertNotEqual(card.frame.minX, emptyCard.frame.minX)
+        XCTAssertTrue(app.staticTexts["协作人 · " + ownerName].exists || card.label.contains(ownerName))
+        screenshot("01-board-collaborators")
+        card.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
+        XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].exists)
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
+        XCTAssertFalse(app.buttons["删除 Todo"].exists)
+        let ownerLock = try await request(path + "/lock", token: owner, body: [:])
+        let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
+        app.buttons["编辑标题"].tap()
+        let busyMessage = app.staticTexts[ownerName + "正在编辑"]
+        try require(busyMessage.waitForExistence(timeout: 8), "The competing lease should be reported")
+        XCTAssertFalse(app.textFields["Todo 标题"].exists)
+        screenshot("02-competing-title-lock")
+
+        _ = try await request(path + "/unlock", token: owner, body: ["lease": ownerLease])
+        try editTitle(app)
+        app.buttons["取消"].tap()
+        XCTAssertTrue(app.buttons["Todo 操作"].waitForExistence(timeout: 8))
+        let afterCancel = try await request(path + "/lock", token: owner, body: [:])
+        let leaseAfterCancel = try XCTUnwrap(afterCancel["lease"] as? String)
+        _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterCancel])
+
+        try editTitle(app)
+        app.textFields["Todo 标题"].typeText(" updated")
+        // Keep the iOS editor in front past the original lease's expiry.
+        try await Task.sleep(for: .seconds(65))
+        _ = try await request(path + "/lock", token: owner, body: [:], status: 423)
+        XCTAssertTrue(app.textFields["Todo 标题"].exists)
+        screenshot("03-editor-held-after-initial-expiry")
+        app.buttons["完成"].tap()
+        try require(app.navigationBars[title + " updated"].waitForExistence(timeout: 10), "The saved title should appear")
+        screenshot("03-saved-title")
+        let afterSave = try await request(path + "/lock", token: owner, body: [:])
+        let leaseAfterSave = try XCTUnwrap(afterSave["lease"] as? String)
+        _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterSave])
+
+        try editTitle(app)
+        app.textFields["Todo 标题"].typeText(" unsaved")
+        app.terminate()
+        try await Task.sleep(for: .seconds(65))
+        let afterTermination = try await request(path + "/lock", token: owner, body: [:])
+        let recoveredLease = try XCTUnwrap(afterTermination["lease"] as? String)
+        _ = try await request(path + "/unlock", token: owner, body: ["lease": recoveredLease])
+        app.launch()
+        let savedCard = app.descendants(matching: .any)["todo.card." + title + " updated"].firstMatch
+        XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
+        savedCard.tap()
+        try editTitle(app)
+        XCTAssertEqual(app.textFields["Todo 标题"].value as? String, title + " updated unsaved")
+        screenshot("04-editor-after-lease-expiry")
+        app.buttons["取消"].tap()
+        app.buttons["放弃修改"].tap()
+        XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].waitForExistence(timeout: 8))
+        app.buttons["todo.deleteItem.Guest item"].tap()
+        app.sheets["删除此事项？"].buttons["删除事项"].tap()
+        let removed = app.buttons["todo.deleteItem.Guest item"]
+        let removedPredicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: removed)
+        await fulfillment(of: [removedPredicate], timeout: 8)
+        screenshot("05-guest-deleted-own-item")
+        let guestTokenState = try await request("/state", token: guest, method: "GET", body: nil)
+        let guestTodos = try XCTUnwrap(guestTokenState["todos"] as? [[String: Any]])
+        let sharedTodo = try XCTUnwrap(guestTodos.first { $0["id"] as? String == id })
+        let guestItems = try XCTUnwrap(sharedTodo["items"] as? [[String: Any]])
+        XCTAssertEqual(guestItems.compactMap { $0["text"] as? String }, ["Owner item"])
+
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        try logout(app)
+        try login(app, username: ownerName)
+        XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
+        savedCard.tap()
+        XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
+        app.buttons["删除 Todo"].tap()
+        app.sheets["删除此 Todo？"].buttons["删除 Todo"].tap()
+        XCTAssertTrue(app.staticTexts["暂无 Todo"].waitForExistence(timeout: 10))
+        screenshot("06-owner-deleted-todo")
+        try logout(app)
+    }
+
+    @MainActor
+    func testStaleTitleConflict() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let owner = try await register("ConflictOwner-\(suffix)")
+        let guestName = "ConflictGuest-\(suffix)"
+        let guest = try await register(guestName)
+        let originalTitle = "Conflict Board"
+        let board = try await request("/todos", token: owner, body: ["title": originalTitle])
+        let id = try XCTUnwrap(board["id"] as? String)
+        let path = "/todos/\(id)"
+        let invitation = try await request(path + "/invite", token: owner, body: [:])
+        _ = try await request("/join", token: guest, body: ["code": try XCTUnwrap(invitation["code"] as? String)])
+
+        let app = launchApp()
+        try login(app, username: guestName)
+        let initialCard = app.buttons["todo.card." + originalTitle]
+        try require(initialCard.waitForExistence(timeout: 10), "The original card should be visible")
+        initialCard.tap()
+        try editTitle(app)
+        app.textFields["Todo 标题"].typeText(" local draft")
+        app.terminate()
+        try await Task.sleep(for: .seconds(65))
+
+        let remoteTitle = "Title changed elsewhere"
+        let acquired = try await request(path + "/lock", token: owner, body: [:])
+        let lease = try XCTUnwrap(acquired["lease"] as? String)
+        let acquiredTodo = try XCTUnwrap(acquired["todo"] as? [String: Any])
+        let staleVersion = try XCTUnwrap(acquiredTodo["titleVersion"] as? Int)
+        _ = try await request(path + "/edit-title", token: owner, body: [
+            "title": remoteTitle, "version": staleVersion, "lease": lease, "requestId": UUID().uuidString
+        ])
+
+        let newerLease = try await request(path + "/lock", token: guest, body: [:])
+        let guestLease = try XCTUnwrap(newerLease["lease"] as? String)
+        let staleResponse = try await request(path + "/edit-title", token: guest, body: [
+            "title": originalTitle + " local draft", "version": staleVersion,
+            "lease": guestLease, "requestId": UUID().uuidString
+        ], status: 409)
+        XCTAssertEqual(staleResponse["error"] as? String, "标题已更新，请查看最新版并确认草稿")
+        _ = try await request(path + "/unlock", token: guest, body: ["lease": guestLease])
+
+        app.launch()
+        let remoteCard = app.buttons["todo.card." + remoteTitle]
+        try require(remoteCard.waitForExistence(timeout: 10), "The newer server title should be visible")
+        remoteCard.tap()
+        try editTitle(app)
+        try require(app.staticTexts["标题已有新版本"].waitForExistence(timeout: 8), "The stale draft should show a version conflict")
+        XCTAssertTrue(app.staticTexts[remoteTitle].exists)
+        XCTAssertEqual(app.textFields["Todo 标题"].value as? String, originalTitle + " local draft")
+        XCTAssertFalse(app.buttons["完成"].isEnabled)
+        screenshot("title-conflict-before-accepting-version")
+        app.buttons["确认按下方草稿保存"].tap()
+        app.buttons["完成"].tap()
+        try require(app.navigationBars[originalTitle + " local draft"].waitForExistence(timeout: 10),
+                    "Saving after accepting the new version should update the detail title")
+        screenshot("title-conflict-resolved")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testOwnProfile() async throws {
+        continueAfterFailure = false
+        let username = "Profile-\(UUID().uuidString.prefix(8))"
+        let token = try await register(username)
+        let legacy = try await profile(token)
+        XCTAssertEqual(legacy["name"] as? String, username)
+        XCTAssertTrue(legacy["avatar"] is NSNull)
+        XCTAssertTrue(legacy["gender"] is NSNull)
+        let avatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+gLJ0AAAAASUVORK5CYII="
+        _ = try await request("/me", token: token, method: "PATCH", body: ["avatar": avatar])
+
+        let app = launchApp()
+        try login(app, username: username)
+        try openProfile(app)
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(" Cancelled")
+        app.buttons["取消"].tap()
+        let cancelled = try await profile(token)
+        XCTAssertEqual(cancelled["name"] as? String, username)
+        XCTAssertTrue(cancelled["avatar"] as? String == avatar, "Cancelling should preserve the saved avatar")
+
+        try openProfile(app)
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(String(repeating: "x", count: 45))
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.staticTexts["姓名为空或超过长度限制"].waitForExistence(timeout: 8))
+        let rejected = try await profile(token)
+        XCTAssertEqual(rejected["name"] as? String, username)
+        XCTAssertTrue(rejected["avatar"] as? String == avatar, "A rejected update should preserve the saved avatar")
+        app.buttons["取消"].tap()
+
+        try openProfile(app)
+        app.buttons["移除头像"].tap()
+        let genderPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "性别")).firstMatch
+        try require(genderPicker.waitForExistence(timeout: 8), "The gender picker should exist")
+        genderPicker.tap()
+        let femaleRow = app.cells.containing(.button, identifier: "女").firstMatch
+        try require(femaleRow.waitForExistence(timeout: 8), "The female option should appear in the gender menu")
+        screenshot("profile-gender-menu")
+        try tapCenter(app, element: femaleRow)
+        app.textFields["姓名"].tap()
+        app.textFields["姓名"].typeText(" Saved")
+        app.buttons["保存"].tap()
+        let dismissed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+        )
+        await fulfillment(of: [dismissed], timeout: 10)
+        XCTAssertTrue(boardMenu(in: app).waitForExistence(timeout: 10))
+        let saved = try await profile(token)
+        XCTAssertEqual(saved["name"] as? String, username + " Saved")
+        XCTAssertEqual(saved["gender"] as? String, "female")
+        XCTAssertTrue(saved["avatar"] is NSNull)
+
+        let other = try await register("Other-\(UUID().uuidString.prefix(8))")
+        let userID = try XCTUnwrap(saved["id"] as? String)
+        _ = try await request("/me", token: other, method: "PATCH", body: ["userId": userID, "name": "Changed"], status: 400)
+        let protected = try await profile(token)
+        XCTAssertEqual(protected["name"] as? String, username + " Saved")
+        try logout(app)
+        try login(app, username: username)
+        try openProfile(app)
+        XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
+        XCTAssertTrue(genderPicker.label.contains("女") || (genderPicker.value as? String) == "女")
+        XCTAssertFalse(app.buttons["移除头像"].exists)
+        screenshot("profile-after-relogin")
+        app.buttons["取消"].tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testAvatarUpload() async throws {
+        continueAfterFailure = false
+        let username = "Avatar-\(UUID().uuidString.prefix(8))"
+        let token = try await register(username)
+        let app = launchApp()
+        try login(app, username: username)
+        try openProfile(app)
+        app.buttons["选择照片"].tap()
+        try await pickFixturePhoto(in: app)
+        let beforeUpload = try await profile(token)
+        XCTAssertTrue(beforeUpload["avatar"] is NSNull)
+        screenshot("profile-selected-avatar")
+        app.buttons["保存"].tap()
+        let uploadedDismissal = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+        )
+        await fulfillment(of: [uploadedDismissal], timeout: 12)
+
+        let uploaded = try await profile(token)
+        let avatarURL = try XCTUnwrap(uploaded["avatar"] as? String)
+        let jpegPrefix = "data:image/jpeg;base64,"
+        try require(avatarURL.hasPrefix(jpegPrefix), "The client should upload a JPEG data URL")
+        let jpeg = try XCTUnwrap(Data(base64Encoded: String(avatarURL.dropFirst(jpegPrefix.count))))
+        let image = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        let metadata = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [String: Any])
+        let width = try XCTUnwrap(metadata[kCGImagePropertyPixelWidth as String] as? Int)
+        let height = try XCTUnwrap(metadata[kCGImagePropertyPixelHeight as String] as? Int)
+        XCTAssertTrue([256, 512].contains(width))
+        XCTAssertEqual(width * 3, height * 4)
+        XCTAssertLessThanOrEqual(jpeg.count, 256 * 1024)
+        let decoded = try XCTUnwrap(CGImageSourceCreateImageAtIndex(image, 0, nil))
+        XCTAssertTrue(matchesAvatarFixture(decoded), "The uploaded image should contain the orange disk on navy")
+        print("Stored avatar: \(width)x\(height) JPEG, \(jpeg.count) bytes")
+
+        try logout(app)
+        try login(app, username: username)
+        try openProfile(app)
+        try require(app.buttons["移除头像"].exists, "The uploaded avatar should be present after login")
+        let afterPhotoLogin = try await profile(token)
+        XCTAssertTrue(afterPhotoLogin["avatar"] as? String == avatarURL, "The saved avatar should survive login")
+        screenshot("profile-uploaded-avatar-after-relogin")
+        app.buttons["取消"].tap()
+        try logout(app)
+    }
+
+    @MainActor
+    private func pickFixturePhoto(in app: XCUIApplication) async throws {
+        // The system photo picker runs out of process. Match the visible fixture
+        // from the screen because its accessibility snapshots can disappear.
+        let deadline = ContinuousClock.now + .seconds(150)
+        let selected = app.buttons["移除头像"]
+        let confirm = app.buttons["Add"]
+        let readError = app.staticTexts["无法读取这张照片，请选择另一张"]
+        var taps = 0
+        while ContinuousClock.now < deadline {
+            if selected.exists { return }
+            if readError.exists {
+                screenshot("profile-photo-read-error")
+                try require(false, "The selected image could not be read")
+            }
+            let shot = XCUIScreen.main.screenshot()
+            if let image = shot.image.cgImage, let center = avatarFixtureLocation(in: image) {
+                taps += 1
+                screenshot("profile-photo-picker-attempt-\(taps)", shot: shot)
+                app.coordinate(withNormalizedOffset: center).tap()
+                if confirm.exists { confirm.tap() }
+                if selected.waitForExistence(timeout: 3) { return }
+            }
+            try await Task.sleep(for: .seconds(1))
+        }
+        screenshot("profile-photo-picker-unavailable")
+        XCTFail("The orange fixture did not appear in the avatar draft after \(taps) picker taps")
+        throw SmokeError.missingUI
+    }
+
+    private func avatarFixtureLocation(in image: CGImage) -> CGVector? {
+        let width = image.width
+        let height = image.height
+        let tile = width / 3
+        for y in stride(from: height / 5, to: height * 3 / 4, by: tile / 10) {
+            for column in 0..<3 {
+                let x = column * tile
+                let region = CGRect(x: x + 4, y: y + 4, width: tile - 8, height: tile - 8)
+                if let thumbnail = image.cropping(to: region), matchesAvatarFixture(thumbnail) {
+                    return CGVector(dx: CGFloat(region.midX) / CGFloat(width),
+                                    dy: CGFloat(region.midY) / CGFloat(height))
+                }
+            }
+        }
+        return nil
+    }
+
+    private func matchesAvatarFixture(_ image: CGImage) -> Bool {
+        let side = 5
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
+            let center = (2 * side + 2) * 4
+            return Int(bytes[center]) > Int(bytes[center + 2]) + 50 && Int(bytes[2]) > Int(bytes[0]) + 30
+        }
+    }
+
+    @MainActor
+    private func editTitle(_ app: XCUIApplication) throws {
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
+        app.buttons["编辑标题"].tap()
+        try require(app.textFields["Todo 标题"].waitForExistence(timeout: 8), "The title editor should open")
+    }
+
+    @MainActor
+    private func login(_ app: XCUIApplication, username: String) throws {
+        let address = app.textFields["服务地址"]
+        let account = boardMenu(in: app)
+        if !address.exists, account.waitForExistence(timeout: 8) {
+            screenshot("startup-restored-account")
+            try logout(app)
+        }
+        try require(address.waitForExistence(timeout: 15), "A new sign-in must start on the login screen")
+        if let previous = address.value as? String, previous != endpoint {
+            address.tap()
+            address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+            address.typeText(endpoint)
+        }
+        app.textFields["用户名"].tap()
+        app.textFields["用户名"].typeText(username)
+        app.secureTextFields["密码"].tap()
+        app.secureTextFields["密码"].typeText(password)
+        let submit = app.buttons["login.submit"]
+        submit.tap()
+        if !account.waitForExistence(timeout: 15), app.staticTexts["The request timed out."].exists {
+            print("Simulator sign-in request timed out; retrying once")
+            submit.tap()
+        }
+        guard account.waitForExistence(timeout: 15) else {
+            screenshot("login-failure")
+            XCTFail("Unable to open the board after login. UI hierarchy:\n\(app.debugDescription)")
+            throw SmokeError.loginFailed
+        }
+        let dismissPasswordPrompt = app.buttons["Not Now"]
+        if dismissPasswordPrompt.waitForExistence(timeout: 4) {
+            dismissPasswordPrompt.tap()
+        }
+    }
+
+    private enum SmokeError: Error { case loginFailed, missingUI }
+
+    @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-service.endpoint", endpoint]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func openProfile(_ app: XCUIApplication) throws {
+        try openAccountMenu(app)
+        app.buttons["个人资料"].tap()
+        try require(app.textFields["姓名"].waitForExistence(timeout: 8), "The profile editor should open")
+    }
+
+    @MainActor
+    private func logout(_ app: XCUIApplication) throws {
+        try openAccountMenu(app)
+        app.buttons["退出登录"].tap()
+        try require(app.textFields["用户名"].waitForExistence(timeout: 8), "The login screen should return")
+    }
+
+    @MainActor
+    private func boardMenu(in app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.buttons.matching(NSPredicate(
+            format: "identifier IN %@", ["board.account", "OverflowBarButtonItem"]
+        )).firstMatch
+    }
+
+    @MainActor
+    private func openAccountMenu(_ app: XCUIApplication) throws {
+        let button = boardMenu(in: app)
+        let fromOverflow = button.exists && button.identifier == "OverflowBarButtonItem"
+        try tapToolbarMenu(app, button: button)
+        if fromOverflow {
+            screenshot("account-toolbar-overflow")
+        }
+        if !app.buttons["退出登录"].exists {
+            let submenu = app.buttons["账户与加入协作"]
+            try require(submenu.waitForExistence(timeout: 5), "More should contain the account actions")
+            submenu.tap()
+        }
+        try require(app.buttons["退出登录"].waitForExistence(timeout: 5), "The account menu should contain sign out")
+        if fromOverflow {
+            screenshot("account-actions-from-overflow")
+        }
+    }
+
+    @MainActor
+    private func tapToolbarMenu(_ app: XCUIApplication, button: XCUIElement) throws {
+        try require(button.waitForExistence(timeout: 8), "The toolbar menu should exist")
+        // SwiftUI toolbar menus may expose bounds even when XCTest cannot resolve a hit point.
+        try tapCenter(app, element: button)
+    }
+
+    @MainActor
+    private func tapCenter(_ app: XCUIApplication, element: XCUIElement) throws {
+        let window = app.windows.firstMatch
+        let frame = element.frame
+        try require(!frame.isEmpty && window.frame.contains(frame), "The control should be on screen")
+        let center = CGVector(dx: frame.midX - window.frame.minX, dy: frame.midY - window.frame.minY)
+        window.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
+    }
+
+    private func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        guard condition() else {
+            XCTFail(message)
+            throw SmokeError.missingUI
+        }
+    }
+
+    @MainActor
+    private func screenshot(_ name: String, shot: XCUIScreenshot? = nil) {
+        let attachment = XCTAttachment(screenshot: shot ?? XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func register(_ username: String) async throws -> String {
+        let receipt = try await request("/register", body: ["username": username, "password": password])
+        return try XCTUnwrap(receipt["token"] as? String)
+    }
+
+    private func profile(_ token: String) async throws -> [String: Any] {
+        let receipt = try await request("/me", token: token, method: "GET", body: nil)
+        return try XCTUnwrap(receipt["user"] as? [String: Any])
+    }
+
+    private func request(
+        _ path: String, token: String? = nil, method: String = "POST", body: [String: Any]?, status expectedStatus: Int = 200
+    ) async throws -> [String: Any] {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: endpoint + path)))
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = try XCTUnwrap((response as? HTTPURLResponse)?.statusCode)
+        XCTAssertEqual(status, expectedStatus, "\(method) \(path) returned HTTP \(status)")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+}

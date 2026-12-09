@@ -1,5 +1,6 @@
 import { util } from '@kit.ArkTS'
-import { Acquired, Created, Draft, Invitation, Item, ServiceError, Todo, TodoRepository } from '../domain/TodoRepository'
+import { Acquired, Created, Draft, Invitation, Item, Payload, ServiceError, TITLE_DRAFT_KEY, Todo, TodoRepository, User } from '../domain/TodoRepository'
+import { Gender, Profile, ProfileUpdate } from '../domain/TodoRepository'
 
 interface TodoCreation { title: string; requestId: string }
 
@@ -12,6 +13,13 @@ export class TodoListModel {
   @Trace cards: boolean = true
   @Trace endpoint: string = ''
   @Trace username: string = ''
+  @Trace profile: Profile | undefined = undefined
+  @Trace profileName: string = ''
+  @Trace profileAvatar: string | null = null
+  @Trace profileGender: Gender = null
+  @Trace memberProfile: Profile | undefined = undefined
+  @Trace memberProfileError: string = ''
+  @Trace memberProfileLoading: boolean = false
   @Trace online: boolean = false
   @Trace busy: boolean = false
   @Trace error: string = ''
@@ -28,6 +36,8 @@ export class TodoListModel {
   private revision: number = 0
   private cacheJSON: string = ''
   private pendingCreation: TodoCreation | undefined = undefined
+  private memberId: string = ''
+  private memberProfileRequest: number = 0
 
   constructor(repository: TodoRepository) {
     this.repo = repository
@@ -37,7 +47,7 @@ export class TodoListModel {
   }
 
   private enterSession(): void {
-    this.username = this.repo.session!.user.name
+    this.username = this.repo.session!.user.name ?? ''
     this.todos = this.repo.loadCache()
     this.cacheJSON = JSON.stringify(this.todos)
     this.page = 'board'
@@ -48,24 +58,38 @@ export class TodoListModel {
   }
   private path(id: string, action: string): string { return '/todos/' + encodeURIComponent(id) + '/' + action }
   current(): Todo | undefined { return this.todos.find((t: Todo) => t.id === this.selected) }
-  owner(t: Todo): boolean { return t.ownerId === this.repo.session?.user.id }
+  owner(t: Todo): boolean { return this.canDelete(t.ownerId) }
+  isSelf(user: User): boolean { return user.id === this.repo.session?.user.id }
   blocked(t: Todo): boolean { return t.lock !== null && !t.lock.mine }
   rows(): Todo[] {
-    return this.todos.filter((t: Todo) => this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
+    const visible = this.todos.filter((t: Todo) =>
+      this.filter === '全部' || (this.filter === '个人' ? t.members.length === 1 : t.members.length > 1))
+    return completedLast(visible, (t: Todo) => t.items.length > 0 && t.items.every((i: Item) => i.done))
   }
+  orderedItems(todo: Todo): Item[] { return completedLast(todo.items, (item: Item) => item.done) }
+  previewItems(todo: Todo): Item[] { return this.orderedItems(todo).slice(0, 3) }
   progress(t: Todo): string { return t.items.length ? t.items.filter((i: Item) => i.done).length + '/' + t.items.length : '暂无事项' }
+  canDelete(creator?: string | null): boolean { return !!creator && creator === this.repo.session?.user.id }
+  memberName(user: User): string { return user.name?.trim() || '未命名成员' }
+  collaborators(todo: Todo): string {
+    return todo.members.filter((member: User) => member.id !== this.repo.session?.user.id)
+      .map((member: User) => this.memberName(member)).join('、')
+  }
+  editingTitle(): boolean { return this.draft?.itemId === TITLE_DRAFT_KEY }
   selectMode(cards: boolean): void {
     this.cards = cards
     try { this.repo.setViewMode(cards ? 'cards' : 'list') } catch (e) { this.report(e as Error) }
   }
   navigate(page: string): void {
     if (this.busy) return
+    if (this.page === 'member-profile') this.leaveMemberProfile()
     this.page = page
     this.error = ''
     this.code = ''
   }
   open(id: string): void {
     if (this.busy) return
+    if (this.page === 'member-profile') this.leaveMemberProfile()
     this.selected = id
     this.page = 'detail'
     this.error = ''
@@ -76,8 +100,10 @@ export class TodoListModel {
     if (this.timer >= 0) clearInterval(this.timer)
     this.timer = -1
     if (value) {
-      this.tick()
       this.timer = setInterval(() => this.tick(), 2000)
+      this.tick()
+    } else {
+      this.clearMemberProfile()
     }
   }
   private report(e: Error): void {
@@ -91,7 +117,10 @@ export class TodoListModel {
   private clearSession(): void {
     this.revision++
     this.pendingCreation = undefined
+    this.leaveMemberProfile()
     this.repo.forgetSession()
+    this.profile = undefined
+    this.clearProfileDraft()
     this.page = 'auth'
     this.todos = []
     this.draft = undefined
@@ -127,12 +156,25 @@ export class TodoListModel {
         this.draft = undefined
         this.editingText = ''
         this.conflict = ''
-        this.page = 'board'
-        this.error = '此 Todo 的成员权限已变更'
+        if (this.page !== 'member-profile') {
+          this.page = 'board'
+          this.error = '此 Todo 已删除或无法访问'
+        }
+      }
+      if (this.page === 'member-profile') {
+        // A fresh snapshot can revoke access while a previously authorized reply is in flight.
+        const shared = snapshot.todos.some((todo: Todo) =>
+          todo.members.some((user: User) => user.id === this.memberId))
+        if (!shared) {
+          this.clearMemberProfile('资料不存在')
+        } else if (this.timer >= 0 && !this.memberProfile && !this.memberProfileError && !this.memberProfileLoading) {
+          this.loadMemberProfile()
+        }
       }
     } catch (e) {
       if (revision !== this.revision) return
       this.online = false
+      if (this.page === 'member-profile') this.clearMemberProfile('无法读取资料，请重试')
       if ((e as ServiceError).status === 401) this.report(e as Error)
     }
   }
@@ -172,6 +214,91 @@ export class TodoListModel {
       try { await this.repo.post<Object>('/logout', {}) } finally { this.clearSession() }
     })
   }
+  async openAccount(): Promise<void> {
+    this.navigate('account')
+    await this.loadProfile()
+  }
+  async loadProfile(): Promise<void> {
+    await this.run(async () => {
+      this.applyProfile((await this.repo.getProfile()).user)
+    })
+  }
+  async openMemberProfile(user: User): Promise<void> {
+    if (this.busy || !this.repo.session || this.isSelf(user)) return
+    this.navigate('member-profile')
+    this.memberId = user.id
+    await this.loadMemberProfile()
+  }
+  private clearMemberProfile(message: string = ''): void {
+    this.memberProfileRequest++
+    this.memberProfile = undefined
+    this.memberProfileError = message
+    this.memberProfileLoading = false
+  }
+  private leaveMemberProfile(): void {
+    this.clearMemberProfile()
+    this.memberId = ''
+  }
+  async loadMemberProfile(): Promise<void> {
+    const session = this.repo.session
+    const userId = this.memberId
+    if (this.page !== 'member-profile' || !session || !userId || this.memberProfileLoading) return
+    const request = ++this.memberProfileRequest
+    this.memberProfileLoading = true
+    this.memberProfileError = ''
+    try {
+      const result = await this.repo.getMemberProfile(userId)
+      if (request !== this.memberProfileRequest || session !== this.repo.session) return
+      if (result.user.id !== userId) throw new Error('资料与所选成员不匹配')
+      this.memberProfile = result.user
+    } catch (e) {
+      if (request !== this.memberProfileRequest || session !== this.repo.session) return
+      const error = e as Error
+      this.clearMemberProfile(error.message || '无法读取资料，请重试')
+      if ((e as ServiceError).status === 401) this.report(e as Error)
+    } finally {
+      if (request === this.memberProfileRequest) this.memberProfileLoading = false
+    }
+  }
+  private applyProfile(profile: Profile): void {
+    if (profile.id !== this.repo.session?.user.id) throw new Error('资料与当前账号不匹配')
+    this.profile = profile
+    this.username = profile.name
+  }
+  editProfile(): void {
+    if (this.busy || !this.profile) return
+    this.profileName = this.profile.name
+    this.profileAvatar = this.profile.avatar ?? null
+    this.profileGender = this.profile.gender ?? null
+    this.navigate('profile')
+  }
+  private clearProfileDraft(): void {
+    this.profileName = ''
+    this.profileAvatar = null
+    this.profileGender = null
+  }
+  cancelProfile(): void {
+    if (this.busy) return
+    this.clearProfileDraft()
+    this.navigate('account')
+  }
+  async saveProfile(): Promise<void> {
+    await this.run(async () => {
+      const original = this.profile
+      if (this.page !== 'profile' || !original) return
+      const name = this.profileName.trim()
+      if (!name) throw new Error('请输入姓名')
+      const update: ProfileUpdate = {}
+      if (name !== original.name) update.name = name
+      if (this.profileAvatar !== (original.avatar ?? null)) update.avatar = this.profileAvatar
+      if (this.profileGender !== (original.gender ?? null)) update.gender = this.profileGender
+      if (Object.keys(update).length > 0) {
+        this.applyProfile((await this.repo.updateProfile(update)).user)
+      }
+      this.clearProfileDraft()
+      this.page = 'account'
+    })
+  }
   async createOrJoin(input: string, join: boolean): Promise<void> {
     await this.run(async () => {
       const value = input.trim()
@@ -203,6 +330,35 @@ export class TodoListModel {
       await this.refresh()
     })
   }
+  async delete(todo: Todo, item?: Item): Promise<void> {
+    if (!this.canDelete(item ? item.creatorId : todo.ownerId)) return
+    await this.run(async () => {
+      const action = item ? 'delete-item' : 'delete'
+      const body: Payload = { requestId: action + ':' + todo.id + ':' + (item?.id ?? ''), itemId: item?.id }
+      try { await this.repo.post<Object>(this.path(todo.id, action), body) }
+      catch (e) { await this.refresh(); throw e as Error }
+      if (item) {
+        this.todos = this.todos.map((current: Todo) => {
+          if (current.id !== todo.id) return current
+          return { id: current.id, title: current.title, ownerId: current.ownerId, members: current.members,
+            items: current.items.filter((row: Item) => row.id !== item.id), lock: current.lock,
+            createdAt: current.createdAt, titleVersion: current.titleVersion }
+        })
+      } else {
+        this.todos = this.todos.filter((current: Todo) => current.id !== todo.id)
+        this.selected = ''
+        this.page = 'board'
+      }
+      this.repo.storeCache(this.todos)
+      this.cacheJSON = JSON.stringify(this.todos)
+      if (!item || this.draft?.itemId === item.id) {
+        this.repo.discardDraft(todo.id)
+        this.draft = undefined
+      }
+      if (!item) this.repo.discardDraft(todo.id, true)
+      await this.refresh()
+    })
+  }
   async check(todo: Todo, item: Item): Promise<void> {
     if (this.blocked(todo)) return
     await this.run(async () => {
@@ -224,6 +380,39 @@ export class TodoListModel {
     this.editingText = d.text
     this.conflict = ''
     this.page = 'editor'
+  }
+  async editTitle(): Promise<void> {
+    await this.run(async () => {
+      const todo = this.current()
+      if (!todo) return
+      const saved = this.repo.draft(todo.id, true)
+      if (saved?.pending) {
+        this.enterDraft(saved)
+        return
+      }
+      const acquired = await this.acquire(todo.id, true)
+      const version = acquired.todo.titleVersion!
+      const draft: Draft = saved ?? { todoId: todo.id, itemId: TITLE_DRAFT_KEY, text: acquired.todo.title,
+        version: version, lease: '', requestId: util.generateRandomUUID(), pending: false }
+      draft.lease = acquired.lease
+      try { this.enterDraft(draft) } catch (e) { await this.unlock(draft.todoId, draft.lease); throw e as Error }
+      this.reviewVersion(draft, acquired.todo.title, version)
+    })
+  }
+  private async acquire(id: string, forTitle: boolean = false): Promise<Acquired> {
+    try {
+      const acquired = await this.repo.post<Acquired>(this.path(id, 'lock'), {})
+      this.applyAcquired(acquired.todo)
+      if (forTitle && typeof acquired.todo.titleVersion !== 'number') {
+        await this.unlock(id, acquired.lease)
+        await this.refresh()
+        throw new ServiceError(404, '当前服务尚不支持编辑标题')
+      }
+      return acquired
+    } catch (e) {
+      if ((e as ServiceError).status === 423) await this.refresh()
+      throw e as Error
+    }
   }
   async start(item?: Item): Promise<void> {
     await this.run(async () => {
@@ -273,38 +462,43 @@ export class TodoListModel {
     d.text = value
     try { this.repo.storeDraft(d) } catch (error) { this.report(error as Error) }
   }
-  private async unlock(d: Draft): Promise<void> {
-    if (!d.lease) return
-    try { await this.repo.post<Object>(this.path(d.todoId,'unlock'), { lease: d.lease }) }
+  private async unlock(todoId: string, lease: string): Promise<void> {
+    if (!lease) return
+    try { await this.repo.post<Object>(this.path(todoId, 'unlock'), { lease: lease }) }
     catch (_) { /* The server expires unreachable leases after 60 seconds. */ }
-    d.lease = ''
   }
   async leaveDraft(discard: boolean): Promise<void> {
     await this.run(async () => {
       const d = this.draft
       if (!d) return
-      // A pending request may have committed. Preserve its exact payload for replay.
-      if (!d.pending || discard) await this.unlock(d)
+      await this.unlock(d.todoId, d.lease)
+      // A pending request may have committed. Keep the original lease in its replay payload.
+      if (!d.pending) d.lease = ''
       if (discard) {
-        this.repo.discardDraft(d.todoId)
+        this.repo.discardDraft(d.todoId, d.itemId === TITLE_DRAFT_KEY)
         this.draft = undefined
       } else this.writeDraft(d)
+      if (d.itemId === TITLE_DRAFT_KEY) this.draft = this.repo.draft(d.todoId)
       this.page = 'detail'
       this.conflict = ''
       await this.refresh()
     })
   }
   private async acquireForSave(d: Draft): Promise<boolean> {
-    const acquired = await this.repo.post<Acquired>(this.path(d.todoId,'lock'), {})
-    this.applyAcquired(acquired.todo)
+    const forTitle = d.itemId === TITLE_DRAFT_KEY
+    const acquired = await this.acquire(d.todoId, forTitle)
     d.lease = acquired.lease
     this.writeDraft(d)
+    if (forTitle) return this.reviewVersion(d, acquired.todo.title, acquired.todo.titleVersion!)
     const latest = acquired.todo.items.find((i: Item) => i.id === d.itemId)
     if (!latest) throw new Error('找不到原事项，草稿已保留')
-    if (latest.version !== d.version) {
-      this.reviewedVersion = latest.version
-      this.conflict = latest.text
-      this.error = '原事项已更新，请对照最新内容调整草稿，再确认合并'
+    return this.reviewVersion(d, latest.text, latest.version)
+  }
+  private reviewVersion(d: Draft, text: string, version: number): boolean {
+    if (version !== d.version) {
+      this.reviewedVersion = version
+      this.conflict = text
+      this.error = '原内容已更新，请对照最新内容调整草稿，再确认合并'
       return false
     }
     return true
@@ -327,14 +521,17 @@ export class TodoListModel {
       d.pending = true
       this.writeDraft(d)
       try {
-        if (d.itemId) await this.repo.post<Object>(this.path(d.todoId,'edit'), {
+        if (d.itemId === TITLE_DRAFT_KEY) await this.repo.post<Object>(this.path(d.todoId, 'edit-title'), {
+          title: d.text, lease: d.lease, version: d.version, requestId: d.requestId })
+        else if (d.itemId) await this.repo.post<Object>(this.path(d.todoId,'edit'), {
           itemId: d.itemId, text: d.text, lease: d.lease, version: d.version, requestId: d.requestId })
         else await this.repo.post<Created>(this.path(d.todoId,'items'), { text: d.text, requestId: d.requestId })
       } catch (e) {
         if (e instanceof ServiceError && e.status < 500) {
           d.pending = false
           if (d.itemId && (e.status === 409 || e.status === 423)) {
-            await this.unlock(d)
+            await this.unlock(d.todoId, d.lease)
+            d.lease = ''
             this.writeDraft(d)
             if (!(await this.acquireForSave(d))) return
             this.error = '已重新取得编辑锁，请确认内容后再保存'
@@ -347,8 +544,8 @@ export class TodoListModel {
         }
         throw e as Error
       }
-      this.repo.discardDraft(d.todoId)
-      this.draft = undefined
+      this.repo.discardDraft(d.todoId, d.itemId === TITLE_DRAFT_KEY)
+      this.draft = d.itemId === TITLE_DRAFT_KEY ? this.repo.draft(d.todoId) : undefined
       this.editingText = ''
       this.page = 'detail'
       this.error = ''
@@ -357,10 +554,25 @@ export class TodoListModel {
   }
   back(): boolean {
     if (this.busy) return true
+    if (this.page === 'profile') { this.cancelProfile(); return true }
+    if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }
     if (this.page === 'editor') { this.leaveDraft(false); return true }
     if (this.page === 'read' || this.page === 'members') { this.navigate('detail'); return true }
     if (this.page === 'auth' || this.page === 'board') return false
     this.navigate('board')
     return true
   }
+}
+
+function completedLast<T>(entries: T[], isComplete: (entry: T) => boolean): T[] {
+  const pending: T[] = []
+  const completed: T[] = []
+  for (const entry of entries) {
+    if (isComplete(entry)) {
+      completed.push(entry)
+    } else {
+      pending.push(entry)
+    }
+  }
+  return pending.concat(completed)
 }
