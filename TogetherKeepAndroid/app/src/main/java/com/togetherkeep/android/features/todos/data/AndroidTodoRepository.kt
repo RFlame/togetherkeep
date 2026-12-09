@@ -1,9 +1,13 @@
 package com.togetherkeep.android.features.todos.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.LruCache
 import com.togetherkeep.android.features.todos.domain.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,8 +26,19 @@ private fun json(vararg fields: Pair<String, Any?>) = JSONObject().apply {
     fields.forEach { (key, value) -> put(key, value) }
 }
 private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T) = List(length()) { transform(getJSONObject(it)) }
+private fun JSONArray.strings() = (0 until length()).mapNotNull { opt(it) as? String }.toSet()
 private fun JSONObject.stringOrNull(key: String): String? = opt(key) as? String
-private fun member(o: JSONObject) = Member(o.getString("id"), o.stringOrNull("name").orEmpty())
+private fun member(o: JSONObject) = Member(o.getString("id"), o.stringOrNull("name").orEmpty(),
+    o.stringOrNull("avatarUrl"), (o.opt("joinedAt") as? Number)?.toLong())
+private fun sentInvite(o: JSONObject): SentInvite? {
+    val status = when (o.getString("status")) {
+        "pending" -> InviteStatus.PENDING
+        "declined" -> InviteStatus.DECLINED
+        "expired" -> InviteStatus.EXPIRED
+        else -> return null
+    }
+    return SentInvite(o.getString("id"), member(o.getJSONObject("invitee")), status)
+}
 private fun JSONObject.createdAt(): Long? = (opt("createdAt") as? Number)?.toLong()
 private fun todo(o: JSONObject) = Todo(
     o.getString("id"), o.getString("title"), o.stringOrNull("ownerId"), o.getJSONArray("members").mapObjects(::member),
@@ -32,7 +47,8 @@ private fun todo(o: JSONObject) = Todo(
             it.createdAt(), it.stringOrNull("creatorId"))
     },
     o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
-    o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt()
+    o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt(), o.optBoolean("archivedByMe"),
+    o.optJSONObject("creator")?.let(::member), o.optJSONArray("invites")?.mapObjects(::sentInvite)?.filterNotNull().orEmpty()
 )
 private fun snapshot(o: JSONObject) = Snapshot(member(o.getJSONObject("user")), o.getJSONArray("todos").mapObjects(::todo))
 
@@ -60,9 +76,12 @@ private object TokenCipher {
 }
 
 class AndroidTodoRepository(context: Context) : TodoRepository {
-    private data class TodoCreation(val title: String, val requestId: String = UUID.randomUUID().toString())
+    private data class TodoCreation(val title: String, val invitees: List<String>,
+                                    val requestId: String = UUID.randomUUID().toString())
+    private data class CachedAvatar(val bitmap: Bitmap?, val etag: String?, val fetchedAt: Long)
 
     private val prefs = context.getSharedPreferences("togetherkeep_v1", Context.MODE_PRIVATE)
+    private val avatars = LruCache<Pair<String, String>, CachedAvatar>(96)
     private var pendingCreation: TodoCreation? = null
     override val endpoint get() = prefs.getString("endpoint", "https://service-dprkqbfy.sealosbja.site")!!
     private var token = prefs.getString("session", null)?.let { runCatching { TokenCipher.decrypt(it) }.getOrNull() }.orEmpty()
@@ -90,7 +109,9 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
                 val status = connection.responseCode
                 if (status !in 200..299) {
                     val raw = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    throw ApiFailure(status, runCatching { JSONObject(raw).getString("error") }.getOrDefault("服务返回错误（" + status + "）"))
+                    val error = runCatching { JSONObject(raw) }.getOrNull()
+                    throw ApiFailure(status, error?.stringOrNull("error") ?: "服务返回错误（$status）",
+                        error?.stringOrNull("code"), error?.optJSONArray("invalidUserIds")?.strings().orEmpty())
                 }
                 JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally { connection.disconnect() }
@@ -104,11 +125,13 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         prefs.edit().putString("endpoint", base).putString("user", result.getJSONObject("user").getString("id"))
             .putString("session", TokenCipher.encrypt(newToken)).apply()
         token = newToken
+        avatars.evictAll()
         pendingCreation = null
     }
     override suspend fun logout() { request("/logout", json()); clearSession() }
     override fun clearSession() {
         token = ""
+        avatars.evictAll()
         pendingCreation = null
         prefs.edit().remove("session").remove("user").apply()
     }
@@ -121,12 +144,100 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         prefs.edit().putString(scope + "cache", data.toString()).apply()
         return result
     }
-    override suspend fun create(title: String): String {
-        val creation = pendingCreation?.takeIf { it.title == title } ?: TodoCreation(title)
+    override suspend fun create(title: String, invitees: List<String>): CreatedTodo {
+        val creation = pendingCreation?.takeIf { it.title == title && it.invitees == invitees }
+            ?: TodoCreation(title, invitees)
         pendingCreation = creation
-        val id = request("/todos", json("title" to title, "requestId" to creation.requestId)).getString("id")
+        val body = json("title" to title, "requestId" to creation.requestId)
+        if (invitees.isNotEmpty()) body.put("invitees", JSONArray(invitees))
+        val result = request("/todos", body)
+        val created = CreatedTodo(result.getString("id"), result.optJSONArray("invites")?.length() ?: 0)
         pendingCreation = null
-        return id
+        return created
+    }
+    override suspend fun recentCollaborators() =
+        request("/collaborators/recent").getJSONArray("collaborators").mapObjects(::member)
+
+    override suspend fun receivedInvites() = try {
+        request("/invites").getJSONArray("invites").mapObjects {
+            ReceivedInvite(it.getString("id"), it.getJSONObject("todo").getString("title"),
+                member(it.getJSONObject("inviter")))
+        }
+    } catch (e: ApiFailure) {
+        if (e.status != 404 || e.code != null) throw e
+        emptyList()
+    }
+
+    override suspend fun sendInvite(id: String, userId: String) {
+        request("/todos/$id/invites", json("userId" to userId))
+    }
+    override suspend fun withdrawInvite(id: String, inviteId: String) {
+        request("/todos/$id/invites/$inviteId/withdraw", json())
+    }
+    override suspend fun respondToInvite(id: String, accept: Boolean) {
+        val action = if (accept) "accept" else "decline"
+        request("/invites/$id/$action", json())
+    }
+    override suspend fun archive(id: String, archived: Boolean): Boolean {
+        val action = if (archived) "archive" else "unarchive"
+        return request("/todos/$id/$action", json()).getBoolean("archivedByMe")
+    }
+    override fun archiveOrigin(id: String): String? = prefs.getString(scope + "archiveOrigin/" + id, null)
+    override fun setArchiveOrigin(id: String, origin: String?) {
+        prefs.edit().putString(scope + "archiveOrigin/" + id, origin).apply()
+    }
+
+    override suspend fun avatar(path: String): Bitmap? {
+        val bearer = token
+        if (bearer.isBlank() || !Regex("/users/[A-Za-z0-9_-]+/avatar").matches(path)) return null
+        val base = endpoint
+        val key = bearer to path
+        return withContext(Dispatchers.IO) {
+            val cached = avatars.get(key)
+            val now = SystemClock.elapsedRealtime()
+            if (cached != null && now - cached.fetchedAt < 300_000) return@withContext cached.bitmap
+            val connection = URL(base + path).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 5000
+                connection.readTimeout = 7000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Authorization", "Bearer $bearer")
+                cached?.etag?.let { connection.setRequestProperty("If-None-Match", it) }
+                val entry = when (connection.responseCode) {
+                    200 -> CachedAvatar(connection.inputStream.use { stream ->
+                        val bytes = ByteArray(256 * 1024 + 1)
+                        var size = 0
+                        while (size < bytes.size) {
+                            val read = stream.read(bytes, size, bytes.size - size)
+                            if (read < 0) break
+                            size += read
+                        }
+                        if (size == bytes.size) null else decodeAvatar(bytes, size)
+                    },
+                        connection.getHeaderField("ETag"), now)
+                    304 -> cached?.copy(fetchedAt = now)
+                    404 -> CachedAvatar(null, null, now)
+                    else -> null
+                }
+                if (entry != null && token == bearer) avatars.put(key, entry)
+                entry?.bitmap
+            } catch (_: java.io.IOException) {
+                null
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun decodeAvatar(bytes: ByteArray, size: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(options.outWidth, options.outHeight) / sample > 96) sample *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sample
+        return BitmapFactory.decodeByteArray(bytes, 0, size, options)
     }
     override suspend fun join(code: String) = request("/join", json("code" to code)).getString("id")
     override suspend fun invite(id: String) = request("/todos/" + id + "/invite", json()).getString("code")
@@ -134,6 +245,7 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     override suspend fun delete(id: String, itemId: String?) {
         val action = if (itemId == null) "delete" else "delete-item"
         request("/todos/$id/$action", json("requestId" to "$action:$id:${itemId.orEmpty()}", "itemId" to itemId))
+        if (itemId == null) setArchiveOrigin(id, null)
         val key = scope + "cache"
         prefs.getString(key, null)?.let { raw ->
             val updated = runCatching {

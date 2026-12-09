@@ -1,21 +1,28 @@
 package com.togetherkeep.android.features.todos.domain
 
+import android.graphics.Bitmap
 import java.util.UUID
 
-data class Member(val id: String, val name: String)
+data class Member(val id: String, val name: String, val avatarUrl: String? = null, val joinedAt: Long? = null) {
+    val displayName get() = name.trim().ifEmpty { "未命名成员" }
+}
+enum class InviteStatus { PENDING, DECLINED, EXPIRED }
+data class SentInvite(val id: String, val invitee: Member, val status: InviteStatus)
+data class ReceivedInvite(val id: String, val title: String, val inviter: Member)
+data class CreatedTodo(val id: String, val invitationsSent: Int)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
 data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int, val createdAt: Long?,
                     val creatorId: String? = null) {
     val title get() = text.lineSequence().first()
 }
 data class Todo(val id: String, val title: String, val ownerId: String?, val members: List<Member>,
-                val items: List<TodoItem>, val lock: EditLock?, val createdAt: Long?, val titleVersion: Int? = null) {
+                val items: List<TodoItem>, val lock: EditLock?, val createdAt: Long?, val titleVersion: Int? = null,
+                val archivedByMe: Boolean = false, val creator: Member? = null,
+                val invites: List<SentInvite> = emptyList()) {
     val shared get() = members.size > 1
     val completed get() = items.count { it.done }
     val blocked get() = lock?.mine == false
     val isComplete get() = items.isNotEmpty() && items.all { it.done }
-    fun collaborators(viewer: String) = members.filter { it.id != viewer }
-        .joinToString("、") { it.name.trim().ifEmpty { "未命名成员" } }
 }
 data class Snapshot(val user: Member, val todos: List<Todo>)
 data class Lease(val token: String, val todo: Todo)
@@ -25,7 +32,8 @@ data class Draft(val todoId: String, val itemId: String?, val text: String, val 
     val isTitle get() = itemId == TITLE_KEY
     companion object { const val TITLE_KEY = "title" }
 }
-class ApiFailure(val status: Int, message: String) : Exception(message)
+class ApiFailure(val status: Int, message: String, val code: String? = null,
+                 val invalidUserIds: Set<String> = emptySet()) : Exception(message)
 
 interface TodoRepository {
     val endpoint: String
@@ -36,7 +44,16 @@ interface TodoRepository {
     suspend fun logout()
     fun clearSession()
     suspend fun refresh(): Snapshot
-    suspend fun create(title: String): String
+    suspend fun create(title: String, invitees: List<String>): CreatedTodo
+    suspend fun recentCollaborators(): List<Member>
+    suspend fun receivedInvites(): List<ReceivedInvite>
+    suspend fun sendInvite(id: String, userId: String)
+    suspend fun withdrawInvite(id: String, inviteId: String)
+    suspend fun respondToInvite(id: String, accept: Boolean)
+    suspend fun archive(id: String, archived: Boolean): Boolean
+    fun archiveOrigin(id: String): String?
+    fun setArchiveOrigin(id: String, origin: String?)
+    suspend fun avatar(path: String): Bitmap?
     suspend fun join(code: String): String
     suspend fun invite(id: String): String
     suspend fun remove(id: String, userId: String)

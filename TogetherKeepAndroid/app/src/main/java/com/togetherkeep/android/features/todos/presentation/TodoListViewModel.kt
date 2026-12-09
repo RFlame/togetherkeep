@@ -16,7 +16,16 @@ import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 enum class Page { LOGIN, BOARD, DETAIL, READ, WRITE }
-enum class Filter(val label: String) { ALL("全部"), PERSONAL("个人"), SHARED("协作") }
+enum class Filter(val label: String) {
+    ALL("全部"), PERSONAL("个人"), SHARED("协作"), ARCHIVED("归档");
+
+    fun includes(todo: Todo): Boolean = when (this) {
+        ALL -> !todo.archivedByMe
+        PERSONAL -> !todo.archivedByMe && !todo.shared
+        SHARED -> !todo.archivedByMe && todo.shared
+        ARCHIVED -> todo.archivedByMe
+    }
+}
 data class EditableContent(val text: String, val version: Int)
 
 class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
@@ -32,6 +41,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var offline by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var invitation by mutableStateOf(""); private set
+    var openMembersOnDetail by mutableStateOf(false); private set
+    var recentCollaborators by mutableStateOf<List<Member>?>(null); private set
+    var invalidInvitees by mutableStateOf<Set<String>>(emptySet()); private set
+    var receivedInvites by mutableStateOf<List<ReceivedInvite>>(emptyList()); private set
     val service get() = repository.endpoint
     val todo get() = snapshot?.todos?.find { it.id == selected }
     private val network = Mutex()
@@ -58,6 +71,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
                                 }
                             }
                             refresh()
+                            receivedInvites = repository.receivedInvites()
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { handle(e, quiet = true) }
                     }
@@ -87,15 +101,23 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         repository.clearSession()
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
+        openMembersOnDetail = false
+        recentCollaborators = null
+        invalidInvitees = emptySet()
+        receivedInvites = emptyList()
     }
     private fun handle(e: Exception, quiet: Boolean = false) {
         if (e is ApiFailure && e.status == 401 && repository.signedIn) reset()
         if (e is java.io.IOException) offline = true
         if (!quiet || e is ApiFailure && e.status == 401) {
-            message = if (e is java.io.IOException) "连接失败，请检查服务地址和网络后重试。" else e.message ?: "操作失败，请重试"
+            message = when {
+                e is ApiFailure && (e.code == "members_full" || e.status == 409 && e.message?.startsWith("成员已满") == true) -> "成员已满"
+                e is java.io.IOException -> "连接失败，请检查服务地址和网络后重试。"
+                else -> e.message ?: "操作失败，请重试"
+            }
         }
     }
-    private fun action(refreshAfter: Boolean = true, block: suspend () -> Unit) {
+    private fun action(refreshAfter: Boolean = true, failureMessage: String? = null, block: suspend () -> Unit) {
         if (busy) return
         busy = true; message = ""
         viewModelScope.launch {
@@ -105,7 +127,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
                     if (refreshAfter && repository.signedIn) refresh()
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { handle(e) }
+            catch (e: Exception) {
+                handle(e)
+                if (failureMessage != null && page != Page.LOGIN) message = failureMessage
+            }
             finally { busy = false }
         }
     }
@@ -121,9 +146,56 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun localNetworkDenied() { message = "连接这台局域网服务器需要附近设备权限，可在系统设置中允许。" }
     fun dismissMessage() { message = "" }
     fun switchView(value: Boolean) { cards = value; repository.cards = value }
-    fun show(id: String) { selected = id; page = Page.DETAIL; message = ""; invitation = "" }
-    fun board() { page = Page.BOARD; message = ""; invitation = "" }
-    fun create(title: String) = action { show(repository.create(title.trim())) }
+    fun show(id: String, members: Boolean = false) {
+        selected = id; page = Page.DETAIL; message = ""; invitation = ""; openMembersOnDetail = members
+    }
+    fun board() { page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
+    fun dismissMembers() { openMembersOnDetail = false }
+    fun create(title: String, invitees: List<String>, onCreated: () -> Unit) = action {
+        invalidInvitees = emptySet()
+        val result = try {
+            repository.create(title.trim(), invitees)
+        } catch (e: ApiFailure) {
+            if (e.code == "invalid_invitee") invalidInvitees = e.invalidUserIds
+            throw e
+        }
+        onCreated()
+        if (invitees.isEmpty()) {
+            show(result.id)
+        } else {
+            filter = Filter.ALL
+            message = "已发送 ${result.invitationsSent} 个邀请，对方确认后加入"
+        }
+    }
+    fun loadRecentCollaborators() = action(refreshAfter = false) {
+        recentCollaborators = null
+        recentCollaborators = repository.recentCollaborators()
+    }
+    suspend fun avatar(path: String) = repository.avatar(path)
+    fun respondToInvite(id: String, accept: Boolean, handled: () -> Unit) = action {
+        repository.respondToInvite(id, accept)
+        receivedInvites = receivedInvites.filterNot { it.id == id }
+        if (accept) filter = Filter.SHARED
+        handled()
+    }
+    fun withdrawInvite(inviteId: String) = action { repository.withdrawInvite(selected, inviteId) }
+    fun sendInvite(userId: String) = action { repository.sendInvite(selected, userId) }
+    fun setArchived(todo: Todo) = action(refreshAfter = false, failureMessage = "操作失败，请重试") {
+        val archived = repository.archive(todo.id, !todo.archivedByMe)
+        val updated = todo.copy(archivedByMe = archived)
+        snapshot = snapshot?.let { state ->
+            state.copy(todos = state.todos.map { if (it.id == todo.id) it.copy(archivedByMe = archived) else it })
+        }
+        if (archived) {
+            repository.setArchiveOrigin(todo.id, filter.name)
+        } else {
+            val origin = repository.archiveOrigin(todo.id)
+            repository.setArchiveOrigin(todo.id, null)
+            filter = Filter.entries.firstOrNull { it.name == origin && it.includes(updated) } ?: Filter.ALL
+            board()
+        }
+        message = if (archived) "已归档" else "已取消归档"
+    }
     fun join(code: String) = action { show(repository.join(code.trim())) }
     fun invite() {
         val todoId = selected
@@ -135,9 +207,11 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun clearInvitation() { invitation = "" }
     fun remove(user: String) = action { repository.remove(selected, user) }
     fun canDelete(creator: String?) = !creator.isNullOrBlank() && creator == snapshot?.user?.id
-    fun delete(todo: Todo, item: TodoItem?) = action {
-        val current = this.todo ?: return@action
-        if (current.id != todo.id || current.blocked || offline) return@action
+    fun delete(todo: Todo, item: TodoItem?, fromBoard: Boolean = false) = action(
+        failureMessage = if (fromBoard) "操作失败，请重试" else null
+    ) {
+        val current = snapshot?.todos?.find { it.id == todo.id } ?: return@action
+        if ((!fromBoard && selected != todo.id) || current.blocked || offline) return@action
         val creator = if (item == null) current.ownerId else current.items.find { it.id == item.id }?.creatorId
         if (current.titleVersion == null || !canDelete(creator)) return@action
         try { repository.delete(todo.id, item?.id) }
