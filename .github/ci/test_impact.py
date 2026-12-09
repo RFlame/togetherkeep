@@ -82,7 +82,7 @@ class ImpactTests(unittest.TestCase):
                     check=True, capture_output=True, text=True,
                 )
                 self.assertEqual("::warning::" in run.stdout, warning, run.stdout)
-                return {line.removesuffix("=true") for line in output.read_text().splitlines()
+                return {line.split("=", 1)[0] for line in output.read_text().splitlines()
                         if line.endswith("=true")}
 
             expected = {"android", "ios", "harmony", "backend"}
