@@ -79,6 +79,11 @@ class Device:
     def bounds(node):
         return tuple(map(int, re.findall(r"\d+", node.attrib["bounds"])))
 
+    @staticmethod
+    def todo_row(nodes, title):
+        return next(node for node in reversed(nodes) if node.get("clickable") == "true"
+                    and any(child.get("text") == title for child in node.iter("node")))
+
     def find(self, label):
         return wait_for(
             lambda: next((node for node in self.nodes() if node.get("text") == label), None) is not None,
@@ -130,7 +135,7 @@ class Device:
         )
 
     def assert_card_divider(self, left, progress, preview_top):
-        # Raw emulator screencap is a 16-byte header followed by RGBA/RGBX pixels.
+        # API 36+ emulator screencap is a 16-byte header followed by RGBA/RGBX pixels.
         frame = self.run("exec-out", "screencap")
         width, height, pixel_format, _ = struct.unpack_from("<4I", frame)
         assert pixel_format in (1, 2) and len(frame) == 16 + width * height * 4, "Unexpected screenshot format"
@@ -139,18 +144,20 @@ class Device:
             offset = 16 + (y * width + x) * 4
             return frame[offset:offset + 3]
 
-        _, _, right, progress_bottom = progress
+        _, progress_top, right, progress_bottom = progress
         tolerance = max(2, round((right - left) * 0.02))
-        xs = (left + tolerance, (left + right) // 2, right - tolerance)
-        for y in range(progress_bottom, preview_top):
-            line = pixel(xs[1], y)
-            if all(pixel(x, y) == line and pixel(x, y - 1) != line for x in xs):
+        max_gap = max(2, (progress_bottom - progress_top) // 4)
+        for y in range(progress_bottom, min(preview_top, progress_bottom + max_gap + 1)):
+            middle = (left + right) // 2
+            line = pixel(middle, y)
+            if pixel(middle, y - 1) != line and all(pixel(x, y) == line
+                                                   for x in range(left + tolerance, right - tolerance + 1)):
                 line_end = right - tolerance
                 while line_end < width and pixel(line_end, y) == line:
                     line_end += 1
                 assert abs(line_end - right) <= tolerance, "Progress is not aligned with the divider's right edge"
                 return
-        raise AssertionError("No horizontal divider between progress and the preview")
+        raise AssertionError("No continuous divider immediately below progress")
 
 
 class Service:
@@ -203,6 +210,9 @@ def exercise(device, service, emulator_url, database):
         connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
         connection.execute("UPDATE todos SET created_at=? WHERE id=?", (card_timestamp * 1000, todo))
         connection.execute("UPDATE todos SET created_at=NULL WHERE id=?", (empty_cards["ShortCard"],))
+        for label, date in (("NextCard", (2023, 2, 3)), ("LastCard", (2023, 3, 5))):
+            timestamp = calendar.timegm((*date, 12, 0, 0)) * 1000
+            connection.execute("UPDATE todos SET created_at=? WHERE id=?", (timestamp, empty_cards[label]))
 
     device.launch()
     device.tap("用户名")
@@ -221,7 +231,10 @@ def exercise(device, service, emulator_url, database):
     nodes = device.nodes()
     labels = {node.get("text"): node for node in nodes}
     assert "Todo 面板" not in labels
-    members = next((node for node in nodes if partner_name in node.get("content-desc", "")
+    card = Device.todo_row(nodes, title)
+    creator = next((node for node in card.iter("node") if node.get("content-desc") == f"创建者 {owner_name}"), None)
+    assert creator is not None, "Creator is missing from the card"
+    members = next((node for node in card.iter("node") if partner_name in node.get("content-desc", "")
                     and "共 2 人" in node.get("content-desc", "")), None)
     assert members is not None, "Collaborator count is missing"
     for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "全部", "归档", "卡片", "列表",
@@ -232,6 +245,7 @@ def exercise(device, service, emulator_url, database):
     assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
     assert Device.bounds(labels[card_date])[0] < Device.bounds(labels["0/3"])[0]
     progress = Device.bounds(labels["0/3"])
+    assert Device.bounds(creator)[3] <= progress[1], "Progress overlaps the creator"
     assert Device.bounds(members)[3] <= progress[1], "Progress overlaps the member line"
     device.assert_card_divider(Device.bounds(labels[title])[0], progress, Device.bounds(labels["OwnerItem"])[1])
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
@@ -251,12 +265,19 @@ def exercise(device, service, emulator_url, database):
     device.tap("列表")
     device.find(title)
     list_nodes = device.nodes()
-    assert any(node.get("content-desc") == "协作清单" for node in list_nodes), "List is missing the collaboration icon"
-    _, month, day = map(int, card_date.split("-"))
-    month_name = calendar.month_abbr[month]
-    expected_dates = {f"{month}月{day}日", f"{month_name} {day}", f"{day} {month_name}"}
-    assert any(node.get("text") in expected_dates for node in list_nodes), "List is missing the local month/day date"
-    assert all(node.get("text") != card_date for node in list_nodes)
+
+    def row_date(label, icon):
+        nodes = tuple(Device.todo_row(list_nodes, label).iter("node"))
+        assert any(node.get("content-desc") == icon for node in nodes), f"{label} is missing its list icon"
+        dates = [text for node in nodes if (text := node.get("text", "")) not in {label, owner_name}
+                 and "›" not in text and re.search(r"\d", text)]
+        assert len(dates) == 1 and not re.search(r"\d{4}", dates[0]), f"{label} is missing a month/day date: {dates}"
+        return dates[0]
+
+    # Compare localized UI text for fixtures rather than assuming the host's month abbreviations.
+    date = row_date(title, "协作清单")
+    assert date == row_date("NextCard", "个人清单"), "List date retains the year"
+    assert date != row_date("LastCard", "个人清单"), "List date does not reflect the creation day"
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
