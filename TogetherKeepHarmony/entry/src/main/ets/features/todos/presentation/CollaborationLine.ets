@@ -2,7 +2,8 @@ import { Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
 const AVATAR_COLORS: string[] = ['#426950', '#6b526b', '#3b6476', '#81583d', '#765242', '#476682']
-// UI v1.1: collaborator faces are circular, side by side, 2 vp apart, without overlap or a white border.
+// v1.3: collaborator faces overlap by ~30% with a 2vp paper-coloured ring; the
+// creator avatar + name stay in front. (v1.1 side-by-side rule is retired.)
 const AVATAR_GAP = 2
 
 function avatarColor(id: string): string {
@@ -18,6 +19,7 @@ export struct MemberAvatar {
   @Require @Param user: User
   @Require @Param model: TodoListModel
   @Param diameter: number = 18
+  @Param ring: boolean = false
   @Local failedUrl: string = ''
   @Local localUri: string = ''
   private request: number = 0
@@ -59,6 +61,7 @@ export struct MemberAvatar {
       }
     }.width(this.diameter).height(this.diameter).borderRadius(this.diameter / 2).clip(true)
     .backgroundColor(avatarColor(this.user.id))
+    .borderWidth(this.ring ? 2 : 0).borderColor($r('app.color.panel'))
     .accessibilityLevel('no')
   }
 }
@@ -67,7 +70,7 @@ export struct MemberAvatar {
 export struct CollaborationLine {
   @Require @Param todo: Todo
   @Require @Param model: TodoListModel
-  // v1.1: the card keeps three side-by-side faces, the +N badge, the count and the creator name at 365 vp width.
+  // v1.3: keep up to three overlapping faces, the +N badge, the count and the creator name.
   @Param diameter: number = 14
   @Local lineWidth: number = 0
 
@@ -81,9 +84,14 @@ export struct CollaborationLine {
     return 0
   }
 
+  private overlap(): number {
+    return Math.round(this.diameter * 0.3)
+  }
+
   private facesWidth(visible: number): number {
-    // v1.1: visible faces are side by side with a 2 vp gap; no negative overlap.
-    return visible * this.diameter + Math.max(0, visible - 1) * AVATAR_GAP
+    // v1.3: visible faces overlap by ~30% of the diameter.
+    if (visible <= 0) return 0
+    return visible * this.diameter - (visible - 1) * this.overlap()
   }
 
   private plusWidth(hidden: number): number {
@@ -106,11 +114,13 @@ export struct CollaborationLine {
       }.layoutWeight(1).constraintSize({ minWidth: 0 })
       .accessibilityGroup(true).accessibilityText('创建者 ' + this.model.memberName(this.model.creator(this.todo)))
       if (this.todo.members.length > 1) {
-        // v1.1: circular, side-by-side faces with a 2 vp gap, no white border or overlap. +N follows the faces.
+        // v1.3: overlapping faces with a 2vp ring; the +N badge follows the cluster.
         Row({ space: AVATAR_GAP }) {
-          ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User) => {
-            MemberAvatar({ user: user, model: this.model, diameter: this.diameter })
-          }, (user: User) => user.id)
+          Row({ space: -this.overlap() }) {
+            ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User) => {
+              MemberAvatar({ user: user, model: this.model, diameter: this.diameter, ring: true })
+            }, (user: User) => user.id)
+          }.width(this.facesWidth(this.avatars())).height(this.diameter).flexShrink(0)
           if (this.todo.members.length - 1 > this.avatars()) {
             Text('+' + (this.todo.members.length - 1 - this.avatars()))
               .fontSize(9).fontColor($r('app.color.collaboration_accent')).height(this.diameter)

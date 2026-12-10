@@ -2,6 +2,7 @@ package com.togetherkeep.android.features.todos.presentation
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,16 +41,17 @@ private val avatarColors = listOf(
 )
 
 @Composable
-internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp) {
+internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp, ring: Color? = null, ringWidth: Dp = 2.dp) {
     val path = member.avatarUrl
     val bitmap = key(model.service, model.snapshot?.user?.id, path) {
         produceState<android.graphics.Bitmap?>(null, path) {
             if (path != null) value = model.avatar(path)
         }.value
     }
-    Box(Modifier.size(size).clip(CircleShape)
-        .background(avatarColors[Math.floorMod(member.id.hashCode(), avatarColors.size)]),
-        contentAlignment = Alignment.Center) {
+    val avatarModifier = Modifier.size(size).clip(CircleShape)
+        .background(avatarColors[Math.floorMod(member.id.hashCode(), avatarColors.size)])
+        .then(if (ring != null) Modifier.border(ringWidth, ring, CircleShape) else Modifier)
+    Box(avatarModifier, contentAlignment = Alignment.Center) {
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
@@ -62,7 +64,7 @@ internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp) {
 }
 
 @Composable
-internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize: Dp) {
+internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize: Dp, ring: Color) {
     val creator = todo.creator ?: todo.members.firstOrNull { it.id == todo.ownerId }
         ?: Member(todo.ownerId ?: todo.id, "")
     val collaborators = todo.members.filter { it.id != creator.id }
@@ -71,6 +73,8 @@ internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize:
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    // v1.3: collaborator avatars overlap by ~30% of their diameter.
+    val overlap = avatarSize * 0.3f
     // Text measurement is relatively expensive and the metadata line is composed for
     // every card; cache the few widths this row can need instead of measuring each time.
     val countWidth = remember(count, style, density) {
@@ -87,7 +91,8 @@ internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize:
             if (faces == 0) true else {
                 val remaining = collaborators.size - faces
                 val overflowWidth = if (remaining == 0) 0.dp else (overflowWidths[remaining] ?: 0.dp) + 2.dp
-                (avatarSize + 2.dp) * faces + overflowWidth <= spaceForFaces
+                val cluster = avatarSize + (avatarSize - overlap) * (faces - 1)
+                cluster + overflowWidth <= spaceForFaces
             }
         }
         val hidden = collaborators.size - visible
@@ -104,10 +109,24 @@ internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize:
                 Row(Modifier.clearAndSetSemantics {
                     contentDescription = "协作成员：${collaborators.joinToString("、") { it.displayName }}，$count"
                 }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    collaborators.take(visible).forEach { MemberAvatar(model, it, avatarSize) }
-                    if (hidden > 0 && visible > 0) Text("+$hidden", style = style, color = color, maxLines = 1, softWrap = false)
+                    if (visible > 0) {
+                        AvatarStack(model, collaborators.take(visible), avatarSize, overlap, ring)
+                    }
+                    if (hidden > 0) Text("+$hidden", style = style, color = color, maxLines = 1, softWrap = false)
                     Text(count, style = style, color = color, maxLines = 1, softWrap = false)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvatarStack(model: TodoListViewModel, people: List<Member>, size: Dp, overlap: Dp, ring: Color) {
+    val step = size - overlap
+    Box(Modifier.width(size + step * (people.size - 1)).height(size)) {
+        people.forEachIndexed { index, person ->
+            Box(Modifier.offset(x = step * index)) {
+                MemberAvatar(model, person, size, ring = ring, ringWidth = 2.dp)
             }
         }
     }
@@ -129,7 +148,7 @@ internal fun TodoActions(
             .combinedClickable(
                 enabled = !model.busy,
                 onClick = { model.show(todo.id) },
-                onLongClickLabel = "Todo 操作",
+                onLongClickLabel = "长按打开菜单",
                 onLongClick = { expanded = true }
             )
         // The long-press container color and outline are drawn by the card/row itself:
@@ -247,7 +266,7 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
             if (model.message.isNotEmpty()) Text(model.message, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        if (picking) TextButton(dismiss) { Text("完成") }
+        if (picking) TextButton(dismiss) { Text("完成 · ${selectedIds.size} 人") }
         else TextButton({ model.create(title, selectedIds) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
     }, dismissButton = {
         if (!picking) TextButton(dismiss, enabled = !model.busy) { Text("取消") }

@@ -317,7 +317,7 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, 
                 Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CollaborationInfo(model, todo, avatarSize = 15.dp)
+            CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surfaceContainerLow)
             CreationTime(todo.createdAt)
         }
         todo.itemsForDisplay().take(3).forEach { item ->
@@ -359,7 +359,7 @@ private fun ListRow(model: TodoListViewModel, todo: Todo) {
         ).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(todo.title, style = MaterialTheme.typography.titleMedium)
-                CollaborationInfo(model, todo, avatarSize = 14.dp)
+                CollaborationInfo(model, todo, avatarSize = 14.dp, ring = MaterialTheme.colorScheme.surface)
                 CreationTime(todo.createdAt)
             }
             Text(boardProgress(todo) + "  ›", color = MaterialTheme.colorScheme.primary)
@@ -380,7 +380,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
     var deletingItem by rememberSaveable(todo.id) { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(model::board, enabled = !model.busy) { Text("‹  面板") }
-        TextButton({ members = true }) { Text(if (todo.shared) "成员 · " + todo.members.size else "邀请协作") }
+        TextButton({ members = true }) { Text("成员 · " + todo.members.size) }
     }
     Heading(todo.title)
     if (todo.archivedByMe) {

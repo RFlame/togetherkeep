@@ -1,5 +1,9 @@
 import SwiftUI
 
+// v1.3: overlapping collaborator avatars each get a 2px "paper" ring that
+// matches the card/list surface so neighbouring faces stay visually separated.
+private let avatarRing = Color(UIColor.secondarySystemGroupedBackground)
+
 struct MemberAvatar: View {
     let model: TodoListModel
     let member: Member
@@ -76,15 +80,10 @@ struct CollaborationLine: View {
         let shown = avatars.map { min($0, people.count) } ?? 0
         return HStack(spacing: 4) {
             creator(maxWidth: nameWidth)
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 if avatars != nil {
-                    // PRD v1.4 (and the confirmed 2dp spec): avatars sit side
-                    // by side with a 2dp gap, never overlapping and without the
-                    // retired white outline.
-                    HStack(spacing: 2) {
-                        ForEach(people.prefix(shown)) { person in
-                            MemberAvatar(model: model, member: person, size: avatarSize)
-                        }
+                    if shown > 0 {
+                        avatarStack(Array(people.prefix(shown)))
                     }
                     if people.count > shown {
                         Text("+\(people.count - shown)").fontWeight(.semibold).fixedSize()
@@ -96,6 +95,21 @@ struct CollaborationLine: View {
             .accessibilityLabel("协作成员：" + people.map(\.readableName).joined(separator: "、") + "，" + count)
         }
         .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    // v1.3: collaborator avatars overlap by ~30% of their diameter, each ringed
+    // with a 2px paper-coloured border; the creator avatar + name stay in front.
+    private func avatarStack(_ people: [Member]) -> some View {
+        let overlap = avatarSize * 0.3
+        let step = avatarSize - overlap
+        return ZStack(alignment: .leading) {
+            ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
+                MemberAvatar(model: model, member: person, size: avatarSize)
+                    .overlay(Circle().stroke(avatarRing, lineWidth: 2))
+                    .offset(x: CGFloat(index) * step)
+            }
+        }
+        .frame(width: avatarSize + CGFloat(max(0, people.count - 1)) * step, alignment: .leading)
     }
 }
 
