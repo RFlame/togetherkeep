@@ -154,7 +154,10 @@
   .phone label.member { min-height: 44px; cursor: pointer; }
   .cta { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--cta); color: var(--on-cta); font: inherit; font-size: 13px; font-weight: 660; cursor: pointer; }
   .cta:hover { filter: brightness(.97); }
-  .segrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+  .segrow { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; margin-bottom: 12px; }
+  .segrow .segment { grid-auto-columns: minmax(44px, auto); }
+  .segrow .segment button { font-size: .75rem; }
+  .segrow .layout { margin-inline-start: auto; }
   .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--subtle); }
   .segment button { min-height: 36px; padding: 0 6px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 620; cursor: pointer; white-space: nowrap; }
   .segment button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 4px var(--shadow); }
@@ -165,13 +168,10 @@
   .card { border: 1px solid var(--line); border-radius: 16px; background: var(--raised); padding: 12px; display: flex; flex-direction: column; cursor: pointer; text-align: left; }
   .card:hover { border-color: var(--rim); }
   .card.current { border-color: color-mix(in srgb, var(--gold) 36%, var(--line)); }
-  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .tile { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--subtle); color: var(--muted); flex: none; }
   .tile .ic { width: 17px; height: 17px; }
   .tile.shared { background: var(--gold-fill); color: var(--gold); }
-  .meta { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .meta .ic { width: 13px; height: 13px; }
-  .card-title { margin-top: 7px; font-size: 16px; font-weight: 690; line-height: 1.32; overflow-wrap: anywhere; }
+  .card-title { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; font-weight: 690; line-height: 1.32; overflow-wrap: anywhere; }
   .collab { margin-top: 5px; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
   .collab .name { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .avatars { display: inline-flex; align-items: center; margin-left: 3px; }
@@ -181,9 +181,10 @@
   .row .avatars .avatar { box-shadow: 0 0 0 2px var(--paper); }
   .avatar { display: inline-grid; place-items: center; border-radius: 50%; background: var(--av, var(--green)); color: #fff; font-weight: 700; flex: none; line-height: 1; }
   .created { margin-top: 3px; font-size: 11px; color: var(--faint); }
+  .card-date { margin-top: 2px; font-size: .6875rem; color: var(--muted); }
   .lockline { margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 12px; font-weight: 650; }
   .lockline .ic { width: 12px; height: 12px; }
-  .card-split { border-top: 1px solid var(--line); margin: 10px 0 2px; }
+  .card-progress { border-bottom: 1px solid var(--line); margin: 4px 0 2px; padding-bottom: 2px; text-align: end; color: var(--muted); font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .preview { list-style: none; margin: 0; padding: 0; }
   .preview li { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 6px; }
   .check { width: 30px; height: 40px; display: grid; place-items: center; border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--muted); }
@@ -195,7 +196,7 @@
   .check[aria-pressed="true"] .mark .ic { opacity: 1; }
   .task { font-size: 13.5px; line-height: 1.3; padding: 5px 0; overflow-wrap: anywhere; }
   .check[aria-pressed="true"] + .task { color: var(--muted); text-decoration: line-through; }
-  .card-empty { padding: 8px 0 2px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  .card-empty { padding: 8px 0 2px; font-size: 12px; color: var(--muted); }
   .more { align-self: flex-start; margin-top: 2px; min-height: 34px; padding: 0 2px; border: 0; background: none; color: var(--gold); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
   .more:hover { text-decoration: underline; }
 
@@ -434,22 +435,16 @@
   #phone .cards { grid-auto-rows: 1px; row-gap: 0; }
   @container (min-width: 600px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .card { min-width: 0; padding: var(--space-3); border-radius: var(--radius-surface); }
-  .card-top { align-items: start; gap: 4px; }
-  .card .tile { width: 20px; height: 20px; border-radius: 6px; }
-  .card .tile .ic { width: 13px; height: 13px; }
-  .card-title { flex: 1; min-width: 0; margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .card .collab { gap: 3px; }
   .card .avatars .avatar + .avatar { margin-left: -4px; }
   .collab .name { min-width: 0; flex: 0 1 auto; }
-  .collab .avatars, .collab .member-count, .card .meta { white-space: nowrap; flex: none; }
-  .card .meta { font-size: 12px; }
+  .collab .avatars, .collab .member-count { white-space: nowrap; flex: none; }
   .preview li, .items li { grid-template-columns: 44px minmax(0, 1fr); }
   .preview li { gap: 2px; }
   .phone .check, .phone .items .check { width: 44px; height: 44px; }
   .phone button:not(.check) { min-width: 44px; min-height: 44px; }
   .segment { grid-auto-columns: minmax(44px, 1fr); }
   .phone .segment button { padding-inline: 2px; }
-  @container (max-width: 310px) { .segrow { grid-template-columns: minmax(0, 1fr); } }
   .phone .banner, .phone .cta, .phone .input { border-radius: var(--radius-control); }
   .phone .menu { border-radius: var(--radius-overlay); animation: lift-in 200ms ease-out; }
   .check .mark { transition: background-color 150ms, border-color 150ms; }
@@ -757,7 +752,7 @@
     todos: [
       {
         id: "weekend", title: "周末采购", icon: "basket", shared: true, members: ["周宁", "陈一", "乔一", "阿蓝"],
-        createdAt: "12月6日", createdTime: "17:30", archived: false,
+        createdAt: "2026-12-06", createdTime: "17:30", archived: false,
         inviteCode: "81B67CE0429FD3A5",
         invitations: [{ name: "许佳", pending: true }, { name: "宋言", pending: false }],
         items: [
@@ -769,7 +764,7 @@
       },
       {
         id: "reading", title: "本周阅读", icon: "book", shared: false, members: [],
-        createdAt: "12月5日", createdTime: "09:15", archived: false,
+        createdAt: "2026-12-05", createdTime: "09:15", archived: false,
         items: [
           { id: "chapter", text: "读完第一章", done: true },
           { id: "quotes", text: "摘录三段喜欢的文字", done: false },
@@ -778,7 +773,7 @@
       },
       {
         id: "camping", title: "露营准备", icon: "tent", shared: true, members: ["周宁", "陈一"],
-        createdAt: "12月4日", createdTime: "18:45", archived: false,
+        createdAt: "2026-12-04", createdTime: "18:45", archived: false,
         items: [
           { id: "tent", text: "检查帐篷", done: false },
           { id: "route", text: "确认路线", done: false },
@@ -787,7 +782,7 @@
       },
       {
         id: "home", title: "居家整理", icon: "checklist", shared: false, members: [],
-        createdAt: "12月2日", createdTime: "12:05", archived: false,
+        createdAt: "2026-12-02", createdTime: "12:05", archived: false,
         items: [
           { id: "desk", text: "清理桌面", done: true },
           { id: "cabinet", text: "整理柜子", done: true }
@@ -795,7 +790,7 @@
       },
       {
         id: "packing", title: "短途旅行打包", icon: "checklist", shared: false, members: [],
-        createdAt: "12月1日", createdTime: "08:30", archived: true, archiveSource: "personal",
+        createdAt: "2026-12-01", createdTime: "08:30", archived: true, archiveSource: "personal",
         items: [{ id: "charger", text: "带上充电器", done: true }]
       }
     ]
@@ -860,6 +855,11 @@
   function progressText(todo) {
     return todo.items.length ? doneCount(todo) + "/" + todo.items.length : "暂无事项";
   }
+  function shortDate(todo) {
+    if (!todo.createdAt) return "创建时间未知";
+    var parts = todo.createdAt.split("-");
+    return Number(parts[1]) + "月" + Number(parts[2]) + "日";
+  }
   function itemsInDisplayOrder(todo) {
     return todo.items.slice().sort(function (a, b) { return Number(a.done) - Number(b.done); });
   }
@@ -903,14 +903,15 @@
 
   function card(todo) {
     var cls = "card" + (todo.id === S.active ? " current" : "");
+    var date = todo.createdAt
+      ? '<time class="card-date" datetime="' + esc(todo.createdAt) + '">' + esc(todo.createdAt) + "</time>"
+      : '<span class="card-date">创建时间未知</span>';
     var inner =
-      '<div class="card-top"><span class="tile' + (todo.shared ? " shared" : "") + '">' + icon(todo.shared ? "users" : todo.icon) + "</span>" +
       '<strong class="card-title">' + esc(todo.title) + "</strong>" +
-      '<span class="meta"><span class="num">' + (todo.items.length ? progressText(todo) : "0/0") + "</span></span></div>" +
+      date +
       '<span class="collab">' + memberLine(todo, 14) + "</span>" +
       lockLine(todo) +
-      '<span class="created">' + esc(todo.createdAt) + "</span>" +
-      '<div class="card-split"></div>' +
+      '<div class="card-progress">' + doneCount(todo) + "/" + todo.items.length + "</div>" +
       (todo.items.length
         ? '<ul class="preview">' + itemsInDisplayOrder(todo).slice(0, 3).map(function (it) { return previewRow(todo, it); }).join("") + "</ul>"
         : '<p class="card-empty">暂无事项</p>') +
@@ -927,7 +928,7 @@
       '<span class="row-copy"><strong>' + esc(todo.title) + "</strong>" +
       '<span class="collab">' + memberLine(todo, 17) + "</span>" +
       lockLine(todo) +
-      '<span class="created">' + esc(todo.createdAt) + "</span></span>" +
+      '<span class="created">' + esc(shortDate(todo)) + "</span></span>" +
       '<span class="row-meta"><span class="num">' + progressText(todo) + "</span>" +
       (doneCount(todo) === todo.items.length && todo.items.length ? '<span class="small" style="color:var(--muted)">已完成</span>' : "") +
        "</span></button>" + swipeDelete("todo", todo.id, todo.title, canDelete) + "</li>";
@@ -1000,7 +1001,6 @@
     }
 
     return head + '<div class="scroll">' +
-      '<div class="title-row"><h2 class="h1">Todo 面板</h2></div>' +
        (S.inviteDismissed || !pending.length ? "" : '<div class="banner invite-hint"><button type="button" class="linkbtn" data-act="inbox">' +
          esc(pending[0].by + "邀请你协作「" + pending[0].title + "」" + (pending.length > 1 ? "等 " + pending.length + " 个邀请" : "")) +
          '</button><button type="button" class="linkbtn" data-act="dismiss-invite" aria-label="收起邀请提示">' + icon("x") + '</button></div>') +
@@ -1095,7 +1095,7 @@
 
     return head + '<div class="scroll">' + archived +
       '<div class="detail-head">' +
-      '<span class="created-line">' + icon("clock") + esc(todo.createdAt + (todo.createdTime ? " " + todo.createdTime : "")) + "</span>" +
+      '<span class="created-line">' + icon("clock") + esc(shortDate(todo) + (todo.createdAt && todo.createdTime ? " " + todo.createdTime : "")) + "</span>" +
       '<h2 class="h1"><button type="button" class="title-action" data-act="edit-title">' + esc(todo.title) + icon(isLocked ? "lock" : "chevron-right") + "</button></h2>" +
       '<div class="progress"><span>' + (total ? "已完成 " + done + "/" + total : "暂无事项") + "</span>" +
       (total ? '<span class="track"><span style="width:' + (total ? (done / total * 100) : 0) + '%"></span></span>' : "") + "</div>" +
@@ -1471,7 +1471,8 @@
         ["卡片 / 列表", "两种展示共享同一份数据与筛选；偏好持久化。"],
         ["卡片标题或「查看全部 N 项」", "进入详情。卡片最多预览 3 项，其余在详情查看。"],
         ["事项圆圈", "仅圆圈切换状态；完成项后置，可见位置变化以 200ms 位移动画呈现。"],
-        ["卡片瀑布流", "手机 2 列、平板 3 列。标题最多两行，进度在右上；第 2 行显示创建者、协作者头像及总人数，创建日期显示到日。"],
+        ["筛选与展示方式", "筛选靠左，卡片 / 列表靠右；放不下时展示方式换到下一行，仍靠右。"],
+        ["卡片瀑布流", "手机 2 列、平板 3 列。标题最多两行，正下方用小字显示本地日期 YYYY-MM-DD；保留创建者和协作者信息。进度在横线右端上方，横线下预览事项。"],
         ["长按卡片 / 列表行", "打开菜单：协作、归档 / 取消归档、删除。删除仅创建者可见。"],
         ["列表行整体", "进入详情。右侧显示进度，已完成显示「已完成」。"],
         ["协作邀请横幅 / 更多", "横幅显示邀请摘要；与「更多」里的「协作邀请」进入同一列表。"],
@@ -1792,7 +1793,7 @@
   function joinSharedList(invitation) {
     var todo = {
       id: "joined-" + invitation.id, title: invitation.title, icon: "checklist", creator: invitation.by,
-      members: [S.profile.name], shared: true, archived: false, createdAt: "12月6日", createdTime: "10:30",
+      members: [S.profile.name], shared: true, archived: false, createdAt: "2026-12-06", createdTime: "10:30",
       items: [{ id: "joined-item-" + invitation.id, text: invitation.text || "确认集合时间\n准备好后打个勾。", owner: invitation.by, done: false }]
     };
     db.todos.unshift(todo);
@@ -1937,7 +1938,10 @@
         var title = field ? field.value.trim() : "";
         if (!title) { setToast("请填写 Todo 标题"); if (field) field.focus(); return; }
         var now = new Date();
-        var created = { id: "todo-" + Date.now(), title: title, icon: "checklist", shared: false, members: [], createdAt: new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" }).format(now), createdTime: new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now), archived: false, items: [] };
+        var date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(function (part) {
+          return String(part).padStart(2, "0");
+        }).join("-");
+        var created = { id: "todo-" + Date.now(), title: title, icon: "checklist", shared: false, members: [], createdAt: date, createdTime: new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now), archived: false, items: [] };
         created.invitations = createDraft.selected.map(function (name) { return { name: name, pending: true }; });
         db.todos.unshift(created);
         S.filter = "all";

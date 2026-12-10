@@ -30,7 +30,6 @@ struct TodoListScreen: View {
     @Bindable var model: TodoListModel
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .title) private var headingSize = 27.0
     @State private var confirmingLogout = false
     @State private var hiddenInvite: String?
     @AppStorage("todo.board.cards") private var cards = true
@@ -41,8 +40,6 @@ struct TodoListScreen: View {
                 NavigationStack(path: $model.path) {
                     List {
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Todo 面板").font(.system(size: headingSize, weight: .bold))
-                                .foregroundStyle(TodoPalette.ink).accessibilityAddTraits(.isHeader)
                             if let first = model.incomingInvitations.first, first.id != hiddenInvite {
                                 let count = model.incomingInvitations.count
                                 HStack {
@@ -70,9 +67,16 @@ struct TodoListScreen: View {
                                     }
                             }
                             ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 8) { filterPicker.fixedSize(); layoutPicker.fixedSize() }
-                                VStack(alignment: .leading, spacing: 4) { filterPicker; layoutPicker.fixedSize() }
-                            }.pickerStyle(.segmented)
+                                HStack(spacing: 0) {
+                                    filterPicker.fixedSize(horizontal: true, vertical: false)
+                                    Spacer(minLength: 8)
+                                    layoutPicker.fixedSize(horizontal: true, vertical: false)
+                                }
+                                VStack(alignment: .leading, spacing: 8) {
+                                    filterPicker
+                                    layoutPicker.frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                            }
                             if let sync = model.syncMessage {
                                 Label(sync, systemImage: "arrow.triangle.2.circlepath").font(.caption).foregroundStyle(.secondary)
                             }
@@ -175,16 +179,40 @@ struct TodoListScreen: View {
     }
 
     private var filterPicker: some View {
-        Picker("筛选", selection: $model.filter) {
-            ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }
+        HStack(spacing: 0) {
+            ForEach(BoardFilter.allCases, id: \.self) { filter in
+                boardSegment(selected: model.filter == filter, action: { model.filter = filter }) {
+                    Text(filter.rawValue)
+                }
+            }
+        }.background(TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .contain).accessibilityLabel("筛选")
     }
 
     private var layoutPicker: some View {
-        Picker("展示方式", selection: $cards) {
-            Label("卡片", systemImage: "square.grid.2x2").tag(true)
-            Label("列表", systemImage: "list.bullet").tag(false)
-        }
+        HStack(spacing: 0) {
+            boardSegment(selected: cards, action: { cards = true }) {
+                Label("卡片", systemImage: "square.grid.2x2")
+            }
+            boardSegment(selected: !cards, action: { cards = false }) {
+                Label("列表", systemImage: "list.bullet")
+            }
+        }.background(TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .contain).accessibilityLabel("展示方式")
+    }
+
+    private func boardSegment<Label: View>(
+        selected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> Label
+    ) -> some View {
+        Button(action: action) {
+            label()
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(selected ? TodoPalette.ink : TodoPalette.muted)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(selected ? surface : .clear, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -222,6 +250,7 @@ private struct TodoWaterfall: Layout {
 private struct CreationTime: View {
     let createdAt: Int64?
     var includesTime = false
+    var fullDate = false
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
@@ -232,13 +261,15 @@ private struct CreationTime: View {
                 if includesTime {
                     let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, timeZone: timeZone)
                     Text("创建于 \(date, format: format)")
+                } else if fullDate {
+                    Text(date, format: Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
                 } else {
                     Text(date, format: Date.FormatStyle(locale: locale, timeZone: timeZone).month().day())
                 }
             } else {
                 Text("创建时间未知")
             }
-        }.font(.caption).foregroundStyle(TodoPalette.muted)
+        }.font(fullDate ? .caption2 : .caption).foregroundStyle(TodoPalette.muted)
     }
 }
 
@@ -303,23 +334,21 @@ private struct BoardCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { model.path.append(todo.id) } label: {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 4) {
-                        Image(systemName: todo.shared ? "person.2.fill" : "checklist")
-                            .font(.caption).foregroundStyle(ochre).padding(5)
-                            .background(todo.shared ? TodoPalette.collaboration : TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(todo.title).font(.callout.weight(.semibold)).foregroundStyle(TodoPalette.ink)
                             .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(todo.progress).font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(TodoPalette.muted).fixedSize()
+                        CreationTime(createdAt: todo.createdAt, fullDate: true)
                     }
                     CollaborationLine(model: model, todo: todo, avatarSize: 15)
                     if let lock = todo.lock, !lock.mine {
                         Label(lock.name + "正在编辑", systemImage: "lock.fill").font(.caption).foregroundStyle(ochre)
                     }
-                    CreationTime(createdAt: todo.createdAt)
+                    Text(todo.progress).font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(TodoPalette.muted)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title)
-                .accessibilityHint("长按打开菜单").padding(.bottom, 6)
+                .accessibilityHint("长按打开菜单").padding(.bottom, 2)
             Divider()
             if todo.items.isEmpty {
                 Text("暂无事项").font(.caption).foregroundStyle(.secondary).padding(.vertical, 8).allowsHitTesting(false)

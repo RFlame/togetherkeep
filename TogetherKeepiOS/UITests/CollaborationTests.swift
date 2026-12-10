@@ -37,6 +37,7 @@ final class CollaborationTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Todo 面板"].exists)
         let emptyCard = app.descendants(matching: .any)["todo.card.Empty Board"].firstMatch
         XCTAssertTrue(emptyCard.exists)
         XCTAssertNotEqual(card.frame.minX, emptyCard.frame.minX)

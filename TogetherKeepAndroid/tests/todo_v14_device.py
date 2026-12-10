@@ -156,8 +156,10 @@ def exercise(device, service, emulator_url, database):
         service.request("/register", {"username": name, "password": PASSWORD})["token"]
         for name in (owner_name, partner_name)
     ]
-    for label in ("LastCard", "NextCard", "ShortCard"):
-        service.request("/todos", {"title": label}, owner)
+    empty_cards = {
+        label: service.request("/todos", {"title": label}, owner)["id"]
+        for label in ("LastCard", "NextCard", "ShortCard")
+    }
     title = "LongCard"
     todo = service.request("/todos", {"title": title}, owner)["id"]
     path = "/todos/" + todo
@@ -170,8 +172,12 @@ def exercise(device, service, emulator_url, database):
     own_item = item("OwnerItem", owner)
     partner_item = item("PartnerItem", partner)
     legacy_item = item("LegacyItem", owner)
+    card_timestamp = 1706961600  # 2024-02-03 at 12:00 UTC; assert using the emulator's time zone.
+    card_date = device.run("shell", "date", "-d", f"@{card_timestamp}", "+%Y-%m-%d").decode().strip()
     with sqlite3.connect(database) as connection:
         connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
+        connection.execute("UPDATE todos SET created_at=? WHERE id=?", (card_timestamp * 1000, todo))
+        connection.execute("UPDATE todos SET created_at=NULL WHERE id=?", (empty_cards["ShortCard"],))
 
     device.launch()
     device.tap("用户名")
@@ -188,10 +194,14 @@ def exercise(device, service, emulator_url, database):
     device.find("新建 Todo")
 
     labels = {node.get("text"): node for node in device.nodes()}
-    assert "Todo 面板" in labels
+    assert "Todo 面板" not in labels
     assert any(partner_name in n.get("content-desc", "") and "共 2 人" in n.get("content-desc", "") for n in device.nodes())
-    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "卡片", "列表"):
+    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "全部", "归档", "卡片", "列表",
+                  card_date, "创建时间未知", "0/3", "0/0"):
         assert label in labels, label
+    assert Device.bounds(labels["全部"])[0] < Device.bounds(labels["卡片"])[0]
+    assert Device.bounds(labels[title])[3] <= Device.bounds(labels[card_date])[1]
+    assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
     device.tap("列表")
