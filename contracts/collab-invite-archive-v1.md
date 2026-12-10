@@ -2,7 +2,7 @@
 
 状态：草案，供 Android / iOS / HarmonyOS 三端对接；变更会同步三端。
 适用服务：`service/server.py`；实现分支目标 main。
-基线：main `1c049475a6c6dc15081465193db10d27ee570102`（派工写的是 `8946a09`；其后 #13/#15/#16/#17 只改 CI、契约与文档，`service/`、`tests/` 业务代码未变。实现从当前 main 起分支，PR 说明会写清差异）。
+基线：main `1c049475a6c6dc15081465193db10d27ee570102`（派工写的是 `8946a09`；其后 #13/#15/#16/#17 只改 CI、契约与文档，`service/`、`tests/` 业务代码未变。实现从当前 main 起分支，PR 说明会写清差异）。本轮跟进修复基线：main `3334f162459d1198faef5a93a2bd73babfa50caf`（PR #23 合并后）。
 PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后可再邀、归档复用列表接口）。
 
 ## 0. 兼容原则
@@ -76,22 +76,23 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 | 404 | `invite_not_found` | 邀请不存在、已撤回或已被处理 |
 | 404 | `avatar_not_found` | 该用户无头像（或无权查看） |
 | 404 | `not_found` | 新端点请求的路径或资源不存在，且无更具体的码 |
-| 409 | `members_full` | 发送/创建邀请时成员已满，或接受/链接码加入时已满 50 人：`{"error":"成员已满（最多 50 人）","code":"members_full"}` |
+| 409 | `members_full` | 发送定向邀请时成员已满，或 `POST /invites/{inviteId}/accept` 时成员已满 50 人：`{"error":"成员已满（最多 50 人）","code":"members_full"}`。旧端点 `POST /join` 满员只返回 `{"error":"成员已满（最多 50 人）"}`，**不带 `code`** |
 | 409 | `invite_expired` | 邀请已过期 |
 | 409 | `already_member` | 对方已是成员，再次邀请 |
-| 409 | `request_conflict` | 数据库约束冲突（并发或旧库遗留数据的兜底），`{"error":"数据冲突，请重试","code":"request_conflict"}` |
+| 409 | `request_conflict` | 数据库 `UNIQUE`/`PRIMARY KEY` 约束冲突（并发或旧库遗留数据的兜底，可重试），`{"error":"数据冲突，请重试","code":"request_conflict"}` |
 | 413 | `request_too_large` | 协作端点请求正文超过 256000 字节（按路径判定，不解析正文） |
 | 413 | （沿用） | 头像超过 256 KiB（既有资料接口），仍只有 `error` |
 | 423 | `locked` | 新端点因编辑锁拒绝，且无更具体的码 |
+| 503 | `service_unavailable` | 数据库 `FOREIGN KEY`/`NOT NULL`/`CHECK` 约束失败、其他 `IntegrityError`，或 SQLite 暂时无法完成操作：`{"error":"数据服务暂不可用，请重试","code":"service_unavailable"}`。服务端视为数据/服务问题并记录 stderr，客户端可提示稍后重试 |
 
-旧端点错误体保持只有 `error`。`POST /todos` 在正文可解析时仅当显式传入 `invitees` 才返回 `code`；正文超过上限时无法解析，按路径补 `code:"request_too_large"`（即使旧客户端未传 `invitees` 也只新增字段，不删 `error`）。`PATCH /me` 等旧端点的 413 仍只有 `error`。服务端把 `sqlite3.IntegrityError` 统一映射为 409，协作端点附 `code:"request_conflict"`，不向客户端暴露 500。
+旧端点错误体保持只有 `error`。`POST /todos` 在正文可解析时仅当显式传入 `invitees` 才返回 `code`；正文超过上限时无法解析，按路径补 `code:"request_too_large"`（即使旧客户端未传 `invitees` 也只新增字段，不删 `error`）。`PATCH /me` 等旧端点的 413 仍只有 `error`。服务端按异常信息区分 `sqlite3.IntegrityError`：`UNIQUE constraint failed` / `PRIMARY KEY` 冲突 → 409 `{"error":"数据冲突，请重试"}`（协作端点附 `code:"request_conflict"`，可重试）；`FOREIGN KEY constraint failed` / `NOT NULL constraint failed` / `CHECK constraint failed` 及其他 `IntegrityError` → 503 `{"error":"数据服务暂不可用，请重试"}`（协作端点附 `code:"service_unavailable"`），并在 stderr 记录异常，视为服务端数据问题；`sqlite3.OperationalError` 同样返回 503。不向客户端暴露 500。
 
 幂等：重复 `accept`（已接受）返回 200 `{"id":todoId}`；重复 `decline` 返回 200；重复 `archive/unarchive` 返回 200。
 
 ## 4. 业务规则
 
-1. **50 人上限**：创建者 + 已接受成员；待确认不占名额。`accept` 在 `BEGIN IMMEDIATE` 事务内 `COUNT(members) >= 50` 即返回 `members_full`，不改变邀请（仍为 pending）；有名额后同一邀请可再次接受。**发送邀请时若当前成员已满 50 也返回 409 `members_full`（服务端兜底）**，不影响已存在的 pending 邀请。链接码 `/join` 同样校验上限（新增行为，旧客户端仅表现为错误提示）。
-2. **24h 过期**：`expiresAt = createdAt + 86400000`（毫秒）。查询时把过期 pending 呈现为 `expired`；不删除、不通知、不影响他人列表；被邀请人 `/invites` 不返回过期项。过期 pending 仍可由创建者撤回（见 4.4）。
+1. **50 人上限**：创建者 + 已接受成员；待确认不占名额。`accept` 在 `BEGIN IMMEDIATE` 事务内 `COUNT(members) >= 50` 即返回 `members_full`，不改变邀请（仍为 pending）；有名额后同一邀请可再次接受。**发送邀请时若当前成员已满 50 也返回 409 `members_full`（服务端兜底）**，不影响已存在的 pending 邀请。链接码 `/join` 同样校验上限（新增行为，旧客户端仅表现为 409 + 中文 `error`）；`/join` 是旧端点，满员错误体只有 `error`，不带 `code`。
+2. **24h 过期**：`expiresAt = createdAt + 86400000`（毫秒）。查询时把过期 pending 呈现为 `expired`；不删除、不通知、不影响他人列表；被邀请人 `/invites` 不返回过期项。过期 pending 仍可按 4.4 撤回（见 4.4）。
 3. **发送/重复邀请**：仅 Todo 创建者可发；被邀请人必须是已有账号且不是成员；同一 Todo 可重复邀请（刷新 `createdAt/expiresAt`，同一 inviteId）。拒绝或过期后可立即重新邀请，无冷却；重新邀请把该行重置为 `pending`。被移除成员也可重新邀请。创建时 `invitees` 含不存在用户或自己 → 400 `invalid_invitee` 并返回 `invalidUserIds`，整单不创建（创建时自己还不是成员）；重复 ID 去重不报错；数组长度上限 50（超出 400 `bad_request`）。单发 `POST /todos/{id}/invites` 给自己（已是成员）→ 409 `already_member`，给不存在用户 → 400 `invalid_invitee`。当前成员已满 50 时 `POST /todos/{id}/invites` 返回 409 `members_full`（既有 pending 邀请不受影响）。`POST /todos` 带 `invitees` 的 `members_full` 仅为防御性分支：新建 Todo 成员数只有创建者 1 人，正常不可达；若异常触发则整单不创建（同一事务回滚，不留半张 Todo）。
 4. **撤回**：创建者或任一已接受成员可撤回 `status='pending'` 的邀请，**不看是否过期**：过期 pending 同样删除该行并返回 200，双方列表随即消失。已 `declined`/`accepted` 或不存在 → 404 `invite_not_found`。`/state` 中过期 pending 在撤回前仍显示 `status:"expired"`，供创建者成员页展示。
 5. **接受/入会**：仅被邀请人可 `accept`；成为成员后邀请行置 `accepted`（供重试幂等；快照不返回），Todo 出现在其 `/state`。**任何成功入会路径都会把该 `(todo, invitee)` 定向邀请解析为 `accepted`（`respondedAt:null`），不检查原状态与是否过期**：即使定向邀请已 expired 或 declined，被邀请人先用链接码 `/join` 入会也视为已入会，创建者快照与 `/invites` 都不再显示该邀请，再次定向邀请返回 409 `already_member`。**接受前被邀请人只能看到 `/invites` 中的标题与邀请人，看不到事项内容。**
@@ -101,7 +102,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 ## 5. 头像 URL
 
 - 快照只返回相对路径 `/users/<userId>/avatar`，**不**内联 data URL（`/state` 每 2 秒轮询，内联头像会放大响应）。
-- `GET /users/{userId}/avatar` 需 `Authorization: Bearer <token>`；返回存储的 JPEG/PNG 原始字节；`Cache-Control: private, max-age=300`，附 `ETag`。请求带 `If-None-Match` 且与当前 `ETag` 匹配时返回 **304**，无 body，仍带 `ETag` 与 `Cache-Control: private, max-age=300`。
+- `GET /users/{userId}/avatar` 需 `Authorization: Bearer <token>`；返回存储的 JPEG/PNG 原始字节；`Cache-Control: private, max-age=300`，附 `ETag`。请求带 `If-None-Match` 时按 HTTP 弱比较解析：头值可为逗号分隔的多个 ETag、每项可带 `W/` 弱前缀，或为 `*`；任一项与当前 `ETag` 弱比较匹配即返回 **304**，无 body，仍带 `ETag` 与 `Cache-Control: private, max-age=300`；不匹配返回 200 和图片。
 - 可见性：本人；或与目标共享至少一张 Todo；或与目标之间存在未过期的 pending 定向邀请。否则 404 `avatar_not_found`。
 - 无头像时 `avatarUrl` 为 `null`，客户端用名字**首字**占位（PRD 正文「末字」为笔误，验收条件、UI 稿与产品确认均为首字，三端按首字实现）。
 - 若某端无法带 header 取图，请反馈，可退回按 `/users/{id}/profile` 取 data URL（该接口不变）。
@@ -126,7 +127,8 @@ CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
 ```
 
 - 升级：启动时 `CREATE TABLE IF NOT EXISTS`，幂等；旧成员无 `member_joined` 行 → `joinedAt:null`。
-- 启动清理：每次启动在同一迁移事务内幂等删除三张新表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行。旧服务删除 Todo 会留下孤儿行；新服务启动时物理清理，因此重新升级后既不可见也不残留。
+- 启动清理：每次启动幂等删除三张新表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行。清理**按每批 500 行、独立事务循环执行**，直到没有可删行，避免大库/多实例启动时长时间持有写锁；每个表实际清理的行数记录到 stderr。旧服务删除 Todo 会留下孤儿行；新服务启动时物理清理，因此重新升级后既不可见也不残留。
+- 启动回填：每次启动幂等修复历史邀请行：凡 `targeted_invites.invitee` 已是该 `todo` 成员的，把 `status` 置为 `accepted`、`responded_at=NULL`，**不论原 `pending`/`declined`/已过期**（过期在存储中仍是 pending）。同样按每批 500 行、独立事务循环执行，并把修复数量记录到 stderr。该迁移用于修复 PR #21 时期「已成为成员但定向邀请未解析」的历史行；修复后快照与 `/invites` 不再显示该邀请，再次定向邀请返回 409 `already_member`。
 - 回滚：旧服务在升级后的库上可正常注册/创建/加入/读写；新表被忽略。
 - 再升级：再次启动新服务，缺 `member_joined` 的旧成员仍为 `null`，不报错。
 - 旧数据边界：`todos.owner` 一直非空，创建者信息可读；旧成员 `joinedAt:null`；旧事项 `creatorId` 为空时沿用既有行为（单条删除被拒）；历史归档/邀请为空。

@@ -5,12 +5,14 @@ struct Member: Codable, Identifiable, Equatable {
     private let storedName: String?
     let avatar: String?
     let gender: String?
+    var joinedAt: Int64? = nil
+    var avatarUrl: String? = nil
     var name: String { storedName ?? "" }
     var readableName: String {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return label.isEmpty ? "未命名成员" : label
     }
-    enum CodingKeys: String, CodingKey { case id, storedName = "name", avatar, gender }
+    enum CodingKeys: String, CodingKey { case id, storedName = "name", avatar, gender, joinedAt, avatarUrl }
     init(id: String, name: String, avatar: String? = nil, gender: String? = nil) {
         self.id = id
         storedName = name
@@ -46,12 +48,90 @@ struct Todo: Codable, Identifiable, Equatable {
     let lock: EditLock?
     let createdAt: Int64?
     let titleVersion: Int?
+    var archivedByMe: Bool? = nil
+    var creator: Member? = nil
+    var invites: [SentInvitation] = []
 
+    enum CodingKeys: String, CodingKey {
+        case id, title, ownerId, members, items, lock, createdAt, titleVersion, archivedByMe, creator, invites
+    }
+
+    var isArchived: Bool { archivedByMe == true }
+    var owner: Member? { creator ?? members.first { $0.id == ownerId } }
+    var collaborators: [Member] {
+        members.filter { $0.id != (ownerId ?? creator?.id) }
+    }
     var shared: Bool { members.count > 1 }
     var progress: String { "\(items.filter(\.done).count)/\(items.count)" }
     var readOnly: Bool { lock?.mine == false }
-    func collaborators(viewer: String?) -> String {
-        members.filter { $0.id != viewer }.map(\.readableName).joined(separator: "、")
+}
+
+extension Todo {
+    /// Collaboration fields that older backends and cached snapshots may omit
+    /// decode to their "before the v1 contract" defaults instead of failing the
+    /// whole board. In particular `invites` defaults to an empty array.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        ownerId = try container.decodeIfPresent(String.self, forKey: .ownerId)
+        members = try container.decode([Member].self, forKey: .members)
+        items = try container.decodeIfPresent([TodoItem].self, forKey: .items) ?? []
+        lock = try container.decodeIfPresent(EditLock.self, forKey: .lock)
+        createdAt = try container.decodeIfPresent(Int64.self, forKey: .createdAt)
+        titleVersion = try container.decodeIfPresent(Int.self, forKey: .titleVersion)
+        archivedByMe = try container.decodeIfPresent(Bool.self, forKey: .archivedByMe)
+        creator = try container.decodeIfPresent(Member.self, forKey: .creator)
+        invites = try container.decodeIfPresent([SentInvitation].self, forKey: .invites) ?? []
+    }
+}
+
+enum InvitationStatus: String, Codable, CaseIterable {
+    case pending, declined, expired
+
+    var label: String {
+        switch self {
+        case .pending: return "待确认"
+        case .declined: return "已拒绝"
+        case .expired: return "已过期"
+        }
+    }
+}
+
+struct SentInvitation: Codable, Identifiable, Equatable {
+    let id: String
+    let invitee: Member
+    let status: InvitationStatus
+    let expiresAt: Int64
+
+    var currentStatus: InvitationStatus {
+        status == .pending && Double(expiresAt) <= Date().timeIntervalSince1970 * 1_000 ? .expired : status
+    }
+}
+
+struct IncomingInvitation: Decodable, Identifiable {
+    struct Summary: Decodable { let id: String; let title: String }
+    let id: String
+    let todo: Summary
+    let inviter: Member
+    let expiresAt: Int64
+
+    var isExpired: Bool { Double(expiresAt) <= Date().timeIntervalSince1970 * 1_000 }
+}
+
+struct TodoCreation: Decodable {
+    let id: String
+    let invites: [SentInvitation]?
+}
+
+struct RecentCollaborator: Decodable {
+    let user: Member
+    let lastCollaboratedAt: Int64?
+
+    private enum CodingKeys: String, CodingKey { case lastCollaboratedAt }
+    init(from decoder: Decoder) throws {
+        user = try Member(from: decoder)
+        lastCollaboratedAt = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(Int64.self, forKey: .lastCollaboratedAt)
     }
 }
 
@@ -90,6 +170,8 @@ struct Draft: Codable, Identifiable {
 struct ServiceError: LocalizedError {
     let status: Int
     let message: String
+    var code: String? = nil
+    var invalidUserIds: [String] = []
     var errorDescription: String? { message }
 }
 
@@ -102,7 +184,16 @@ protocol TodoRepository: AnyObject {
     func snapshot() async throws -> BoardState
     func profile() async throws -> Member
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member
-    func create(_ title: String) async throws -> String
+    func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation
+    func recentCollaborators() async throws -> [RecentCollaborator]
+    func incomingInvitations() async throws -> [IncomingInvitation]
+    func respond(to invitation: String, accept: Bool) async throws
+    func withdraw(_ invitation: String, from todo: String) async throws
+    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation
+    func setArchived(_ archived: Bool, todo: String) async throws -> Bool
+    func avatarData(for member: Member) async throws -> Data?
+    func archiveOrigin(for todo: String) -> String?
+    func storeArchiveOrigin(_ origin: String?, for todo: String)
     func join(_ code: String) async throws -> String
     func invite(_ todo: String) async throws -> String
     func remove(_ member: String, from todo: String) async throws

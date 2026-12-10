@@ -64,9 +64,9 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 ## 定向邀请与归档
 
-[v1.0 接口契约](../contracts/collab-invite-archive-v1.md)列出完整字段和规则。创建者可原子创建清单并邀请最多 50 个用户 ID，重复 ID 去重。传入自己或不存在的用户会回滚整个创建请求。待确认邀请 24 小时有效，重复发送刷新同一条邀请。收到的邀请仅显示清单 ID、标题和邀请人。接受后才可读取清单中的事项。拒绝记录留在清单快照中，撤回后记录从双方列表消失。每张清单的 50 个成员名额含创建者，待确认邀请不占名额。满员时拒绝发送和加入，保留已有待确认邀请。
+[v1.0 接口契约](../contracts/collab-invite-archive-v1.md)列出完整字段和规则。创建者可原子创建清单并邀请最多 50 个用户 ID，重复 ID 去重。传入自己或不存在的用户会回滚整个创建请求。待确认邀请 24 小时有效，重复发送刷新同一条邀请。收到的邀请仅显示清单 ID、标题和邀请人。接受后才可读取清单中的事项。拒绝记录留在清单快照中，撤回后记录从双方列表消失。每张清单的 50 个成员名额含创建者，待确认邀请不占名额。满员时拒绝发送定向邀请和接受邀请，保留已有待确认邀请；旧端点 `POST /join` 满员同样返回 409，但错误体只有 `error`，不带 `code`。
 
-撤回 `status='pending'` 的邀请不看是否过期：创建者撤回已过期邀请同样返回 200 并删除该行，双方列表随即消失；已拒绝、已接受或不存在返回 404 `invite_not_found`。快照在撤回前仍把过期 pending 显示为 `expired`。任何成功入会路径都会把该用户在该清单下的定向邀请置为 `accepted`：定向邀请过期或已拒绝后，被邀请人再用链接码 `/join` 入会，创建者快照与 `/invites` 都不再显示该邀请，再次邀请返回 409 `already_member`。
+撤回 `status='pending'` 的邀请不看是否过期：创建者或任一已接受成员都可撤回，撤回已过期邀请同样返回 200 并删除该行，双方列表随即消失；已拒绝、已接受或不存在返回 404 `invite_not_found`。快照在撤回前仍把过期 pending 显示为 `expired`。任何成功入会路径都会把该用户在该清单下的定向邀请置为 `accepted`：定向邀请过期或已拒绝后，被邀请人再用链接码 `/join` 入会，创建者快照与 `/invites` 都不再显示该邀请，再次邀请返回 409 `already_member`。
 
 `GET /collaborators/recent` 按最近共同清单的创建时间降序返回当前共同成员，去重并排除本人。归档按账号保存，归档后的清单仍使用完整快照，勾选、编辑和删除沿用原有权限。
 
@@ -81,19 +81,19 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | 404 | invite_not_found | 邀请不存在、不可访问、已撤回或已处理 |
 | 404 | avatar_not_found | 头像缺失或不可访问 |
 | 404 | not_found | 新端点路径或资源不存在，且无更具体的码 |
-| 409 | members_full | 发送或接受时清单成员已满 |
+| 409 | members_full | 发送定向邀请或接受定向邀请时清单成员已满；旧端点 `/join` 满员只返回 error |
 | 409 | invite_expired | 邀请已过期 |
 | 409 | already_member | 单发邀请的目标已是成员，包括本人 |
-| 409 | request_conflict | 创建操作 ID 已用于其他业务内容，或数据库约束冲突 |
+| 409 | request_conflict | 创建操作 ID 已用于其他业务内容，或数据库 UNIQUE/PRIMARY KEY 约束冲突 |
 | 413 | request_too_large | 协作端点请求正文超过限制（按路径判定，不解析正文） |
 | 423 | locked | 新端点因编辑锁拒绝且无更具体的码 |
-| 503 | service_unavailable | SQLite 暂时无法完成操作 |
+| 503 | service_unavailable | 数据库外键/非空/检查约束失败、其他数据库完整性错误，或 SQLite 暂时无法完成操作（服务端记录 stderr） |
 
-旧端点错误体仍只有 `error`。协作端点在正文可解析时按原有规则附带 `code`：`POST /todos` 仅当显式传入 `invitees` 才带 `code`。请求正文超过上限时服务在解析前按路径返回 413 并补 `code:"request_too_large"`；因此未传 `invitees` 的超大 `POST /todos` 也会多出该字段，但 `error` 不变，客户端可安全忽略。`PATCH /me` 等旧端点的 413 以及锁冲突等旧错误仍只有 `error`。数据库约束冲突统一映射为 409 `数据冲突，请重试`，协作端点另带 `code:"request_conflict"`，不暴露 500。
+旧端点错误体仍只有 `error`。协作端点在正文可解析时按原有规则附带 `code`：`POST /todos` 仅当显式传入 `invitees` 才带 `code`。请求正文超过上限时服务在解析前按路径返回 413 并补 `code:"request_too_large"`；因此未传 `invitees` 的超大 `POST /todos` 也会多出该字段，但 `error` 不变，客户端可安全忽略。`PATCH /me` 等旧端点的 413 以及锁冲突等旧错误仍只有 `error`。数据库 `IntegrityError` 按异常信息区分：`UNIQUE constraint failed` / `PRIMARY KEY` 冲突映射为 409 `数据冲突，请重试`（协作端点带 `code:"request_conflict"`，可重试）；`FOREIGN KEY` / `NOT NULL` / `CHECK` 约束失败及其他完整性问题映射为 503 `数据服务暂不可用，请重试`（协作端点带 `code:"service_unavailable"`）并记录 stderr，视为服务端数据问题。`sqlite3.OperationalError` 同样返回 503；不暴露 500。
 
 ### SQLite 升级和旧客户端
 
-启动时幂等创建 `member_joined`、`todo_archives`、`targeted_invites` 及索引。已有成员的 `joinedAt` 为 `null`，已有清单初始无归档和定向邀请。新服务删除清单时清理三张表的关联行，移除成员时清理该成员对应的行。启动迁移还会在同一事务内幂等删除三张表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行。
+启动时幂等创建 `member_joined`、`todo_archives`、`targeted_invites` 及索引。已有成员的 `joinedAt` 为 `null`，已有清单初始无归档和定向邀请。新服务删除清单时清理三张表的关联行，移除成员时清理该成员对应的行。启动迁移还会幂等删除三张表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行，并把「已是成员」的定向邀请回填为 `accepted`、`responded_at=NULL`。两项清理都按每批 500 行、独立事务循环执行直到完成，避免大库/多实例启动时长时间持锁，并将实际处理数量记录到 stderr；修复后的历史邀请不再出现在快照与 `/invites` 中，再次邀请返回 409 `already_member`。
 
 回滚到升级前的服务时，`members` 仍为两列，旧版插入、更新和查询可以继续使用。旧版删除清单会留下新表中的孤儿行；再次升级启动新服务时会被物理清理，旧版加入且缺少记录的成员继续显示 `joinedAt: null`。
 
@@ -111,7 +111,7 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 `GET /users/{userId}/profile` 用于读取协作成员的姓名、头像和性别。调用者与目标必须当前至少共享一张 Todo。共同成员关系和资料在同一 SQLite 快照中读取。无共同 Todo 或目标不存在均返回 `404 {"error":"资料不存在"}`。凭据缺失或失效时返回 `401 {"error":"请重新登录"}`。资料响应带 `Cache-Control: no-store`。成员路径只读，本人通过 `GET /me` 和 `PATCH /me` 读取和更新自己的资料。
 
-`GET /users/{userId}/avatar` 需 Bearer 会话。调用者可读取自己、当前共同成员，或与自己存在有效待确认定向邀请的用户的头像。成功响应带 `Cache-Control: private, max-age=300` 和 `ETag`。请求带 `If-None-Match` 且与当前 `ETag` 匹配时返回 304，无 body，仍带 `ETag` 与 `Cache-Control: private, max-age=300`。头像 URL 为相对路径，缺少头像时为 `null`。资料接口仍返回内联 data URL。
+`GET /users/{userId}/avatar` 需 Bearer 会话。调用者可读取自己、当前共同成员，或与自己存在有效待确认定向邀请的用户的头像。成功响应带 `Cache-Control: private, max-age=300` 和 `ETag`。请求带 `If-None-Match` 时按弱比较解析：头值可为逗号分隔的多个 ETag、每项可带 `W/` 弱前缀，或为 `*`；任一项与当前 `ETag` 匹配即返回 304，无 body，仍带 `ETag` 与 `Cache-Control: private, max-age=300`；不匹配返回 200 和图片。头像 URL 为相对路径，缺少头像时为 `null`。资料接口仍返回内联 data URL。
 
 ## 验证
 
@@ -119,4 +119,4 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级及孤儿行清理。
+协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级、分批孤儿行清理与历史邀请回填。

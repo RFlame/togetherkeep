@@ -15,6 +15,28 @@ struct TodoListScreen: View {
                 NavigationStack(path: $model.path) {
                     ScrollView {
                         VStack(spacing: 16) {
+                            if let first = model.incomingInvitations.first {
+                                let count = model.incomingInvitations.count
+                                Button {
+                                    model.error = nil
+                                    model.sheet = count == 1 ? .incoming(first.id) : .inbox
+                                } label: {
+                                    HStack {
+                                        MemberAvatar(model: model, member: first.inviter, size: 24)
+                                        Text("\(first.inviter.readableName)邀请你协作「\(first.todo.title)」" +
+                                             (count > 1 ? "等 \(count) 个邀请" : ""))
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right")
+                                    }.padding(10).background(ochre.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                                }.buttonStyle(.plain)
+                            }
+                            if let notice = model.notice {
+                                Text(notice).font(.caption).foregroundStyle(.secondary)
+                                    .task(id: notice) {
+                                        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                                        model.dismissNotice(notice)
+                                    }
+                            }
                             HStack(spacing: 10) {
                                 Picker("筛选", selection: $model.filter) {
                                     ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -29,9 +51,9 @@ struct TodoListScreen: View {
                             }
                             if model.visibleTodos.isEmpty {
                                 ContentUnavailableView {
-                                    Label("暂无 Todo", systemImage: "checklist")
+                                    Label(model.filter == .archived ? "暂无归档的 Todo" : "暂无 Todo", systemImage: "checklist")
                                 } actions: {
-                                    Button("新建 Todo") { model.sheet = .create }
+                                    if model.filter != .archived { Button("新建 Todo") { model.sheet = .create } }
                                 }.padding(.top, 40)
                             } else if cards {
                                 TodoWaterfall {
@@ -46,14 +68,20 @@ struct TodoListScreen: View {
                                                     .frame(width: 32)
                                                 VStack(alignment: .leading, spacing: 4) {
                                                     Text(todo.title).foregroundStyle(.primary)
-                                                    membership(todo)
+                                                    CollaborationLine(model: model, todo: todo, avatarSize: 13)
+                                                    if let lock = todo.lock, !lock.mine {
+                                                        Label(lock.name + "正在编辑", systemImage: "lock.fill")
+                                                            .font(.caption).foregroundStyle(ochre)
+                                                    }
                                                     CreationTime(createdAt: todo.createdAt)
                                                 }
                                                 Spacer()
                                                 Text(todo.progress).font(.subheadline.monospacedDigit())
                                                 Image(systemName: "chevron.right").font(.caption)
                                             }.padding(12).contentShape(Rectangle())
-                                        }.buttonStyle(.plain)
+                                        }.buttonStyle(.plain).modifier(BoardActions(model: model, todo: todo))
+                                            .accessibilityIdentifier("todo.row." + todo.title)
+                                            .accessibilityHint("长按打开菜单")
                                         Divider()
                                     }
                                 }.background(surface, in: RoundedRectangle(cornerRadius: 14))
@@ -80,6 +108,13 @@ struct TodoListScreen: View {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("新建 Todo", systemImage: "plus") { model.error = nil; model.sheet = .create }
                         }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Button(model.incomingInvitations.isEmpty ? "协作邀请" : "协作邀请（\(model.incomingInvitations.count)）",
+                                       systemImage: "envelope") { model.error = nil; model.sheet = .inbox }
+                            } label: { Image(systemName: "ellipsis.circle") }
+                            .accessibilityLabel("更多")
+                        }
                     }
                     .navigationDestination(for: String.self) { id in
                         DetailScreen(model: model, id: id)
@@ -94,6 +129,8 @@ struct TodoListScreen: View {
                         case .profile:
                             if let profile = model.account { ProfileScreen(model: model, profile: profile) }
                         case .members(let id): MembersScreen(model: model, id: id)
+                        case .inbox: InvitationInbox(model: model)
+                        case .incoming(let id): IncomingInvitationScreen(model: model, id: id)
                         case .editor: EditorScreen(model: model).interactiveDismissDisabled()
                         case .read(let id, let itemId): ReadScreen(model: model, id: id, itemId: itemId)
                         }
@@ -143,16 +180,6 @@ private struct TodoWaterfall: Layout {
                        anchor: .topLeading, proposal: ProposedViewSize(width: layout.columnWidth, height: nil))
         }
     }
-}
-
-private func membership(_ todo: Todo) -> some View {
-    Group {
-        if let lock = todo.lock, !lock.mine {
-            Label(lock.name + "正在编辑", systemImage: "lock.fill").foregroundStyle(ochre)
-        } else {
-            Text(todo.shared ? "协作 · \(todo.members.count) 人" : "仅自己").foregroundStyle(.secondary)
-        }
-    }.font(.caption)
 }
 
 private struct CreationTime: View {
@@ -211,14 +238,14 @@ private struct BoardCard: View {
                         Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
                     }
                     Text(todo.title).font(.headline).lineLimit(2)
-                    membership(todo)
-                    let collaborators = todo.collaborators(viewer: model.account?.id)
-                    if !collaborators.isEmpty {
-                        Text("协作人 · " + collaborators).font(.caption).foregroundStyle(.secondary)
+                    CollaborationLine(model: model, todo: todo, avatarSize: 15)
+                    if let lock = todo.lock, !lock.mine {
+                        Label(lock.name + "正在编辑", systemImage: "lock.fill").font(.caption).foregroundStyle(ochre)
                     }
                     CreationTime(createdAt: todo.createdAt)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title).padding(.bottom, 6)
+            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title)
+                .accessibilityHint("长按打开菜单").padding(.bottom, 6)
             Divider()
             if todo.items.isEmpty {
                 Text("暂无事项").font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -245,6 +272,7 @@ private struct BoardCard: View {
         .padding(12).frame(maxWidth: .infinity, alignment: .topLeading)
         .background(surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.18)) }
+        .modifier(BoardActions(model: model, todo: todo))
     }
 }
 
@@ -261,6 +289,12 @@ private struct DetailScreen: View {
     private func detail(_ todo: Todo) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if todo.isArchived {
+                    HStack {
+                        Label("已归档", systemImage: "archivebox").foregroundStyle(.secondary)
+                        Button("取消归档") { Task { await model.toggleArchive(todo) } }.disabled(model.busy)
+                    }.font(.subheadline)
+                }
                 CreationTime(createdAt: todo.createdAt)
                 HStack {
                     Text(todo.items.isEmpty ? "暂无事项" : "已完成 " + todo.progress).font(.subheadline).foregroundStyle(.secondary)
@@ -308,8 +342,8 @@ private struct DetailScreen: View {
         .navigationTitle(todo.title)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(todo.shared ? "成员" : "邀请协作", systemImage: "person.2") {
-                    model.invitation = nil; model.error = nil; model.sheet = .members(todo.id)
+                Button("成员 · \(todo.members.count)", systemImage: "person.2") {
+                    model.openMembers(todo.id)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -327,10 +361,10 @@ private struct DetailScreen: View {
                 }
             }
         }
-        .confirmationDialog("删除此 Todo？", isPresented: $deletingTodo, titleVisibility: .visible) {
+        .alert("删除此 Todo？", isPresented: $deletingTodo) {
             Button("删除 Todo", role: .destructive) { Task { await model.delete(todo, item: nil) } }
             Button("取消", role: .cancel) {}
-        } message: { Text("此 Todo、其中的事项和协作邀请将一并删除。") }
+        } message: { Text("删除后协作成员会同时失去这张 Todo，不可恢复") }
         .confirmationDialog("删除此事项？", isPresented: Binding(
             get: { deletingItem != nil }, set: { if !$0 { deletingItem = nil } }
         ), titleVisibility: .visible, presenting: deletingItem) { item in
@@ -409,6 +443,7 @@ private struct TodoInput: View {
     let joining: Bool
     @State private var value = ""
     @State private var scanning = false
+    @State private var selected: [Member] = []
     @FocusState private var focused: Bool
     var body: some View {
         Form {
@@ -423,13 +458,40 @@ private struct TodoInput: View {
                     }.disabled(model.busy)
                 }
             }
+            if !joining {
+                Section("协作人") {
+                    if selected.isEmpty {
+                        Text("暂不邀请，创建后可在详情邀请协作").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        ScrollView(.horizontal) {
+                            HStack {
+                                ForEach(selected) { person in
+                                    Button {
+                                        selected.removeAll { $0.id == person.id }
+                                    } label: {
+                                        HStack {
+                                            MemberAvatar(model: model, member: person, size: 22)
+                                            Text(person.readableName)
+                                                .foregroundStyle(model.invalidInvitees.contains(person.id) && model.error != nil ? Color.red : Color.primary)
+                                            Image(systemName: "xmark").font(.caption2)
+                                        }
+                                    }.buttonStyle(.borderless).accessibilityLabel("移除 " + person.readableName)
+                                }
+                            }
+                        }
+                    }
+                    NavigationLink("选择协作人") { RecentCollaboratorPicker(model: model, selected: $selected) }
+                }
+            }
         }
         .navigationTitle(joining ? "加入协作" : "新建 Todo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("取消") { model.sheet = nil }.disabled(model.busy) }
             ToolbarItem(placement: .confirmationAction) {
-                Button(joining ? "确认加入" : "创建") { Task { await model.createOrJoin(value, joining: joining) } }
+                Button(joining ? "确认加入" : "创建") {
+                    Task { await model.createOrJoin(value, joining: joining, invitees: selected) }
+                }
                     .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
             }
         }
@@ -462,8 +524,33 @@ private struct MembersScreen: View {
                         }
                     }
                 }
+                ForEach(InvitationStatus.allCases, id: \.self) { status in
+                    let entries = todo.invites.filter { $0.currentStatus == status }
+                    if !entries.isEmpty {
+                        Section(status.label) {
+                            ForEach(entries) { entry in
+                                HStack {
+                                    MemberAvatar(model: model, member: entry.invitee, size: 26)
+                                    Text(entry.invitee.readableName)
+                                    Spacer()
+                                    if status == .pending {
+                                        Button("撤回邀请") { Task { await model.withdraw(entry, from: id) } }
+                                            .buttonStyle(.borderless).disabled(model.busy)
+                                    } else if todo.ownerId == model.account?.id {
+                                        Button("再次邀请") { Task { await model.sendInvitation(to: entry.invitee, for: todo) } }
+                                            .buttonStyle(.borderless).disabled(model.busy || todo.members.count >= 50)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if todo.ownerId == model.account?.id {
                     Section("邀请协作") {
+                        if todo.members.count >= 50 { Text("成员已满").foregroundStyle(.secondary) }
+                        NavigationLink("邀请协作人") {
+                            RecentCollaboratorPicker(model: model, selected: .constant([]), todoId: id)
+                        }.disabled(model.busy || todo.members.count >= 50)
                         if let code = model.invitation {
                             InviteBadge(code: code).equatable()
                             Text(code).font(.title3.monospaced()).textSelection(.enabled)
@@ -471,7 +558,7 @@ private struct MembersScreen: View {
                             Text("邀请码可使用一次，24 小时内有效。").font(.caption).foregroundStyle(.secondary)
                         }
                         Button(model.invitation == nil ? "生成邀请码" : "生成新的邀请码") { Task { await model.generateCode(id) } }
-                            .disabled(model.busy)
+                            .disabled(model.busy || todo.members.count >= 50)
                     }
                 }
             }

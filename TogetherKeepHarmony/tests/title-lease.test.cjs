@@ -219,7 +219,7 @@ test('deletion uses the creator of each record', todoIntegration, async (t) => {
   await peer.model.save()
   const todo = peer.model.current()
   const record = todo.items[0]
-  assert.equal(peer.model.collaborators(todo), 'Owner')
+  assert.equal(peer.model.creator(todo).name, 'Owner')
   assert.equal(peer.model.canDelete(record.creatorId), true)
   assert.equal(owner.model.canDelete(record.creatorId), false)
   await owner.model.delete(todo, record)
