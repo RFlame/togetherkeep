@@ -126,7 +126,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5"/><path d="M9 2.8v2.4M15 2.8v2.4"/></svg>
         TogetherKeep <small>产品需求总览</small>
       </div>
-      <div class="stamp">同步于 2026-12-10 · 对应 PRD v1.2 / 设计稿 v1.3 · 已按仓库代码与合并记录更新实现进度</div>
+      <div class="stamp">PRD v1.2 · 客户端基线 v1.3 · v1.4 设计待评审</div>
     </div>
     <h1>三端协作 Todo：<em>一张页面</em>看清需求清单与原型</h1>
     <p class="lede">一张 Todo 下有多条可换行的事项，支持卡片或列表浏览、直接勾选、邀请协作，以及对整张 Todo 的独占编辑。Android、iOS、HarmonyOS 共用同一服务与数据。</p>
@@ -144,7 +144,7 @@
       <div class="stat"><b>35</b><span>需求条目 · 7 个模块</span></div>
       <div class="stat"><b>12</b><span>端到端核心验收</span></div>
       <div class="stat"><b>3</b><span>平台共用数据</span></div>
-      <div class="stat"><b>8</b><span>屏三端通用设计稿</span></div>
+      <div class="stat"><b>9</b><span>屏三端通用设计稿（v1.4）</span></div>
     </div>
   </section>
 
@@ -284,15 +284,15 @@
   <section id="prototype">
     <div class="sec-head">
       <h2><span class="no">04</span>需求原型设计</h2>
-      <span class="sec-note">三端通用设计稿 v1.3 · 8 屏可交互 · 逐屏规格</span>
+      <span class="sec-note">三端通用设计稿 v1.4 · 9 屏可交互 · 待评审</span>
     </div>
     <div class="proto">
       <figure class="shot" style="margin:0">
         <img src="../design/assets/todo-screens.png" alt="TogetherKeep 三端通用设计稿 v1.3：面板、详情、编辑与协作成员四屏选摘">
-        <figcaption>三端通用设计稿 v1.3（四屏选摘）：面板、详情、编辑与协作成员；完整 8 屏见可交互设计稿</figcaption>
+        <figcaption>v1.3 历史截图：面板、详情、编辑与协作成员；最新布局见 v1.4 可交互设计稿。</figcaption>
       </figure>
       <div class="screens">
-        <div class="screen"><b>① Todo 面板</b><p>大标题、创建入口、个人/协作筛选、卡片与列表切换。卡片标题进详情，圆圈直接勾选；超过 3 项显示「查看全部」。</p></div>
+        <div class="screen"><b>① Todo 面板</b><p>大标题、创建入口、筛选与卡片 / 列表切换。卡片手机两列、平板三列，圆圈独立勾选；超过 3 项显示「查看全部」。</p></div>
         <div class="screen"><b>② Todo 详情</b><p>标题、成员入口、完成进度、事项正文与底部添加入口。勾选区与正文区分开：前者切换状态，后者进入编辑或只读查看。</p></div>
         <div class="screen"><b>③ 添加与编辑</b><p>顶部「取消 / 完成」，清单名与多行纯文本编辑区。新增可直接书写并保留草稿；编辑已有内容先获锁；失败保留原文与重试入口。</p></div>
         <div class="screen"><b>④ 协作只读</b><p>显示编辑者姓名、锁图标、只读提示与最近已保存内容；保留浏览和写新增草稿入口，锁释放后恢复写入。</p></div>
@@ -300,10 +300,11 @@
         <div class="screen"><b>⑥ 加入协作</b><p>扫码入口与手动输入；识别后回填邀请码，点「确认加入」才提交；相机不可用可手输，无关二维码可重扫。</p></div>
         <div class="screen"><b>⑦ 扫码</b><p>相机权限申请、取景与识别反馈；识别 togetherkeep://invite/&lt;code&gt; 后跳回加入页回填。</p></div>
         <div class="screen"><b>⑧ 长按菜单</b><p>卡片或列表行长按弹出协作 / 归档 / 删除；非创建者无删除，删除二次确认，取消或点遮罩不修改。</p></div>
+        <div class="screen"><b>⑨ 个人资料</b><p>由账户菜单进入整屏编辑；维护头像、昵称、性别。成员资料复用头部和字段布局，保持只读。</p></div>
       </div>
     </div>
-    <p class="proto-link">可交互设计稿：<a href="../design/todo-ui-design.html">design/todo-ui-design.html</a>（三端通用 v1.3，含 8 屏与逐屏规格）· 在「周末采购」勾选看进度更新；编辑页点「完成」解除只读；长按卡片打开菜单。<br>
-    覆盖说明：8 屏之外，<b>个人资料、定向邀请列表、归档分类</b> 目前并入账户菜单、加入页与详情/长按菜单，无独立屏；规则见 PRD v1.2。</p>
+    <p class="proto-link">可交互设计稿：<a href="../design/todo-ui-design.html">design/todo-ui-design.html</a>（三端通用 v1.4）。可切换平板、深色预览，试用独立勾选、左滑删除与资料编辑。<br>
+    定向邀请列表、归档分类与登录暂未单列设计屏，规则见 PRD v1.2。</p>
   </section>
 
   <section id="deltas">
@@ -357,9 +358,9 @@
       <span class="sec-note">需求文档与已验证范围之间的偏差</span>
     </div>
     <div class="panel">
-      <p class="flow-note">需求文档为 v1.2，设计稿为三端通用 v1.3；头像叠放已三端落地。以下为仍需跟进的事项。</p>
+      <p class="flow-note">v1.3 头像叠放已在三端实现；v1.4 优化方案先评审，再以 iOS 为样板校准并同步 Android、HarmonyOS。</p>
       <ul class="tight gaps">
-        <li><span class="sev mid">中</span><b>原型仍有空白。</b>8 屏之外，个人资料、定向邀请列表、归档分类没有独立设计稿；规则已在 PRD 与交互规范中，评审与验收时可对照。</li>
+        <li><span class="sev mid">中</span><b>原型覆盖。</b>v1.4 已补个人资料及成员只读态；定向邀请列表和归档分类仍无独立设计屏。</li>
         <li><span class="sev low">低</span><b>头像叠放的视觉验收待补。</b>设计稿 v1.3 的叠放规则已在 Android、iOS、鸿蒙实现；叠压比例、2px 描边与窄屏 3→2→1→0 收缩仍需设备界面走查。</li>
         <li><span class="sev mid">中</span><b>设备级验收未闭环。</b>真机扫码→加入、iOS 设备界面、鸿蒙设备主流程待补；鸿蒙 HAP 不在 GitHub 托管 CI 构建。</li>
         <li><span class="sev low">低</span><b>旧数据兼容需在验收中确认。</b>升级前事项没有创建者记录，单独删除会被拒绝；旧记录缺时间时显示「创建时间未知」。</li>
@@ -378,7 +379,7 @@
       <div class="doc"><span class="ico">A</span><div><b>三端架构与同步</b><code>docs/ARCHITECTURE.md</code></div></div>
       <div class="doc"><span class="ico">C</span><div><b>v1.0 定向邀请与归档契约</b><code>contracts/collab-invite-archive-v1.md</code></div></div>
       <div class="doc"><span class="ico">S</span><div><b>服务接口与错误码</b><code>service/README.md</code></div></div>
-      <div class="doc"><span class="ico">V</span><div><b>三端通用 UI 设计稿 v1.3（8 屏）</b><code>design/todo-ui-design.html</code></div></div>
+      <div class="doc"><span class="ico">V</span><div><b>三端通用 UI 设计稿 v1.4（9 屏，待评审）</b><code>design/todo-ui-design.html</code></div></div>
     </div>
   </section>
 
