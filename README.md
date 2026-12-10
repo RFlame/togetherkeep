@@ -6,7 +6,7 @@ TogetherKeep 是 Android、iOS 和 HarmonyOS 共用数据的协作 Todo 应用�
 
 - [产品需求与验收场景](docs/PRD.md)
 - [三端界面与交互设计](docs/DESIGN.md)
-- [可交互设计稿](design/ios-todo-preview.html)
+- [可交互设计稿（三端通用）](design/todo-ui-design.html)
 - [客户端与服务架构](docs/ARCHITECTURE.md)
 
 ## 仓库目录与验证
