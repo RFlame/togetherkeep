@@ -368,7 +368,9 @@ private fun CreationTime(createdAt: Long?, format: CreationFormat = CreationForm
                 Locale.getDefault()).format(date)
         }
     }
-    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (format == CreationFormat.CARD) FontWeight.Normal else null,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -390,7 +392,8 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, 
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("${todo.completed}/${todo.items.size}", Modifier.align(Alignment.End).padding(bottom = 2.dp),
-                fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         HorizontalDivider()
         if (todo.items.isEmpty()) Text("暂无事项", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)

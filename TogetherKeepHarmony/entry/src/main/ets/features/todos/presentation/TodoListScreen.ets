@@ -300,7 +300,7 @@ export struct TodoListScreen {
     Column({ space: 3 }) {
       Column({ space: 4 }) {
         Column({ space: 2 }) {
-          Text(todo.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+          Text(todo.title).fontSize(16).fontWeight(600).fontColor($r('app.color.ink'))
             .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(creationTime(todo.createdAt, 'card')).fontSize(11).fontColor($r('app.color.secondary_ink'))
         }.width('100%').alignItems(HorizontalAlign.Start)
@@ -308,7 +308,7 @@ export struct TodoListScreen {
         if (this.model.blocked(todo)) {
           this.small(todo.lock!.name + '正在编辑 · 只读')
         }
-        Text(todo.items.length ? this.model.progress(todo) : '0/0').fontSize(12).fontFamily('monospace')
+        Text(todo.items.length ? this.model.progress(todo) : '0/0').fontSize(12).fontWeight(600).fontFamily('monospace')
           .fontColor($r('app.color.secondary_ink')).width('100%').textAlign(TextAlign.End)
       }.width('100%').alignItems(HorizontalAlign.Start)
       Divider().color($r('app.color.line'))

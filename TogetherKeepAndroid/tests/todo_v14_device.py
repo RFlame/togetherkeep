@@ -5,9 +5,11 @@ where required. Pass the host URL, emulator URL, and the service's SQLite path.
 """
 
 import argparse
+import calendar
 import json
 import re
 import sqlite3
+import struct
 import subprocess
 import time
 import uuid
@@ -127,6 +129,29 @@ class Device:
             self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml")
         )
 
+    def assert_card_divider(self, left, progress, preview_top):
+        # Raw emulator screencap is a 16-byte header followed by RGBA/RGBX pixels.
+        frame = self.run("exec-out", "screencap")
+        width, height, pixel_format, _ = struct.unpack_from("<4I", frame)
+        assert pixel_format in (1, 2) and len(frame) == 16 + width * height * 4, "Unexpected screenshot format"
+
+        def pixel(x, y):
+            offset = 16 + (y * width + x) * 4
+            return frame[offset:offset + 3]
+
+        _, _, right, progress_bottom = progress
+        tolerance = max(2, round((right - left) * 0.02))
+        xs = (left + tolerance, (left + right) // 2, right - tolerance)
+        for y in range(progress_bottom, preview_top):
+            line = pixel(xs[1], y)
+            if all(pixel(x, y) == line and pixel(x, y - 1) != line for x in xs):
+                line_end = right - tolerance
+                while line_end < width and pixel(line_end, y) == line:
+                    line_end += 1
+                assert abs(line_end - right) <= tolerance, "Progress is not aligned with the divider's right edge"
+                return
+        raise AssertionError("No horizontal divider between progress and the preview")
+
 
 class Service:
     def __init__(self, url):
@@ -193,9 +218,12 @@ def exercise(device, service, emulator_url, database):
     device.tap("登录", index=-1)
     device.find("新建 Todo")
 
-    labels = {node.get("text"): node for node in device.nodes()}
+    nodes = device.nodes()
+    labels = {node.get("text"): node for node in nodes}
     assert "Todo 面板" not in labels
-    assert any(partner_name in n.get("content-desc", "") and "共 2 人" in n.get("content-desc", "") for n in device.nodes())
+    members = next((node for node in nodes if partner_name in node.get("content-desc", "")
+                    and "共 2 人" in node.get("content-desc", "")), None)
+    assert members is not None, "Collaborator count is missing"
     for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "全部", "归档", "卡片", "列表",
                   card_date, "创建时间未知", "0/3", "0/0"):
         assert label in labels, label
@@ -203,6 +231,9 @@ def exercise(device, service, emulator_url, database):
     assert Device.bounds(labels[title])[3] <= Device.bounds(labels[card_date])[1]
     assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
     assert Device.bounds(labels[card_date])[0] < Device.bounds(labels["0/3"])[0]
+    progress = Device.bounds(labels["0/3"])
+    assert Device.bounds(members)[3] <= progress[1], "Progress overlaps the member line"
+    device.assert_card_divider(Device.bounds(labels[title])[0], progress, Device.bounds(labels["OwnerItem"])[1])
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
     device.tap("归档")
@@ -219,7 +250,13 @@ def exercise(device, service, emulator_url, database):
     device.find("0/3")
     device.tap("列表")
     device.find(title)
-    assert all(node.get("text") != card_date for node in device.nodes())
+    list_nodes = device.nodes()
+    assert any(node.get("content-desc") == "协作清单" for node in list_nodes), "List is missing the collaboration icon"
+    _, month, day = map(int, card_date.split("-"))
+    month_name = calendar.month_abbr[month]
+    expected_dates = {f"{month}月{day}日", f"{month_name} {day}", f"{day} {month_name}"}
+    assert any(node.get("text") in expected_dates for node in list_nodes), "List is missing the local month/day date"
+    assert all(node.get("text") != card_date for node in list_nodes)
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
