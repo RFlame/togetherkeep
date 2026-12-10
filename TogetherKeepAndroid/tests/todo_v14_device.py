@@ -190,7 +190,7 @@ def exercise(device, service, emulator_url, database):
     ]
     empty_cards = {
         label: service.request("/todos", {"title": label}, owner)["id"]
-        for label in ("LastCard", "NextCard", "ShortCard")
+        for label in ("DifferentDayCard", "LastCard", "NextCard", "ShortCard")
     }
     title = "LongCard"
     todo = service.request("/todos", {"title": title}, owner)["id"]
@@ -210,7 +210,8 @@ def exercise(device, service, emulator_url, database):
         connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
         connection.execute("UPDATE todos SET created_at=? WHERE id=?", (card_timestamp * 1000, todo))
         connection.execute("UPDATE todos SET created_at=NULL WHERE id=?", (empty_cards["ShortCard"],))
-        for label, date in (("NextCard", (2023, 2, 3)), ("LastCard", (2023, 3, 5))):
+        for label, date in (("NextCard", (2023, 2, 3)), ("LastCard", (2024, 3, 3)),
+                            ("DifferentDayCard", (2024, 2, 5))):
             timestamp = calendar.timegm((*date, 12, 0, 0)) * 1000
             connection.execute("UPDATE todos SET created_at=? WHERE id=?", (timestamp, empty_cards[label]))
 
@@ -277,7 +278,8 @@ def exercise(device, service, emulator_url, database):
     # Compare localized UI text for fixtures rather than assuming the host's month abbreviations.
     date = row_date(title, "协作清单")
     assert date == row_date("NextCard", "个人清单"), "List date retains the year"
-    assert date != row_date("LastCard", "个人清单"), "List date does not reflect the creation day"
+    assert date != row_date("LastCard", "个人清单"), "List date does not reflect the creation month"
+    assert date != row_date("DifferentDayCard", "个人清单"), "List date does not reflect the creation day"
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
