@@ -150,6 +150,7 @@ struct RecentCollaboratorPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var results: [Member] = []
+    @State private var selectionDraft: [Member] = []
     @State private var loading = true
     @State private var failed = false
     @State private var attempt = 0
@@ -162,7 +163,7 @@ struct RecentCollaboratorPicker: View {
 
     var body: some View {
         List {
-            if selected.count >= 50 { Text("成员已满").foregroundStyle(.secondary) }
+            if selectionDraft.count >= 50 { Text("成员已满").foregroundStyle(.secondary) }
             if loading {
                 ProgressView()
             } else if failed {
@@ -172,15 +173,15 @@ struct RecentCollaboratorPicker: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(matches) { person in
-                    let checked = selected.contains { $0.id == person.id }
+                    let checked = selectionDraft.contains { $0.id == person.id }
                     Button {
                         if let todoId, let todo = model.todo(todoId) {
                             Task {
-                                await model.sendInvitation(to: person, for: todo)
+                                await model.sendInvitation(to: person.id, for: todo)
                                 if model.error == nil { dismiss() }
                             }
-                        } else if checked { selected.removeAll { $0.id == person.id } }
-                        else { selected.append(person) }
+                        } else if checked { selectionDraft.removeAll { $0.id == person.id } }
+                        else { selectionDraft.append(person) }
                     } label: {
                         HStack {
                             MemberAvatar(model: model, member: person, size: 28)
@@ -189,19 +190,23 @@ struct RecentCollaboratorPicker: View {
                             Image(systemName: todoId == nil ? (checked ? "checkmark.circle.fill" : "circle") : "paperplane")
                         }
                     }.accessibilityAddTraits(checked ? .isSelected : [])
-                        .disabled(model.busy || (!checked && selected.count >= 50) ||
+                        .disabled(model.busy || (!checked && selectionDraft.count >= 50) ||
                                   (todoId.flatMap(model.todo)?.members.count ?? 0) >= 50)
                 }
             }
         }
-        .navigationTitle("选择协作人")
+        .navigationTitle(todoId == nil ? "最近协作人" : "选择协作人")
+        .onAppear { selectionDraft = selected }
         .searchable(text: $search, prompt: "按名字搜索")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 // UI v1.1: the create picker's footer counts the chosen people
                 // and updates as rows are toggled. The member-invite picker
                 // sends immediately, so there is no selection to count there.
-                Button(todoId == nil ? "完成 · \(selected.count) 人" : "完成") { dismiss() }
+                Button(todoId == nil ? "完成 · \(selectionDraft.count) 人" : "完成") {
+                    if todoId == nil { selected = selectionDraft }
+                    dismiss()
+                }
             }
         }
         .task(id: attempt) {
@@ -230,58 +235,22 @@ struct InvitationInbox: View {
                 Text("暂无协作邀请").foregroundStyle(.secondary)
             }
             ForEach(model.incomingInvitations) { entry in
-                NavigationLink {
-                    IncomingInvitationScreen(model: model, id: entry.id, fromInbox: true)
-                } label: {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         MemberAvatar(model: model, member: entry.inviter, size: 30)
                         VStack(alignment: .leading) {
                             Text(entry.todo.title)
-                            Text(entry.inviter.readableName).font(.caption).foregroundStyle(.secondary)
+                            Text(entry.inviter.readableName + " 邀请你协作").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    HStack {
+                        Button("拒绝", role: .destructive) { Task { await model.respond(to: entry, accept: false) } }
+                        Button("接受") { Task { await model.respond(to: entry, accept: true) } }
+                    }.buttonStyle(.bordered).disabled(model.busy)
                 }
             }
         }
         .navigationTitle("协作邀请")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.sheet = nil } } }
-    }
-}
-
-struct IncomingInvitationScreen: View {
-    let model: TodoListModel
-    let id: String
-    var fromInbox = false
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        Form {
-            if let entry = model.incomingInvitations.first(where: { $0.id == id }) {
-                HStack {
-                    MemberAvatar(model: model, member: entry.inviter, size: 30)
-                    VStack(alignment: .leading) {
-                        Text(entry.todo.title).font(.headline)
-                        Text("邀请人 " + entry.inviter.readableName).foregroundStyle(.secondary)
-                    }
-                }
-                Button("接受") { respond(entry, accept: true) }.disabled(model.busy)
-                Button("拒绝", role: .destructive) { respond(entry, accept: false) }.disabled(model.busy)
-            } else {
-                Text("此邀请已失效").foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("邀请详情")
-        .toolbar {
-            if !fromInbox {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { model.sheet = nil }.disabled(model.busy) }
-            }
-        }
-    }
-
-    private func respond(_ entry: IncomingInvitation, accept: Bool) {
-        Task {
-            await model.respond(to: entry, accept: accept, fromInbox: fromInbox)
-            if fromInbox && model.error == nil { dismiss() }
-        }
     }
 }

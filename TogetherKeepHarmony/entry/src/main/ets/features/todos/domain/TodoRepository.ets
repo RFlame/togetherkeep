@@ -68,7 +68,7 @@ export interface TodoRepository {
   getRecentCollaborators?(): Promise<RecentCollaborator[]>
   respondToInvitation?(id: string, accept: boolean): Promise<void>
   manageInvitation?(todoId: string, invitation: DirectedInvitation, resend: boolean): Promise<void>
-  sendInvitation?(todoId: string, userId: string): Promise<void>
+  sendInvitation?(todoId: string, target: string, byUsername?: boolean): Promise<void>
   setArchived?(todoId: string, archived: boolean): Promise<ArchiveReply>
   archiveOrigin?(todoId: string): string
   setArchiveOrigin?(todoId: string, tab: string): void

@@ -53,7 +53,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 | GET | `/collaborators/recent` | 无 | `{"collaborators":[{"id","name","avatarUrl","lastCollaboratedAt"}]}` | 最近协作过的人，≤20，`lastCollaboratedAt` 降序 |
 | GET | `/invites` | 无 | `{"invites":[{"id","todo":{"id","title"},"inviter":{"id","name","avatarUrl"},"createdAt","expiresAt"}]}` | 我收到的待确认且未过期的邀请，`createdAt` 降序 |
 | POST | `/todos` | 既有 `title`、`requestId?`；新增可选 `invitees: [userId,…]` | `{"id":"…","invites":[同快照 invite…]}` | 原子创建 Todo + 定向邀请；不传 `invitees` 时响应与旧版一致（只多一个空 `invites` 也可） |
-| POST | `/todos/{id}/invites` | `{"userId":"…"}` | `{"invite":{同快照 invite…}}` | 发送定向邀请，仅创建者；24h 有效 |
+| POST | `/todos/{id}/invites` | `{"userId":"…"}` 或 `{"username":"…"}` | `{"invite":{同快照 invite…}}` | 仅创建者；二选一。用户名按登录账号精确匹配，不按可变昵称查找；与 ID 方式复用同一邀请，24h 有效 |
 | POST | `/todos/{id}/invites/{inviteId}/withdraw` | `{}` | `{}` | 撤回；创建者或已接受成员；pending 含已过期 |
 | POST | `/invites/{inviteId}/accept` | `{}` | `{"id":"<todoId>"}` | 仅被邀请人；原子校验 50 人上限 |
 | POST | `/invites/{inviteId}/decline` | `{}` | `{}` | 仅被邀请人；保留 `declined` |

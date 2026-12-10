@@ -106,17 +106,18 @@ struct TodoDisplayOrderTests {
         precondition(legacyRoster.items.isEmpty && legacyRoster.creator == nil && legacyRoster.archivedByMe == nil)
 
         let incoming: IncomingInvitation = decodeFixture([
-            "id": "incoming", "todo": ["id": "new", "title": "Invited"],
+            "id": "incoming", "todo": ["id": sharedOpen.id, "title": "Invited"],
             "inviter": ["id": collaborator.id, "name": collaborator.name],
             "expiresAt": Int64(Date().timeIntervalSince1970 * 1000) + 60_000
         ])
         repository.invitationError = ServiceError(status: 409, message: "Full", code: "members_full")
-        model.sheet = .incoming(incoming.id)
-        await model.respond(to: incoming, accept: true, fromInbox: false)
-        precondition(model.error == "成员已满" && model.sheet == .incoming(incoming.id) && model.filter == .all)
+        model.sheet = .inbox
+        await model.respond(to: incoming, accept: true)
+        precondition(model.error == "成员已满" && model.sheet == .inbox && model.filter == .all)
         repository.invitationError = nil
-        await model.respond(to: incoming, accept: true, fromInbox: false)
+        await model.respond(to: incoming, accept: true)
         precondition(model.error == nil && model.sheet == nil && model.filter == .shared)
+        precondition(model.path == [sharedOpen.id])
         precondition(repository.respondedInvitations == [incoming.id, incoming.id], "retry uses the original invite")
 
         let legacy: Member = decodeFixture(["id": owner.id, "name": owner.name])
@@ -261,7 +262,7 @@ private final class TestRepository: TodoRepository {
         if let invitationError { throw invitationError }
     }
     func withdraw(_ invitation: String, from todo: String) async throws { fatalError("Unexpected withdrawal") }
-    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation { fatalError("Unexpected send") }
+    func sendInvitation(to target: String, byUsername: Bool, for todo: String) async throws -> SentInvitation { fatalError("Unexpected send") }
     func avatarData(for member: Member) async throws -> Data? { nil }
     func archiveOrigin(for todo: String) -> String? { archiveOrigins[todo] }
     func storeArchiveOrigin(_ origin: String?, for todo: String) { archiveOrigins[todo] = origin }

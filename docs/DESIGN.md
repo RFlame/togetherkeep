@@ -109,6 +109,8 @@ v1.4 全 App 设计沿用现有的暖纸色、浅深色、多列面板与交互�
 
 页面地图也记录空态、加载与错误的共用规则；画框外的场景控制仅供评审。正式客户端仍使用登录账户、真实服务及系统能力。
 
+模拟器联调：从 [Android 成员页](../design/assets/android-v1.4/members.png)按登录用户名发送定向邀请，在 [HarmonyOS 邀请列表](../design/assets/harmony-v1.4/inbox.jpg)接受并进入清单；反向也已验证从 HarmonyOS 创建并邀请、在 Android 接受并进入详情。iOS 的相同流程仍待 Xcode 验收。
+
 ## 版本
 
 | 版本 | 设计内容 | 实现状态 |

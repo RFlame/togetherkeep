@@ -190,7 +190,7 @@ protocol TodoRepository: AnyObject {
     func incomingInvitations() async throws -> [IncomingInvitation]
     func respond(to invitation: String, accept: Bool) async throws
     func withdraw(_ invitation: String, from todo: String) async throws
-    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation
+    func sendInvitation(to target: String, byUsername: Bool, for todo: String) async throws -> SentInvitation
     func setArchived(_ archived: Bool, todo: String) async throws -> Bool
     func avatarData(for member: Member) async throws -> Data?
     func archiveOrigin(for todo: String) -> String?

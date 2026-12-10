@@ -30,7 +30,7 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | GET /invites | 无 | invites（本人收到且未过期的待确认邀请） |
 | POST /todos | title, requestId（可选）, invitees（可选的用户 ID 数组） | id，显式传 invitees 时另返回 invites |
 | POST /todos/{id}/invite | 空对象 | code |
-| POST /todos/{id}/invites | userId | invite |
+| POST /todos/{id}/invites | userId 或 username（登录用户名，二选一） | invite |
 | POST /todos/{id}/invites/{inviteId}/withdraw | 空对象 | 空对象 |
 | POST /invites/{inviteId}/accept | 空对象 | id |
 | POST /invites/{inviteId}/decline | 空对象 | 空对象 |

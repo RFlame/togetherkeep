@@ -148,7 +148,7 @@ class ProfileTest {
         override suspend fun create(title: String, invitees: List<String>): CreatedTodo = error("Unexpected create")
         override suspend fun recentCollaborators(): List<Member> = error("Unexpected recent collaborators")
         override suspend fun receivedInvites(): List<ReceivedInvite> = error("Unexpected received invites")
-        override suspend fun sendInvite(id: String, userId: String): Unit = error("Unexpected send invite")
+        override suspend fun sendInvite(id: String, target: String, byUsername: Boolean): Unit = error("Unexpected send invite")
         override suspend fun withdrawInvite(id: String, inviteId: String): Unit = error("Unexpected withdraw invite")
         override suspend fun respondToInvite(id: String, accept: Boolean): Unit = error("Unexpected invite response")
         override suspend fun archive(id: String, archived: Boolean): Boolean = error("Unexpected archive")

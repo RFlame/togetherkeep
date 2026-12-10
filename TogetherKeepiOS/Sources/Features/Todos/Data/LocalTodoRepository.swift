@@ -167,8 +167,9 @@ final class ServiceTodoRepository: TodoRepository {
         let _: Acknowledged = try await request("/todos/\(todo)/invites/\(invitation)/withdraw", body: [:])
     }
 
-    func sendInvitation(to user: String, for todo: String) async throws -> SentInvitation {
-        let response: SentResponse = try await request("/todos/\(todo)/invites", body: ["userId": user])
+    func sendInvitation(to target: String, byUsername: Bool, for todo: String) async throws -> SentInvitation {
+        let key = byUsername ? "username" : "userId"
+        let response: SentResponse = try await request("/todos/\(todo)/invites", body: [key: target])
         return response.invite
     }
 

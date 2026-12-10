@@ -256,13 +256,18 @@ test('invited creation deduplicates recent choices and preserves selection and r
   assert.deepEqual(model.visibleRecent('labor'), [recent])
   model.toggleInvitee(recent)
   model.back()
+  assert.deepEqual(model.invitees, [])
+  await model.choosePeople()
+  model.toggleInvitee(recent)
+  model.navigate('create')
   await model.createOrJoin('selected title', false)
   assert.equal(model.page, 'create')
   assert.equal(model.error, '部分协作人不可用')
   assert.deepEqual(ids(model.invitees), [recent.id])
   assert.equal(server.length, 0)
   await model.createOrJoin('selected title', false)
-  assert.equal(model.page, 'board')
+  assert.equal(model.page, 'detail')
+  assert.equal(model.current().id, 'new')
   assert.equal(model.notice, '已发送 1 个邀请，对方确认后加入')
   assert.equal(model.rows()[0].title, 'selected title')
 })
@@ -272,7 +277,7 @@ test('full invitation acceptance leaves the same invitation available for retry'
   const invitation = { id: 'invitation', todo: { id: 'new', title: 'Title' }, inviter: collaborator,
     createdAt: Date.now(), expiresAt: Date.now() + 60000 }
   model.incoming = [invitation]
-  model.openInvitation(invitation)
+  model.navigate('invitations')
   let attempts = 0
   repo.respondToInvitation = async (id, accept) => {
     assert.equal(id, invitation.id)
@@ -280,12 +285,14 @@ test('full invitation acceptance leaves the same invitation available for retry'
     if (++attempts === 1) throw new ServiceError(409, 'server error', 'members_full')
     server.push(todo('new', [], [collaborator, owner]))
   }
-  await model.respond(true)
+  await model.respond(invitation, true)
   assert.equal(model.error, '成员已满')
-  assert.equal(model.currentInvitation(), invitation)
+  assert.equal(model.page, 'invitations')
+  assert.deepEqual(model.incoming, [invitation])
   assert.deepEqual(model.rows(), [])
-  await model.respond(true)
-  assert.equal(model.page, 'board')
+  await model.respond(invitation, true)
+  assert.equal(model.page, 'detail')
+  assert.equal(model.current().id, 'new')
   assert.equal(model.filter, '协作')
   assert.deepEqual(model.incoming, [])
   assert.deepEqual(ids(model.rows()), ['new'])

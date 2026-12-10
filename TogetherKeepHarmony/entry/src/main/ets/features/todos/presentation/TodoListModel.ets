@@ -28,7 +28,6 @@ export class TodoListModel {
   @Trace recent: RecentCollaborator[] = []
   @Trace invitees: User[] = []
   @Trace incoming: IncomingInvitation[] = []
-  @Trace incomingId: string = ''
   @Trace draft: Draft | undefined = undefined
   @Trace editingText: string = ''
   @Trace conflict: string = ''
@@ -44,7 +43,7 @@ export class TodoListModel {
   private pendingCreation: TodoCreation | undefined = undefined
   private memberId: string = ''
   private memberProfileRequest: number = 0
-  private invitationOrigin: string = 'board'
+  private originalInvitees: User[] = []
 
   constructor(repository: TodoRepository) {
     this.repo = repository
@@ -107,6 +106,7 @@ export class TodoListModel {
   }
   async choosePeople(forTodo: boolean = false): Promise<void> {
     if (this.busy) return
+    if (!forTodo) this.originalInvitees = this.invitees.slice()
     this.navigate(forTodo ? 'member-pick' : 'choose-people')
     this.recent = []
     await this.run(async () => {
@@ -130,27 +130,22 @@ export class TodoListModel {
     if (this.picked(user)) this.invitees = this.invitees.filter((selected: User) => selected.id !== user.id)
     else this.invitees = this.invitees.concat(user)
   }
-  openInvitation(invitation: IncomingInvitation): void {
-    if (this.busy) return
-    this.invitationOrigin = this.page
-    this.incomingId = invitation.id
-    this.navigate('invitation')
-  }
-  currentInvitation(): IncomingInvitation | undefined {
-    return this.incoming.find((entry: IncomingInvitation) => entry.id === this.incomingId)
-  }
-  async respond(accept: boolean): Promise<void> {
+  async respond(invitation: IncomingInvitation, accept: boolean): Promise<void> {
     await this.run(async () => {
-      const invitation = this.currentInvitation()
-      if (!invitation || !this.repo.respondToInvitation || invitation.expiresAt <= Date.now()) {
+      if (!this.repo.respondToInvitation || invitation.expiresAt <= Date.now()) {
         throw new Error('操作失败，请重试')
       }
       try { await this.repo.respondToInvitation(invitation.id, accept) }
       catch (e) { throw this.collaborationError(e as Error) }
       this.incoming = this.incoming.filter((entry: IncomingInvitation) => entry.id !== invitation.id)
-      this.page = accept ? 'board' : this.invitationOrigin
+      this.page = accept ? 'board' : 'invitations'
       if (accept) this.filter = '协作'
       await this.refresh()
+      if (accept && this.todos.some((todo: Todo) => todo.id === invitation.todo.id)) {
+        this.selected = invitation.todo.id
+        this.draft = this.repo.draft(this.selected)
+        this.page = 'detail'
+      }
     })
   }
   async manageInvitation(invitation: DirectedInvitation, resend: boolean): Promise<void> {
@@ -164,13 +159,13 @@ export class TodoListModel {
       await this.refresh()
     })
   }
-  async sendInvitation(user: User): Promise<void> {
+  async sendInvitation(user: User | string): Promise<void> {
     await this.run(async () => {
       const todo = this.current()
       if (!todo || !this.owner(todo)) return
       if (todo.members.length >= 50) throw new Error('成员已满')
       if (!this.repo.sendInvitation) throw new Error('操作失败，请重试')
-      try { await this.repo.sendInvitation(todo.id, user.id) }
+      try { await this.repo.sendInvitation(todo.id, typeof user === 'string' ? user.trim() : user.id, typeof user === 'string') }
       catch (e) { throw this.collaborationError(e as Error) }
       this.page = 'members'
       this.notice = '已发送 1 个邀请，对方确认后加入'
@@ -279,7 +274,7 @@ export class TodoListModel {
     this.recent = []
     this.invitees = []
     this.incoming = []
-    this.incomingId = ''
+    this.originalInvitees = []
     this.leaveMemberProfile()
     this.repo.forgetSession()
     this.profile = undefined
@@ -478,7 +473,7 @@ export class TodoListModel {
       this.filter = '全部'
       this.selected = todo ? todo.id : ''
       this.draft = todo ? this.repo.draft(todo.id) : undefined
-      this.page = todo && !this.notice ? 'detail' : 'board'
+      this.page = todo ? 'detail' : 'board'
       if (this.page === 'board') this.selected = ''
     })
   }
@@ -747,9 +742,8 @@ export class TodoListModel {
   }
   back(): boolean {
     if (this.busy) return true
-    if (this.page === 'choose-people') { this.navigate('create'); return true }
+    if (this.page === 'choose-people') { this.invitees = this.originalInvitees; this.navigate('create'); return true }
     if (this.page === 'member-pick') { this.navigate('members'); return true }
-    if (this.page === 'invitation') { this.navigate(this.invitationOrigin); return true }
     if (this.page === 'account') { this.navigate('board'); return true }
     if (this.page === 'profile') { this.cancelProfile(); return true }
     if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }

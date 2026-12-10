@@ -172,6 +172,8 @@ final class CollaborationTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Available upon acceptance"].exists)
         screenshot("v1-r2-guest-invite-detail")
         app.buttons["拒绝"].tap()
+        try require(app.staticTexts["暂无协作邀请"].waitForExistence(timeout: 5), "Declining stays in the inbox")
+        app.buttons["完成"].tap()
         let bannerGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: banner)
         await fulfillment(of: [bannerGone], timeout: 10)
         XCTAssertFalse(card.exists)
@@ -204,6 +206,8 @@ final class CollaborationTests: XCTestCase {
         banner.tap()
         try require(app.buttons["接受"].waitForExistence(timeout: 5), "The guest should be able to accept the retry")
         app.buttons["接受"].tap()
+        try require(app.navigationBars[title].waitForExistence(timeout: 10), "Accepting opens the shared Todo")
+        app.navigationBars[title].buttons.firstMatch.tap()
         try require(card.waitForExistence(timeout: 10), "The board should appear immediately after accepting")
         let countLabel = "共 2 人"
         let guestCount = app.descendants(matching: .any)
@@ -335,8 +339,8 @@ final class CollaborationTests: XCTestCase {
         titleField.tap()
         titleField.typeText(title)
 
-        app.buttons["选择协作人"].tap()
-        try require(app.navigationBars["选择协作人"].waitForExistence(timeout: 8), "The collaborator picker should open")
+        app.buttons["最近协作人"].tap()
+        try require(app.navigationBars["最近协作人"].waitForExistence(timeout: 8), "The collaborator picker should open")
         // Scope the row lookup to the picker: the board card behind the sheet
         // also mentions the invitee in its spoken collaboration label.
         let guestRowInCell = app.cells.containing(.staticText, identifier: guestName).firstMatch
@@ -366,9 +370,6 @@ final class CollaborationTests: XCTestCase {
         try require(toast.waitForExistence(timeout: 8), "Creating with an invitee should confirm the sent invitation")
         screenshot("v1-b2-invite-sent-toast")
 
-        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
-        try require(card.waitForExistence(timeout: 10), "The new board should appear on the board")
-        card.tap()
         try require(app.navigationBars[title].waitForExistence(timeout: 8), "The new board detail should open")
         let memberButton = app.buttons["成员 · 1"]
         try require(memberButton.waitForExistence(timeout: 8),

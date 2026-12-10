@@ -121,8 +121,9 @@ export class LocalTodoRepository implements TodoRepository {
     if (resend) await this.sendInvitation(todoId, invitation.invitee.id)
     else await this.post<Object>(path + '/' + encodeURIComponent(invitation.id) + '/withdraw', {})
   }
-  async sendInvitation(todoId: string, userId: string): Promise<void> {
-    await this.post<Object>('/todos/' + encodeURIComponent(todoId) + '/invites', { userId: userId })
+  async sendInvitation(todoId: string, target: string, byUsername: boolean = false): Promise<void> {
+    const body: Payload = byUsername ? { username: target } : { userId: target }
+    await this.post<Object>('/todos/' + encodeURIComponent(todoId) + '/invites', body)
   }
   setArchived(todoId: string, archived: boolean): Promise<ArchiveReply> {
     return this.post<ArchiveReply>('/todos/' + encodeURIComponent(todoId) + (archived ? '/archive' : '/unarchive'), {})

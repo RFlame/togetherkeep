@@ -177,7 +177,7 @@ def profile_page():
 
 
 def app_login(username=OLD_NAME):
-    show("创建新账号")
+    show("注册")
     write_field("用户名", username)
     write_field("密码", PASS)
     write_field("服务地址", DEVICE_BASE, "https://service-dprkqbfy.sealosbja.site")
@@ -189,7 +189,7 @@ def app_logout():
     tap("账户")
     tap("退出登录")
     tap("退出")
-    show("创建新账号")
+    show("注册")
 
 
 def assert_absent(*labels):

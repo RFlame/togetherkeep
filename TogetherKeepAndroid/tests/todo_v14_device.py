@@ -208,8 +208,7 @@ def exercise(device, service, emulator_url, database):
     service.request(path + "/delete-item", {"itemId": partner_item, "requestId": "wrong-partner-item"}, owner, 403)
     service.request(path + "/delete-item", {"itemId": legacy_item, "requestId": "unknown-creator"}, owner, 403)
 
-    device.tap("更多")
-    device.tap("编辑标题")
+    device.tap(title)
     device.find("取消")
     service.request(path + "/lock", {}, partner, 423)
     device.screenshot("03-title-lock")

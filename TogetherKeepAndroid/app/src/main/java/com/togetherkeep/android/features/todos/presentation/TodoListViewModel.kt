@@ -176,7 +176,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun board() { page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
     fun dismissMembers() { openMembersOnDetail = false }
-    fun create(title: String, invitees: List<String>) = action {
+    fun create(title: String, invitees: List<String>) = action(false) {
         invalidInvitees = emptySet()
         val result = try {
             repository.create(title.trim(), invitees)
@@ -185,26 +185,35 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             throw e
         }
         createOpen = false
-        if (invitees.isEmpty()) {
-            show(result.id)
-        } else {
-            filter = Filter.ALL
+        filter = Filter.ALL
+        if (invitees.isNotEmpty()) {
             notice = "已发送 ${result.invitationsSent} 个邀请，对方确认后加入"
         }
+        refresh()
+        if (snapshot?.todos?.any { it.id == result.id } == true) show(result.id)
     }
     fun loadRecentCollaborators() = action(refreshAfter = false) {
         recentCollaborators = null
         recentCollaborators = repository.recentCollaborators()
     }
     suspend fun avatar(path: String) = repository.avatar(path)
-    fun respondToInvite(id: String, accept: Boolean, handled: () -> Unit) = action {
+    fun respondToInvite(id: String, accept: Boolean, handled: () -> Unit) = action(false) {
+        val invitation = receivedInvites.firstOrNull { it.id == id } ?: return@action
         repository.respondToInvite(id, accept)
         receivedInvites = receivedInvites.filterNot { it.id == id }
-        if (accept) filter = Filter.SHARED
+        refresh()
+        if (accept) {
+            filter = Filter.SHARED
+            if (snapshot?.todos?.any { it.id == invitation.todoId } == true) show(invitation.todoId)
+        }
         handled()
     }
     fun withdrawInvite(inviteId: String) = action { repository.withdrawInvite(selected, inviteId) }
-    fun sendInvite(userId: String) = action { repository.sendInvite(selected, userId) }
+    fun sendInvite(target: String, byUsername: Boolean = false, sent: () -> Unit = {}) = action {
+        repository.sendInvite(selected, target.trim(), byUsername)
+        sent()
+        notice = "邀请已发送，等待对方确认"
+    }
     fun setArchived(todo: Todo) {
         if (busy) {
             message = "正在处理上一个操作，请稍候"

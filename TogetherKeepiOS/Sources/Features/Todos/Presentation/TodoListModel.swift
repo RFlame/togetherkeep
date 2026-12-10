@@ -11,14 +11,13 @@ enum BoardFilter: String, CaseIterable {
 }
 
 enum TodoSheet: Identifiable, Equatable {
-    case create, join, profile, members(String), editor(String), read(String, String), inbox, incoming(String)
+    case create, join, profile, members(String), editor(String), read(String, String), inbox
     var id: String {
         switch self {
         case .create: return "create"
         case .join: return "join"
         case .profile: return "profile"
         case .inbox: return "inbox"
-        case .incoming(let id): return "incoming-" + id
         case .members(let id): return "members-" + id
         case .editor(let key): return "editor-" + key
         case .read(let todo, let item): return "read-" + todo + "/" + item
@@ -235,8 +234,8 @@ final class TodoListModel {
             }
             sheet = nil
             filter = .all
-            if invitees.isEmpty { path = [receipt.id] }
-            else { notice = "已发送 \(invitees.count) 个邀请，对方确认后加入" }
+            path = [receipt.id]
+            if !invitees.isEmpty { notice = "已发送 \(invitees.count) 个邀请，对方确认后加入" }
             await refresh()
         }
     }
@@ -280,7 +279,7 @@ final class TodoListModel {
         sheet = .members(id)
     }
 
-    func respond(to entry: IncomingInvitation, accept: Bool, fromInbox: Bool) async {
+    func respond(to entry: IncomingInvitation, accept: Bool) async {
         await perform(collaboration: true) {
             try await repository.respond(to: entry.id, accept: accept)
             invitationRevision += 1
@@ -289,8 +288,9 @@ final class TodoListModel {
                 lastAppliedRefresh = refreshSerial
                 filter = .shared
                 await refresh()
+                sheet = nil
+                if todo(entry.todo.id) != nil { path = [entry.todo.id] }
             }
-            sheet = fromInbox ? .inbox : nil
         }
     }
 
@@ -306,16 +306,16 @@ final class TodoListModel {
         }
     }
 
-    func sendInvitation(to person: Member, for todo: Todo) async {
+    func sendInvitation(to target: String, byUsername: Bool = false, for todo: Todo) async {
         await perform(collaboration: true) {
             guard (self.todo(todo.id)?.members.count ?? 50) < 50 else {
                 throw ServiceError(status: 409, message: "成员已满", code: "members_full")
             }
-            let sent = try await repository.sendInvitation(to: person.id, for: todo.id)
+            let sent = try await repository.sendInvitation(to: target, byUsername: byUsername, for: todo.id)
             lastAppliedRefresh = refreshSerial
             if let index = todos.firstIndex(where: { $0.id == todo.id }) {
                 let history = todos[index].invites
-                todos[index].invites = [sent] + history.filter { $0.id != sent.id && $0.invitee.id != person.id }
+                todos[index].invites = [sent] + history.filter { $0.id != sent.id && $0.invitee.id != sent.invitee.id }
                 repository.cache(todos)
             }
             await refresh()

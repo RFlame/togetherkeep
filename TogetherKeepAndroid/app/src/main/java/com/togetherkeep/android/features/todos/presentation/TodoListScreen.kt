@@ -171,11 +171,16 @@ private fun Login(model: TodoListViewModel) {
         if (granted) model.authenticate(url, name, password, register) else model.localNetworkDenied()
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("TogetherKeep", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-        Heading(if (register) "创建账号" else "登录")
+        Heading("TogetherKeep")
+        Row {
+            Segment("登录", !register, enabled = !model.busy) { register = false; model.dismissMessage() }
+            Segment("注册", register, enabled = !model.busy) { register = true; model.dismissMessage() }
+        }
+        Text("账户", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true)
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
             supportingText = if (register) ({ Text("6 至 128 个字符") }) else null, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Text("同步服务", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("服务地址") }, singleLine = true,
             supportingText = { Text("多人协作时，各端连接同一台 TogetherKeep 服务。") })
         Button({
@@ -184,10 +189,8 @@ private fun Login(model: TodoListViewModel) {
                 permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
             } else model.authenticate(url, name, password, register)
         }, Modifier.fillMaxWidth(),
-            enabled = !model.busy && name.isNotBlank() && password.isNotEmpty() && url.isNotBlank()) { Text(if (register) "注册并进入" else "登录") }
-        TextButton({ register = !register; model.dismissMessage() }, Modifier.align(Alignment.CenterHorizontally)) {
-            Text(if (register) "已有账号，去登录" else "创建新账号")
-        }
+            enabled = !model.busy && name.isNotBlank() && password.isNotEmpty() && url.isNotBlank() &&
+                (!register || password.length in 6..128)) { Text(if (model.busy) "正在连接…" else if (register) "注册并进入面板" else "登录") }
     }
 }
 
@@ -207,10 +210,13 @@ private fun Board(model: TodoListViewModel) {
     var menu by remember { mutableStateOf(false) }
     var accountMenu by remember { mutableStateOf(false) }
     var hiddenInvite by rememberSaveable { mutableStateOf<String?>(null) }
-    var inviteToOpen by rememberSaveable { mutableStateOf<String?>(null) }
-    val openInvites: (String?) -> Unit = { target ->
-        inviteToOpen = target
-        dialog = "invites"
+    if (model.createOpen) {
+        CreateTodoScreen(model, close = model::closeCreate)
+        return
+    }
+    if (dialog == "invites") {
+        InvitationsScreen(model) { dialog = ""; model.dismissMessage() }
+        return
     }
     if (dialog == "join") {
         val close = { dialog = ""; model.dismissMessage() }
@@ -245,7 +251,7 @@ private fun Board(model: TodoListViewModel) {
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     } else null,
-                    onClick = { menu = false; openInvites(null) }
+                    onClick = { menu = false; dialog = "invites" }
                 )
             }
         }
@@ -256,7 +262,7 @@ private fun Board(model: TodoListViewModel) {
         val count = model.receivedInvites.size
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
             verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ openInvites(if (count == 1) first.id else null) }, Modifier.weight(1f)) {
+            TextButton({ dialog = "invites" }, Modifier.weight(1f)) {
                 Text(if (count == 1) prompt else "$prompt 等 $count 个邀请", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             IconButton({ hiddenInvite = first.id }, Modifier.semantics { contentDescription = "收起邀请提示" }) { Text("×") }
@@ -306,10 +312,6 @@ private fun Board(model: TodoListViewModel) {
             }
         }
     }
-    if (model.createOpen) {
-        CreateTodoDialog(model, close = { model.closeCreate() })
-    }
-    if (dialog == "invites") ReceivedInvitesDialog(model, inviteToOpen) { dialog = ""; inviteToOpen = null }
     if (dialog == "logout") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("退出当前账号？") },
         confirmButton = { TextButton({ dialog = ""; model.signOut() }) { Text("退出") } },
         dismissButton = { TextButton({ dialog = "" }) { Text("取消") } })
@@ -493,8 +495,13 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
         }
     }
     CreationTime(todo.createdAt, withTime = true)
-    Text(todo.title, Modifier.padding(top = 4.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-        maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = todo.titleVersion != null && !todo.blocked &&
+        !model.offline && !model.busy, onClickLabel = "编辑标题", onClick = model::editTitle),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(todo.title, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (todo.titleVersion != null) Text(if (todo.blocked) "只读" else "›")
+    }
     Text(if (todo.items.isEmpty()) "暂无事项" else "已完成 " + progress(todo), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (todo.items.isNotEmpty()) LinearProgressIndicator(progress = { todo.completed.toFloat() / todo.items.size },
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), color = MaterialTheme.colorScheme.secondary,
@@ -552,6 +559,7 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
     var remove by remember { mutableStateOf<Pair<String,String>?>(null) }
     val context = LocalContext.current
     val full = todo.members.size >= 50
+    var username by rememberSaveable(todo.id) { mutableStateOf("") }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("协作成员", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         TextButton(close) { Text("完成") }
@@ -574,6 +582,13 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                 }
             }
             if (full) Text("成员已满", color = MaterialTheme.colorScheme.error)
+            if (owner) {
+                Text("定向邀请", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("用户名") },
+                    singleLine = true, enabled = !model.busy && !full)
+                TextButton({ model.sendInvite(username, byUsername = true) { username = "" } },
+                    enabled = !model.busy && !full && username.isNotBlank()) { Text("发送邀请") }
+            }
             InviteStatus.entries.forEach { status ->
                 val invites = todo.invites.filter { it.status == status }
                 if (invites.isNotEmpty()) {
@@ -595,11 +610,16 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                     }
                 }
             }
+            if (owner) Text("链接邀请", style = MaterialTheme.typography.titleSmall)
             if (owner && model.invitation.isNotBlank()) {
                 InviteQrImage(model.invitation, Modifier.align(Alignment.CenterHorizontally))
                 Text("邀请码", style = MaterialTheme.typography.labelMedium)
                 Text(model.invitation, style = MaterialTheme.typography.titleLarge)
                 Text("一次使用，24 小时内有效。", style = MaterialTheme.typography.bodySmall)
+                TextButton({
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("邀请码", model.invitation))
+                }) { Text("复制邀请码") }
                 TextButton({
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, model.invitation), "分享邀请码"))
@@ -620,7 +640,20 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
     val focus = remember { FocusRequester() }
     val needsLease = draft.itemId != null && draft.lease.isBlank() && !draft.pending
     val compare = model.compareWith
-    val canWrite = !needsLease && !draft.pending && compare == null
+    var revising by rememberSaveable(draft.todoId, draft.itemId, compare?.version) { mutableStateOf(false) }
+    if (compare != null && !revising && !needsLease) {
+        BackHandler { revising = true }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton({ revising = true }) { Text("返回编辑") }
+            Heading(if (draft.isTitle) "标题冲突" else "正文冲突")
+            Note((if (draft.isTitle) "最新标题\n" else "最新正文\n") + compare.text)
+            Note("本地草稿\n" + draft.text)
+            TextButton({ model.closeEditor(false) }, enabled = !model.busy) { Text("保留最新版") }
+            Button({ model.compareConfirmed(); model.save() }, enabled = !model.busy && draft.text.isNotBlank()) { Text("保存我的草稿") }
+        }
+        return
+    }
+    val canWrite = !needsLease && !draft.pending
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(back) { Text("取消") }
         Spacer(Modifier.weight(1f))
@@ -630,7 +663,8 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
             else -> "编辑事项"
         }, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
-        TextButton(model::save, enabled = !model.busy && !needsLease && compare == null && draft.text.isNotBlank()) {
+        TextButton({ if (compare != null) revising = false else model.save() },
+            enabled = !model.busy && !needsLease && draft.text.isNotBlank()) {
             Text(if (draft.pending) "重试" else "完成")
         }
     }
@@ -645,10 +679,6 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
         TextButton(model::recover, enabled = !model.busy && model.todo?.blocked != true) { Text("重新获取编辑权") }
     }
     if (draft.itemId == null && model.todo?.blocked == true) Note("其他成员正在编辑，可先写草稿，解锁后再保存。")
-    if (compare != null) {
-        Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) { Note("最新内容\n" + compare.text) }
-        TextButton(model::compareConfirmed, enabled = !needsLease) { Text("已对照，继续修改我的草稿") }
-    }
     if (draft.isTitle) {
         OutlinedTextField(draft.text, { if (it.codePointCount(0, it.length) <= 120) model.type(it) },
             Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Todo 标题") },

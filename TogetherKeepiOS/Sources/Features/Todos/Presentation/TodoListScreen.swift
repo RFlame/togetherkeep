@@ -48,7 +48,7 @@ struct TodoListScreen: View {
                                 HStack {
                                     Button {
                                         model.error = nil
-                                        model.sheet = count == 1 ? .incoming(first.id) : .inbox
+                                        model.sheet = .inbox
                                     } label: {
                                         HStack {
                                             MemberAvatar(model: model, member: first.inviter, size: 24)
@@ -156,7 +156,6 @@ struct TodoListScreen: View {
                             if let profile = model.account { ProfileScreen(model: model, profile: profile) }
                         case .members(let id): MembersScreen(model: model, id: id)
                         case .inbox: InvitationInbox(model: model)
-                        case .incoming(let id): IncomingInvitationScreen(model: model, id: id)
                         case .editor: EditorScreen(model: model).interactiveDismissDisabled()
                         case .read(let id, let itemId): ReadScreen(model: model, id: id, itemId: itemId)
                         }
@@ -371,6 +370,13 @@ private struct DetailScreen: View {
     private func detail(_ todo: Todo) -> some View {
         List {
             VStack(alignment: .leading, spacing: 14) {
+                if let notice = model.notice {
+                    Text(notice).font(.caption).foregroundStyle(.secondary)
+                        .task(id: notice) {
+                            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                            model.dismissNotice(notice)
+                        }
+                }
                 if todo.isArchived {
                     HStack {
                         Label("已归档", systemImage: "archivebox").foregroundStyle(.secondary)
@@ -378,7 +384,15 @@ private struct DetailScreen: View {
                     }.font(.subheadline)
                 }
                 CreationTime(createdAt: todo.createdAt, includesTime: true)
-                Text(todo.title).font(.title3.weight(.semibold)).foregroundStyle(TodoPalette.ink)
+                Button {
+                    Task { await model.editTitle(todo) }
+                } label: {
+                    HStack {
+                        Text(todo.title).font(.title3.weight(.semibold)).foregroundStyle(TodoPalette.ink)
+                        if todo.titleVersion != nil { Image(systemName: todo.readOnly ? "lock" : "chevron.right").font(.caption) }
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("编辑标题")
+                    .disabled(todo.titleVersion == nil || todo.readOnly || model.busy || model.syncMessage != nil)
                 HStack {
                     Text(todo.items.isEmpty ? "暂无事项" : "已完成 " + todo.progress).font(.subheadline).foregroundStyle(.secondary)
                     if !todo.items.isEmpty {
@@ -560,7 +574,7 @@ private struct TodoInput: View {
                 }
             }
             if !joining {
-                Section("协作人") {
+                 Section("邀请协作（可选）") {
                     if selected.isEmpty {
                         Text("暂不邀请，创建后可在详情邀请协作").font(.footnote).foregroundStyle(.secondary)
                     } else {
@@ -581,7 +595,7 @@ private struct TodoInput: View {
                             }
                         }
                     }
-                    NavigationLink("选择协作人") { RecentCollaboratorPicker(model: model, selected: $selected) }
+                    NavigationLink("最近协作人") { RecentCollaboratorPicker(model: model, selected: $selected) }
                 }
             }
         }
@@ -611,6 +625,7 @@ private struct MembersScreen: View {
     let model: TodoListModel
     let id: String
     @State private var removing: Member?
+    @State private var username = ""
     var body: some View {
         Form {
             if let todo = model.todo(id) {
@@ -646,7 +661,7 @@ private struct MembersScreen: View {
                                         Button("撤回邀请") { Task { await model.withdraw(entry, from: id) } }
                                             .buttonStyle(.borderless).disabled(model.busy)
                                     } else if todo.ownerId == model.account?.id {
-                                        Button("再次邀请") { Task { await model.sendInvitation(to: entry.invitee, for: todo) } }
+                                        Button("再次邀请") { Task { await model.sendInvitation(to: entry.invitee.id, for: todo) } }
                                             .buttonStyle(.borderless).disabled(model.busy || todo.members.count >= 50)
                                     }
                                 }
@@ -655,11 +670,22 @@ private struct MembersScreen: View {
                     }
                 }
                 if todo.ownerId == model.account?.id {
-                    Section("邀请协作") {
+                    Section("定向邀请") {
+                        TextField("用户名", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .disabled(model.busy || todo.members.count >= 50)
+                        Button("发送邀请") {
+                            let account = username.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task {
+                                await model.sendInvitation(to: account, byUsername: true, for: todo)
+                                if model.error == nil { username = "" }
+                            }
+                        }.disabled(model.busy || todo.members.count >= 50 || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if todo.members.count >= 50 { Text("成员已满").foregroundStyle(.secondary) }
                         NavigationLink("邀请协作人") {
                             RecentCollaboratorPicker(model: model, selected: .constant([]), todoId: id)
                         }.disabled(model.busy || todo.members.count >= 50)
+                    }
+                    Section("链接邀请") {
                         if let code = model.invitation {
                             InviteBadge(code: code).equatable()
                             Text(code).font(.title3.monospaced()).textSelection(.enabled)
@@ -702,9 +728,22 @@ private struct EditorScreen: View {
     @Bindable var model: TodoListModel
     @FocusState private var focused: Bool
     @State private var confirmExit = false
+    @State private var revising = false
     var body: some View {
         Group {
-            if let entry = model.draft, let todo = model.todo(entry.todoId) {
+            if let entry = model.draft, let latest = model.conflict, !revising {
+                Form {
+                    Section(entry.isTitle ? "最新标题" : "最新正文") { Text(latest.text).textSelection(.enabled) }
+                    Section("本地草稿") { Text(entry.text).textSelection(.enabled) }
+                    Button("保留最新版") { Task { await model.leave(keepingDraft: false) } }
+                    Button("保存我的草稿") { Task { model.acceptMerge(); await model.save() } }
+                        .disabled(entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.disabled(model.busy).scrollContentBackground(.hidden).background(paper)
+                    .navigationTitle(entry.isTitle ? "标题冲突" : "正文冲突").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("返回编辑") { revising = true }.disabled(model.busy) }
+                    }
+            } else if let entry = model.draft, let todo = model.todo(entry.todoId) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Label(todo.title, systemImage: "checklist").lineLimit(2)
@@ -712,14 +751,6 @@ private struct EditorScreen: View {
                         Text(model.lease != nil ? "已锁定 Todo" : "本地草稿")
                     }.font(.caption).foregroundStyle(.secondary)
                     Divider()
-                    if let latest = model.conflict {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(entry.isTitle ? "标题已有新版本" : "这条事项已有新版本").font(.headline)
-                            ScrollView { Text(latest.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
-                                .frame(maxHeight: 110)
-                            Button("确认按下方草稿保存") { model.acceptMerge() }.font(.subheadline.bold())
-                        }.padding(10).background(ochre.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
-                    }
                     if entry.submitted {
                         Text("正在确认上次提交，点「完成」重试。")
                             .font(.caption).foregroundStyle(.secondary)
@@ -753,8 +784,10 @@ private struct EditorScreen: View {
                         }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { Task { await model.save() } }
-                            .disabled(model.busy || model.conflict != nil || entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("完成") {
+                            if model.conflict != nil { revising = false }
+                            else { Task { await model.save() } }
+                        }.disabled(model.busy || entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 .confirmationDialog("如何处理本次编辑？", isPresented: $confirmExit) {

@@ -8,7 +8,7 @@ data class Member(val id: String, val name: String, val avatarUrl: String? = nul
 }
 enum class InviteStatus { PENDING, DECLINED, EXPIRED }
 data class SentInvite(val id: String, val invitee: Member, val status: InviteStatus)
-data class ReceivedInvite(val id: String, val title: String, val inviter: Member)
+data class ReceivedInvite(val id: String, val title: String, val inviter: Member, val todoId: String)
 data class CreatedTodo(val id: String, val invitationsSent: Int)
 data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
@@ -48,7 +48,7 @@ interface TodoRepository {
     suspend fun create(title: String, invitees: List<String>): CreatedTodo
     suspend fun recentCollaborators(): List<Member>
     suspend fun receivedInvites(): List<ReceivedInvite>
-    suspend fun sendInvite(id: String, userId: String)
+    suspend fun sendInvite(id: String, target: String, byUsername: Boolean = false)
     suspend fun withdrawInvite(id: String, inviteId: String)
     suspend fun respondToInvite(id: String, accept: Boolean)
     suspend fun archive(id: String, archived: Boolean): Boolean

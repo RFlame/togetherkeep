@@ -33,6 +33,21 @@ class InviteArchiveAPI(CollaborationFixture):
         self.assertTrue(result['error'])
         return result
 
+    def test_invite_by_login_username_after_display_name_changes(self):
+        status, _ = self.call('/me', {'name': '显示昵称'}, self.peer, method='PATCH')
+        self.assertEqual(status, 200)
+        path = self.base + 'invites'
+        self.assert_error(path, {'username': '显示昵称'}, self.owner, 400, 'invalid_invitee')
+        self.assert_error(path, {'username': '周宁', 'userId': self.peer_id}, self.owner, 400, 'bad_request')
+        self.assert_error(path, {'username': '林夏'}, self.owner, 409, 'already_member')
+        invite = self.ok(path, {'username': ' 周宁 '}, self.owner)['invite']
+        self.assertEqual(invite['invitee']['id'], self.peer_id)
+        self.assertEqual(self.send()['id'], invite['id'])
+        self.assertEqual(self.ok('/state', token=self.peer)['todos'], [])
+        self.ok('/invites/' + invite['id'] + '/accept', {}, self.peer)
+        self.assertEqual(self.snapshot(self.peer)['id'], self.todo)
+        self.assert_error(path, {'username': '林夏'}, self.peer, 403, 'forbidden')
+
     def test_targeted_lifecycle_and_permissions(self):
         other, other_id = self.register('其他用户')
         self.assert_error('/invites', None, '', 401, 'unauthorized')

@@ -189,15 +189,15 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     override suspend fun receivedInvites() = try {
         request("/invites").getJSONArray("invites").mapObjects {
             ReceivedInvite(it.getString("id"), it.getJSONObject("todo").getString("title"),
-                member(it.getJSONObject("inviter")))
+                member(it.getJSONObject("inviter")), it.getJSONObject("todo").getString("id"))
         }
     } catch (e: ApiFailure) {
         if (e.status != 404 || e.code != null) throw e
         emptyList()
     }
 
-    override suspend fun sendInvite(id: String, userId: String) {
-        request("/todos/$id/invites", json("userId" to userId))
+    override suspend fun sendInvite(id: String, target: String, byUsername: Boolean) {
+        request("/todos/$id/invites", json((if (byUsername) "username" else "userId") to target))
     }
     override suspend fun withdrawInvite(id: String, inviteId: String) {
         request("/todos/$id/invites/$inviteId/withdraw", json())

@@ -480,7 +480,16 @@ class AccountRequest:
             if todo['owner'] != self.uid:
                 raise Problem(403, '仅创建者可以发送邀请')
             self.require_member_slot(tid)
-            uid = field(body, 'userId', 128, '用户 ID', strip=False)
+            if 'username' in body:
+                if 'userId' in body:
+                    raise Problem(400, '请指定一个邀请对象')
+                username = field(body, 'username', 40, '用户名')
+                account = self.db.execute('SELECT id FROM users WHERE name=?', (username,)).fetchone()
+                if not account:
+                    raise Problem(400, '未找到此账号', 'invalid_invitee', invalidUserIds=[])
+                uid = account['id']
+            else:
+                uid = field(body, 'userId', 128, '用户 ID', strip=False)
             if self.is_member(tid, uid):
                 raise Problem(409, '对方已是成员', 'already_member')
             if not self.db.execute('SELECT 1 FROM users WHERE id=?', (uid,)).fetchone():

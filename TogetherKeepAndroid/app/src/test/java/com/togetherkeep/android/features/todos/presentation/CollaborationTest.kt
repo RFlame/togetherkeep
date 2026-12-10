@@ -134,7 +134,7 @@ class CollaborationTest {
     @Test fun acceptingAnInviteSwitchesToSharedAndDropsItFromPending() {
         val repository = Fake(
             todo(shared = false, invites = listOf(SentInvite("i1", peer, InviteStatus.PENDING))),
-            pending = listOf(ReceivedInvite("i1", "Todo", me))
+            pending = listOf(ReceivedInvite("i1", "Todo", me, "t1"))
         )
         val model = TodoListViewModel(repository)
         model.foreground()
@@ -146,6 +146,8 @@ class CollaborationTest {
 
             assertEquals(Filter.SHARED, model.filter)
             assertTrue(model.receivedInvites.isEmpty())
+            assertEquals(Page.DETAIL, model.page)
+            assertEquals("t1", model.selected)
             assertEquals(2, model.snapshot!!.todos.single().members.size)
         } finally {
             model.background()
@@ -170,7 +172,7 @@ class CollaborationTest {
         }
         override suspend fun recentCollaborators(): List<Member> = listOf(peer)
         override suspend fun receivedInvites(): List<ReceivedInvite> = pending
-        override suspend fun sendInvite(id: String, userId: String) = Unit
+        override suspend fun sendInvite(id: String, target: String, byUsername: Boolean) = Unit
         override suspend fun withdrawInvite(id: String, inviteId: String) = Unit
         override suspend fun respondToInvite(id: String, accept: Boolean) {
             pending = pending.filterNot { it.id == id }

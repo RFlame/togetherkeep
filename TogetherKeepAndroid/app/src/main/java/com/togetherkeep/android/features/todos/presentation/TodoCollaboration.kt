@@ -1,6 +1,7 @@
 package com.togetherkeep.android.features.todos.presentation
 
 import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -192,63 +193,65 @@ internal fun TodoActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
+internal fun CreateTodoScreen(model: TodoListViewModel, close: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val chosen = remember { mutableStateMapOf<String, Member>() }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var originalIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var query by rememberSaveable { mutableStateOf("") }
     val recent = model.recentCollaborators
     val dismiss = {
         if (picking) {
+            selectedIds = ArrayList(originalIds)
             picking = false
             model.dismissMessage()
         } else if (!model.busy) close()
     }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(if (picking) "选择协作人" else "新建 Todo") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (picking) {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("搜索姓名") }, singleLine = true)
-                when {
-                    recent == null && model.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    recent == null -> TextButton(model::loadRecentCollaborators) { Text("重新加载") }
-                    recent.isEmpty() -> Text("还没有协作过的人，可以先创建，再到详情邀请")
-                    else -> {
-                        val matches = recent.filter { it.displayName.contains(query.trim(), ignoreCase = true) }
-                        if (matches.isEmpty()) Text("没有找到协作人")
-                        LazyColumn(Modifier.heightIn(max = 240.dp)) {
-                            items(matches, key = { it.id }) { candidate ->
-                                val checked = candidate.id in selectedIds
-                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .toggleable(checked, role = Role.Checkbox, onValueChange = { select ->
-                                        if (select) {
-                                            chosen[candidate.id] = candidate
-                                            model.clearInvalidInvitee(candidate.id)
-                                        }
-                                        selectedIds = ArrayList(if (select) selectedIds + candidate.id else selectedIds - candidate.id)
-                                    }), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MemberAvatar(model, candidate, 28.dp)
-                                    Text(candidate.displayName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Checkbox(checked, onCheckedChange = null)
-                                }
-                            }
+    BackHandler { if (!model.busy) dismiss() }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(dismiss, enabled = !model.busy) { Text("取消") }
+        Text(if (picking) "最近协作人" else "新建 Todo", style = MaterialTheme.typography.titleMedium)
+        if (picking) TextButton({ picking = false }, enabled = !model.busy) { Text("完成 · ${selectedIds.size} 人") }
+        else TextButton({ model.create(title, selectedIds) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (picking) {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("搜索姓名") }, singleLine = true)
+            when {
+                recent == null && model.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                recent == null -> TextButton(model::loadRecentCollaborators) { Text("重新加载") }
+                recent.isEmpty() -> Text("还没有协作过的人，可以先创建，再到详情邀请")
+                else -> {
+                    val matches = recent.filter { it.displayName.contains(query.trim(), ignoreCase = true) }
+                    if (matches.isEmpty()) Text("没有找到协作人")
+                    matches.forEach { candidate ->
+                        val checked = candidate.id in selectedIds
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(checked, role = Role.Checkbox, onValueChange = { select ->
+                                if (select) chosen[candidate.id] = candidate
+                                selectedIds = ArrayList(if (select) selectedIds + candidate.id else selectedIds - candidate.id)
+                            }), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MemberAvatar(model, candidate, 28.dp)
+                            Text(candidate.displayName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Checkbox(checked, onCheckedChange = null)
                         }
                     }
                 }
-            } else {
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Todo 标题") },
-                    singleLine = true, enabled = !model.busy)
-                Text("协作人", style = MaterialTheme.typography.titleSmall)
-                if (selectedIds.isEmpty()) Text("暂不邀请，创建后可在详情邀请协作")
-                TextButton({
-                    query = ""
-                    picking = true
-                    model.loadRecentCollaborators()
-                }, enabled = !model.busy) { Text("选择协作人") }
             }
-            if (selectedIds.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.heightIn(max = 108.dp).verticalScroll(rememberScrollState())) {
+        } else {
+            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Todo 标题") },
+                placeholder = { Text("例如：周末采购") }, singleLine = true, enabled = !model.busy)
+            Text("邀请协作（可选）", style = MaterialTheme.typography.titleSmall)
+            if (selectedIds.isEmpty()) Text("暂不邀请，创建后可在详情邀请协作")
+            TextButton({
+                query = ""
+                originalIds = ArrayList(selectedIds)
+                picking = true
+                model.loadRecentCollaborators()
+            }, enabled = !model.busy) { Text("最近协作人") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 selectedIds.forEach { id ->
                     val person = chosen[id] ?: recent?.firstOrNull { it.id == id }
                     val label = person?.displayName ?: "协作人"
@@ -265,54 +268,30 @@ internal fun CreateTodoDialog(model: TodoListViewModel, close: () -> Unit) {
                         trailingIcon = { Text("×", Modifier.clearAndSetSemantics { contentDescription = "移除 $label" }) })
                 }
             }
-            if (model.message.isNotEmpty()) Text(model.message, color = MaterialTheme.colorScheme.error)
         }
-    }, confirmButton = {
-        if (picking) TextButton(dismiss) { Text("完成 · ${selectedIds.size} 人") }
-        else TextButton({ model.create(title, selectedIds) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
-    }, dismissButton = {
-        if (!picking) TextButton(dismiss, enabled = !model.busy) { Text("取消") }
-    })
+    }
 }
 
 @Composable
-internal fun ReceivedInvitesDialog(model: TodoListViewModel, initialInviteId: String? = null, close: () -> Unit) {
-    var selectedId by rememberSaveable(initialInviteId) { mutableStateOf(initialInviteId) }
-    val selected = model.receivedInvites.find { it.id == selectedId }
-    val back = {
-        if (!model.busy) {
-            model.dismissMessage()
-            if (selectedId == null) close() else selectedId = null
+internal fun InvitationsScreen(model: TodoListViewModel, close: () -> Unit) {
+    BackHandler { if (!model.busy) close() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(close, enabled = !model.busy) { Text("‹ 面板") }
+        Text("协作邀请", style = MaterialTheme.typography.titleMedium)
+    }
+    if (model.receivedInvites.isEmpty()) Text("暂无协作邀请")
+    LazyColumn {
+        items(model.receivedInvites, key = { it.id }) { invitation ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MemberAvatar(model, invitation.inviter, 28.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(invitation.title)
+                    Text("${invitation.inviter.displayName} 邀请你协作", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton({ model.respondToInvite(invitation.id, false) {} }, enabled = !model.busy) { Text("拒绝") }
+                Button({ model.respondToInvite(invitation.id, true, close) }, enabled = !model.busy) { Text("接受") }
+            }
         }
     }
-    AlertDialog(onDismissRequest = back, title = { Text(if (selected == null) "协作邀请" else selected.title) },
-        text = {
-            Column {
-                when {
-                    selected != null -> Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MemberAvatar(model, selected.inviter, 28.dp)
-                        Text("${selected.inviter.displayName}邀请你协作")
-                    }
-                    model.receivedInvites.isEmpty() -> Text("暂无协作邀请")
-                    else -> LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                        items(model.receivedInvites, key = { it.id }) { invite ->
-                            TextButton({ selectedId = invite.id }) {
-                                Text("${invite.inviter.displayName}邀请你协作「${invite.title}」")
-                            }
-                        }
-                    }
-                }
-                if (model.message.isNotEmpty()) Text(model.message, color = MaterialTheme.colorScheme.error)
-            }
-        }, confirmButton = {
-            if (selected == null) TextButton(close, enabled = !model.busy) { Text("完成") }
-            else TextButton({ model.respondToInvite(selected.id, accept = true, handled = close) },
-                enabled = !model.busy) { Text("接受") }
-        }, dismissButton = {
-            if (selected != null) {
-                TextButton({ model.respondToInvite(selected.id, accept = false) { selectedId = null } },
-                    enabled = !model.busy) { Text("拒绝") }
-            }
-        })
 }
