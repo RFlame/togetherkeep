@@ -1,0 +1,18 @@
+# sealos-net: package mirrors (generated from .sealos/Dockerfile.service); do not edit
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# The service uses only the Python standard library (http.server + sqlite3),
+# so there are no dependencies to install.
+COPY server.py /app/server.py
+
+# SQLite file lives here and is mounted as a persistent volume by the template.
+RUN mkdir -p /app/data
+VOLUME ["/app/data"]
+
+ENV PYTHONUNBUFFERED=1
+
+EXPOSE 8787
+
+CMD ["python3", "server.py", "--host", "0.0.0.0", "--port", "8787", "--db", "/app/data/togetherkeep.sqlite3"]

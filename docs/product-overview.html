@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TogetherKeep · 产品需求总览</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #fbf9f3);
+    color: var(--foreground, #26231d);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .tk { --tk-gold: light-dark(#765014, #f5cc77); --tk-green: light-dark(#2f6b46, #a9d3b6); --tk-amber: light-dark(#8a5a12, #f0d29a); --tk-red: light-dark(#9a3a2f, #f0b2a8); --tk-line: var(--border, #e7e1d3); --tk-muted: var(--muted-foreground, #6e685c); --tk-soft: var(--muted, #f4f0e6); }
+  .tk * { box-sizing: border-box; }
+  .hero { padding: 22px 20px 18px; border-bottom: 1px solid var(--tk-line); background: linear-gradient(180deg, light-dark(#fffdf7, #1f1e1a), transparent); }
+  .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; letter-spacing: .02em; font-size: 15px; }
+  .brand svg { width: 20px; height: 20px; color: var(--tk-gold); }
+  .brand small { font-weight: 500; color: var(--tk-muted); font-size: 12px; letter-spacing: 0; }
+  .stamp { font-size: 12px; color: var(--tk-muted); font-variant-numeric: tabular-nums; }
+  .hero h1 { margin: 14px 0 6px; font-size: 25px; line-height: 1.28; letter-spacing: -.01em; font-weight: 780; }
+  .hero h1 em { font-style: normal; color: var(--tk-gold); }
+  .lede { margin: 0; max-width: 60em; color: var(--tk-muted); font-size: 13.5px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+  .fact { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--tk-line); border-radius: 999px; font-size: 12px; color: var(--tk-muted); background: var(--card, #fffefa); }
+  .fact b { color: var(--foreground); font-weight: 650; }
+
+  section { padding: 22px 20px 6px; }
+  section + section { border-top: 1px solid var(--tk-line); margin-top: 18px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  h2 { margin: 0; font-size: 17px; letter-spacing: -.005em; font-weight: 750; display: flex; align-items: baseline; gap: 8px; }
+  h2 .no { font-size: 11px; font-weight: 650; color: var(--tk-gold); border: 1px solid color-mix(in srgb, var(--tk-gold) 45%, transparent); border-radius: 5px; padding: 0 5px; letter-spacing: .04em; }
+  .sec-note { font-size: 12px; color: var(--tk-muted); }
+  h3 { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--foreground); display: flex; align-items: center; gap: 7px; }
+  h3 .count { font-size: 11px; font-weight: 600; color: var(--tk-muted); background: var(--tk-soft); border-radius: 999px; padding: 0 7px; }
+  .legend { display: inline-flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: var(--tk-muted); }
+  .legend i { font-style: normal; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 4px; }
+  .stat { border: 1px solid var(--tk-line); border-radius: var(--radius, 14px); padding: 11px 13px; background: var(--card, #fffefa); }
+  .stat b { display: block; font-size: 21px; line-height: 1.2; font-weight: 780; letter-spacing: -.01em; }
+  .stat span { font-size: 11.5px; color: var(--tk-muted); }
+
+  .rows { border: 1px solid var(--tk-line); border-radius: var(--radius, 14px); overflow: hidden; background: var(--card, #fffefa); }
+  .row { display: grid; grid-template-columns: 34px minmax(96px, .9fr) minmax(0, 2.6fr) 78px; gap: 10px; align-items: start; padding: 8px 12px; border-top: 1px solid var(--tk-line); }
+  .row:first-child { border-top: 0; }
+  .row.head { background: var(--tk-soft); font-size: 11px; color: var(--tk-muted); font-weight: 650; letter-spacing: .04em; padding-block: 6px; }
+  .row .id { font-size: 11px; font-weight: 650; color: var(--tk-muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .row .name { font-weight: 650; font-size: 13px; }
+  .row .rule { font-size: 12.5px; color: var(--tk-muted); }
+  .row .rule b { color: var(--foreground); font-weight: 600; }
+  .chip { justify-self: start; font-size: 11px; line-height: 1.7; padding: 0 7px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  .chip.ok { color: var(--tk-green); background: light-dark(#e9f2ec, #22392b); border-color: light-dark(#cfe2d6, #35523f); }
+  .chip.warn { color: var(--tk-amber); background: light-dark(#fbf1dd, #3a2e1a); border-color: light-dark(#eddcba, #5a4726); }
+  .chip.doc { color: var(--tk-muted); background: var(--tk-soft); border-color: var(--tk-line); }
+
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 4px; }
+  .step { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--tk-line); border-radius: 999px; padding: 5px 11px 5px 7px; font-size: 12.5px; background: var(--card, #fffefa); }
+  .step i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; color: var(--tk-gold); background: light-dark(#f6ead0, #3d311d); }
+  .arrow { color: var(--tk-muted); font-size: 12px; }
+  .flow-note { font-size: 12px; color: var(--tk-muted); }
+
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+  .panel { border: 1px solid var(--tk-line); border-radius: var(--radius, 14px); background: var(--card, #fffefa); padding: 13px 14px; }
+  .panel h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .panel h4 span { font-size: 11px; font-weight: 500; color: var(--tk-muted); }
+  ol.tight, ul.tight { margin: 0; padding-left: 1.25em; }
+  ol.tight li, ul.tight li { margin: 5px 0; font-size: 12.5px; }
+  ol.tight li b, ul.tight li b { font-weight: 650; }
+  .muted { color: var(--tk-muted); }
+
+  .matrix { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .matrix th { text-align: left; font-size: 11px; font-weight: 650; color: var(--tk-muted); padding: 5px 8px; background: var(--tk-soft); }
+  .matrix td { padding: 7px 8px; border-top: 1px solid var(--tk-line); vertical-align: top; }
+  .matrix td:first-child { font-weight: 650; white-space: nowrap; }
+  .gap { color: var(--tk-red); }
+
+  .proto { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+  .shot { border: 1px solid var(--tk-line); border-radius: var(--radius, 14px); overflow: hidden; background: var(--tk-soft); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption { font-size: 11px; color: var(--tk-muted); padding: 7px 10px 8px; }
+  .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
+  .screen { border-left: 2px solid var(--tk-gold); padding: 2px 0 2px 11px; }
+  .screen b { display: block; font-size: 12.5px; }
+  .screen p { margin: 1px 0 0; font-size: 12px; color: var(--tk-muted); }
+  .screen p b { display: inline; font-size: inherit; color: var(--foreground); }
+  .proto-link { margin-top: 12px; font-size: 12px; color: var(--tk-muted); }
+  .proto-link code { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11.5px; background: var(--tk-soft); border: 1px solid var(--tk-line); border-radius: 5px; padding: 1px 5px; }
+
+  .delta { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .delta .panel ul.tight li { padding-left: 2px; }
+
+  .gaps li { margin: 9px 0; }
+  .sev { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 0 5px; margin-right: 5px; color: var(--tk-red); background: light-dark(#fbe9e6, #3a2320); border: 1px solid light-dark(#f0cfc9, #5b3731); }
+  .sev.mid { color: var(--tk-amber); background: light-dark(#fbf1dd, #3a2e1a); border-color: light-dark(#eddcba, #5a4726); }
+  .sev.low { color: var(--tk-muted); background: var(--tk-soft); border-color: var(--tk-line); }
+
+  .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; }
+  .doc { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--tk-line); border-radius: 10px; padding: 9px 11px; background: var(--card, #fffefa); }
+  .doc .ico { flex: none; width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--tk-gold); background: light-dark(#f6ead0, #3d311d); }
+  .doc b { display: block; font-size: 12.5px; font-weight: 650; }
+  .doc code { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; color: var(--tk-muted); }
+
+  footer { padding: 18px 20px 24px; border-top: 1px solid var(--tk-line); margin-top: 20px; color: var(--tk-muted); font-size: 11.5px; }
+
+  @media (max-width: 720px) {
+    .row { grid-template-columns: 28px minmax(0, 1fr) 72px; }
+    .row .rule { grid-column: 2 / 3; }
+    .row.head span:nth-child(3) { display: none; }
+    .proto { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="tk">
+
+  <header class="hero">
+    <div class="hero-top">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5"/><path d="M9 2.8v2.4M15 2.8v2.4"/></svg>
+        TogetherKeep <small>产品需求总览</small>
+      </div>
+      <div class="stamp">整理于 2026-12-10 · 对应 PRD v1.2 / 设计稿 v1.3 · 基于仓库文档 / 契约 / 合并记录</div>
+    </div>
+    <h1>三端协作 Todo：<em>一张页面</em>看清需求清单与原型</h1>
+    <p class="lede">一张 Todo 下有多条可换行的事项，支持卡片或列表浏览、直接勾选、邀请协作，以及对整张 Todo 的独占编辑。Android、iOS、HarmonyOS 共用同一服务与数据。</p>
+    <div class="facts">
+      <span class="fact"><b>3</b> 个原生客户端</span>
+      <span class="fact"><b>1</b> 套 HTTP 服务</span>
+      <span class="fact"><b>v1.2</b> 需求文档</span>
+      <span class="fact">编辑锁 + 幂等提交</span>
+      <span class="fact">个人 / 协作清单</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><b>35</b><span>需求条目 · 7 个模块</span></div>
+      <div class="stat"><b>12</b><span>端到端核心验收</span></div>
+      <div class="stat"><b>3</b><span>平台共用数据</span></div>
+      <div class="stat"><b>8</b><span>屏三端通用设计稿</span></div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <div class="sec-head">
+      <h2><span class="no">01</span>需求清单</h2>
+      <div class="legend"><i>状态：</i><span class="chip ok">已交付</span><span class="chip warn">待设备验收</span><span class="chip doc">文档待补</span></div>
+    </div>
+
+    <h3>账号与资料 <span class="count">3 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">01</span><span class="name">注册与登录</span><span class="rule">用户名 1–40 字符、密码 6–128；令牌 30 天有效，退出即撤销本次会话及其编辑锁。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">02</span><span class="name">个人资料</span><span class="rule">昵称、头像、性别可查看与修改；成员列表与最近协作人展示头像。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">03</span><span class="name">最近协作用户</span><span class="rule">按最近共同清单倒序，去重、排除本人，最多 20 人，用于创建与邀请时快速选择。</span><span class="chip ok">已交付</span></div>
+    </div>
+
+    <h3>Todo 清单 <span class="count">9 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">04</span><span class="name">新建清单</span><span class="rule">输入标题即可创建，<b>requestId 幂等</b>；创建后默认仅创建者可见。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">05</span><span class="name">面板展示</span><span class="rule">首次用卡片，可切换列表并记住偏好；两种模式共享 <b>全部 / 个人 / 协作</b> 筛选。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">06</span><span class="name">卡片预览</span><span class="rule">标题、个人/协作标识、整体进度、按保存顺序的前 3 条事项；点圆圈直接勾选，位置稳定；点标题或「查看全部」进详情。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">07</span><span class="name">详情页</span><span class="rule">标题、成员入口、完成进度、全部事项与底部添加入口。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">08</span><span class="name">完成进度</span><span class="rule">已勾选数 ÷ 事项总数；空清单显示「暂无事项」，勾选与撤销实时反映在面板、详情与在线成员。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">09</span><span class="name">标题协作</span><span class="rule">获锁后编辑标题，以 <b>titleVersion</b> 校验并发，成功保存释放锁。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">10</span><span class="name">创建者删除</span><span class="rule">仅创建者可删；幂等；事务内清理事项、成员、邀请与租约。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">11</span><span class="name">归档</span><span class="rule">按账号归档 / 取消归档，列表分 tab；归档不裁剪成员与邀请，勾选、编辑、删除权限不变。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">12</span><span class="name">时间与排序</span><span class="rule">显示创建时间（本地时区）；已完成清单与事项后置，顺序稳定不跳行。</span><span class="chip ok">已交付</span></div>
+    </div>
+
+    <h3>事项 <span class="count">6 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">13</span><span class="name">新增事项</span><span class="rule">多行正文，换行属于同一事项，首行作为清单摘要；<b>空白内容不可提交</b>；成功后追加到末尾。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">14</span><span class="name">勾选 / 撤销</span><span class="rule">点左侧圆圈切换，发送<b>明确的目标布尔值</b>；卡片与详情复用同一份状态。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">15</span><span class="name">编辑事项</span><span class="rule">先申请整张清单锁，回显完整正文并保留勾选状态；「完成」保存解锁，「取消」放弃并解锁。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">16</span><span class="name">删除事项</span><span class="rule">仅创建者可删；其他会话持锁期间暂停删除。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">17</span><span class="name">本地草稿</span><span class="rule">他人持锁或网络故障时仍可写新增草稿，提交失败保留文字，成功后清理。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">18</span><span class="name">失锁处理</span><span class="rule">重新获锁并核对正文版本；若有变更，同时展示最新内容与草稿，由用户确认处理。</span><span class="chip ok">已交付</span></div>
+    </div>
+
+    <h3>协作与邀请 <span class="count">6 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">19</span><span class="name">链接邀请</span><span class="rule">创建者生成 16 位十六进制邀请码与二维码；<b>24 小时有效</b>，一位新成员加入后即失效。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">20</span><span class="name">扫码 / 手动加入</span><span class="rule">识别 <b>togetherkeep://invite/&lt;code&gt;</b> 后回填，点「确认加入」才入会；相机不可用可手输，扫到无关二维码可重试。</span><span class="chip warn">已交付 · 真机待验</span></div>
+      <div class="row"><span class="id">21</span><span class="name">成员管理</span><span class="rule">创建者查看与移除成员，移除后服务端立即收回权限。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">22</span><span class="name">定向邀请</span><span class="rule">创建清单时最多邀请 50 人，或在成员页单人邀请；可撤回；重复发送刷新同一条。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">23</span><span class="name">邀请处理</span><span class="rule">被邀请人可接受 / 拒绝；待确认 24 小时；拒绝记录保留，之后可再次邀请。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">24</span><span class="name">成员上限</span><span class="rule">每张清单 <b>50 人（含创建者）</b>，待确认邀请不占名额；满员拒绝邀请与接受。</span><span class="chip ok">已交付</span></div>
+    </div>
+
+    <h3>同步与安全 <span class="count">5 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">25</span><span class="name">编辑锁</span><span class="rule">整张清单独占；60 秒有效，前台约 20 秒续期；退出主动释放，掉线或退出应用靠到期回收。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">26</span><span class="name">同步节奏</span><span class="rule">前台约每 2 秒拉取已提交数据与锁状态；成功写入后主动刷新。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">27</span><span class="name">幂等提交</span><span class="rule">新增、编辑、删除携带操作 ID；服务端已保存而响应丢失时，同 ID 重试只确认一次。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">28</span><span class="name">权限隔离</span><span class="rule">未受邀看不到对方清单；成员被移除后，即使设备留着旧页面或旧租约，写入也被拒绝。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">29</span><span class="name">多设备</span><span class="rule">同账号在不同设备拥有独立会话，同一张清单仍只批准一个编辑会话。</span><span class="chip ok">已交付</span></div>
+    </div>
+
+    <h3>体验细节（v1.1） <span class="count">3 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">30</span><span class="name">邀请入口</span><span class="rule">面板邀请入口增加提示条；邀请被拒绝后支持再次邀请。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">31</span><span class="name">计数显示</span><span class="rule">详情入口显示「成员 · N」；创建选择器显示「完成 · N 人」并随勾选实时更新。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">32</span><span class="name">无障碍与头像</span><span class="rule">卡片与列表暴露「长按打开菜单」提示；协作者头像按设计稿 v1.3 改为叠放（2px 纸色描边、叠压约 30%），三端实现待对齐。</span><span class="chip warn">实现待对齐</span></div>
+    </div>
+
+    <h3>交付与验证 <span class="count">3 项</span></h3>
+    <div class="rows">
+      <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
+      <div class="row"><span class="id">33</span><span class="name">核心验收</span><span class="rule">12 条端到端场景，覆盖单人、双人、定向邀请、归档、断网、重复提交与权限撤销。</span><span class="chip ok">已验收</span></div>
+      <div class="row"><span class="id">34</span><span class="name">三端构建</span><span class="rule">Android APK、iOS 模拟器与 Swift 测试、HarmonyOS HAP 构建；CI 按改动影响面选择检查。</span><span class="chip warn">部分待验</span></div>
+      <div class="row"><span class="id">35</span><span class="name">服务回归</span><span class="rule">5 项 HTTP 集成测试 + 3 项生成器回归通过。</span><span class="chip ok">已验收</span></div>
+    </div>
+  </section>
+
+  <section id="journey">
+    <div class="sec-head">
+      <h2><span class="no">02</span>用户主流程</h2>
+      <span class="sec-note">从空面板到多人协作，再回到个人归档</span>
+    </div>
+    <div class="flow">
+      <span class="step"><i>1</i>注册 / 登录</span><span class="arrow">→</span>
+      <span class="step"><i>2</i>新建清单</span><span class="arrow">→</span>
+      <span class="step"><i>3</i>添加事项</span><span class="arrow">→</span>
+      <span class="step"><i>4</i>邀请成员</span><span class="arrow">→</span>
+      <span class="step"><i>5</i>共同勾选与编辑</span><span class="arrow">→</span>
+      <span class="step"><i>6</i>归档 / 删除</span>
+    </div>
+    <p class="flow-note">首次注册为空面板；协作状态由登录账户与真实服务数据驱动，设计稿中的「周末采购」是演示数据。</p>
+  </section>
+
+  <section id="acceptance">
+    <div class="sec-head">
+      <h2><span class="no">03</span>核心验收与验证</h2>
+      <span class="sec-note">以服务正常、网络畅通、两端均在前台为前提</span>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h4>12 条核心验收场景 <span>docs/PRD.md v1.2</span></h4>
+        <ol class="tight">
+          <li><b>多行正文</b>只生成一条事项，重开后能读到两行内容。</li>
+          <li><b>4 项清单</b>卡片预览前 3、详情显示全部；勾选后切换列表再切回，进度一致。</li>
+          <li><b>权限</b>未受邀看不到对方个人清单；输入有效邀请码后双方看到同一张清单。</li>
+          <li><b>抢锁</b>两端同时编辑，只有一个会话成功，另一端显示编辑者；保存或取消后可接手。</li>
+          <li><b>断网冲突</b>草稿期间锁到期、对方修改同一事项；恢复网络后能查看并处理草稿与最新正文。</li>
+          <li><b>幂等与撤权</b>同一新增重复提交只有一条；成员被移除后写入被拒。</li>
+          <li><b>跨端扫码</b>识别后加入页回填邀请码，点「确认加入」清单才出现；失效邀请被拒。</li>
+          <li><b>定向邀请</b>创建时选 2 位最近协作人；被邀请人只见标题与邀请人，接受后看到事项。</li>
+          <li><b>拒绝与撤回</b>拒绝后创建者看到「已拒绝」并可再邀；撤回后双方列表消失；过期不可接受。</li>
+          <li><b>归档</b>仅本人归档分类出现；详情显示「已归档」；取消归档回到来源分类，他人不受影响。</li>
+          <li><b>标题与删除</b>成员改标题版本递增；非创建者无删除入口；持锁期间删除暂停。</li>
+          <li><b>资料与头像</b>昵称头像性别同步到成员与最近协作人；加载失败显示取色首字。</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h4>验证矩阵 <span>2026-12-07 记录 + v1.0 / v1.1 增量</span></h4>
+        <table class="matrix">
+          <thead><tr><th>范围</th><th>结果</th><th>缺口</th></tr></thead>
+          <tbody>
+            <tr><td>共享服务</td><td>5 项 HTTP 集成 + 3 项生成器回归通过；邀请、抢锁、撤权、租约、幂等、持久化覆盖。</td><td>—</td></tr>
+            <tr><td>邀请二维码</td><td>Android / iOS 生成图经 Vision 与 ZXing 识别，均还原邀请码；权限拒绝、取消流程通过。</td><td class="gap">虚拟相机无图，扫码→加入真机待验；鸿蒙仅格式与回调模拟</td></tr>
+            <tr><td>Android</td><td>Debug APK 构建；API 28 模拟器跑通登录、切换、勾选、只读、编辑；v1.0 瀑布流、长按菜单、归档与标题/删除入口验证。</td><td>—</td></tr>
+            <tr><td>iOS</td><td>模拟器构建成功；14 项双账号联调；v1.0 邀请、归档、长按菜单与 UI v1.1 计数/无障碍通过界面测试。</td><td class="gap">CoreSimulator 冷启动问题，设备界面待补</td></tr>
+            <tr><td>HarmonyOS</td><td>ArkUI 编译、未签名 HAP；业务模型覆盖邀请、锁、草稿、重试、冲突；HUAWEI 模拟器验证归档取消回来源分类。</td><td class="gap">设备主流程待补；CI 无 SDK，显示「未运行」</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="prototype">
+    <div class="sec-head">
+      <h2><span class="no">04</span>需求原型设计</h2>
+      <span class="sec-note">三端通用设计稿 v1.3 · 8 屏可交互 · 逐屏规格</span>
+    </div>
+    <div class="proto">
+      <figure class="shot" style="margin:0">
+        <img src="../design/assets/todo-screens.png" alt="TogetherKeep 三端通用设计稿 v1.2：面板、详情、编辑、协作、加入与扫码等 8 屏">
+        <figcaption>三端通用设计稿 v1.2：8 屏覆盖面板、详情、编辑、协作只读、协作成员、加入协作、扫码与长按菜单</figcaption>
+      </figure>
+      <div class="screens">
+        <div class="screen"><b>① Todo 面板</b><p>大标题、创建入口、个人/协作筛选、卡片与列表切换。卡片标题进详情，圆圈直接勾选；超过 3 项显示「查看全部」。</p></div>
+        <div class="screen"><b>② Todo 详情</b><p>标题、成员入口、完成进度、事项正文与底部添加入口。勾选区与正文区分开：前者切换状态，后者进入编辑或只读查看。</p></div>
+        <div class="screen"><b>③ 添加与编辑</b><p>顶部「取消 / 完成」，清单名与多行纯文本编辑区。新增可直接书写并保留草稿；编辑已有内容先获锁；失败保留原文与重试入口。</p></div>
+        <div class="screen"><b>④ 协作只读</b><p>显示编辑者姓名、锁图标、只读提示与最近已保存内容；保留浏览和写新增草稿入口，锁释放后恢复写入。</p></div>
+        <div class="screen"><b>⑤ 协作成员</b><p>「成员 · N」、创建者标记与成员列表；展示邀请二维码与同一份文字邀请码，可撤回邀请、移除成员，上限 50 人。</p></div>
+        <div class="screen"><b>⑥ 加入协作</b><p>扫码入口与手动输入；识别后回填邀请码，点「确认加入」才提交；相机不可用可手输，无关二维码可重扫。</p></div>
+        <div class="screen"><b>⑦ 扫码</b><p>相机权限申请、取景与识别反馈；识别 togetherkeep://invite/&lt;code&gt; 后跳回加入页回填。</p></div>
+        <div class="screen"><b>⑧ 长按菜单</b><p>卡片或列表行长按弹出协作 / 归档 / 删除；非创建者无删除，删除二次确认，取消或点遮罩不修改。</p></div>
+      </div>
+    </div>
+    <p class="proto-link">可交互设计稿：<a href="../design/todo-ui-design.html">design/todo-ui-design.html</a>（三端通用 v1.3，含 8 屏与逐屏规格）· 在「周末采购」勾选看进度更新；编辑页点「完成」解除只读；长按卡片打开菜单。<br>
+    覆盖说明：8 屏之外，<b>个人资料、定向邀请列表、归档分类</b> 目前并入账户菜单、加入页与详情/长按菜单，无独立屏；规则见 PRD v1.2。</p>
+  </section>
+
+  <section id="deltas">
+    <div class="sec-head">
+      <h2><span class="no">05</span>近期交付增量</h2>
+      <span class="sec-note">文档之外，已随 v1.0 / v1.1 合并的能力</span>
+    </div>
+    <div class="delta">
+      <div class="panel">
+        <h4>v1.0 · 协作与归档 <span>PR #19–#24</span></h4>
+        <ul class="tight">
+          <li>定向邀请：创建时批量邀请、成员页单人邀请、撤回、接受 / 拒绝</li>
+          <li>邀请列表、最近协作用户、成员头像</li>
+          <li>按账号归档 / 取消归档，列表分 tab</li>
+          <li>标题协作编辑、创建者删除清单与事项</li>
+          <li>创建时间显示、已完成清单与事项后置、面板瀑布流</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4>v1.1 · 体验修整 <span>界面走查</span></h4>
+        <ul class="tight">
+          <li>面板邀请入口提示条、拒绝后可再次邀请</li>
+          <li>创建选择器「完成 · N 人」实时计数；详情入口「成员 · N」</li>
+          <li>卡片 / 列表长按菜单的无障碍提示</li>
+          <li>协作者头像并排展示、窄屏优先收起</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4>v1.2 · 文档与设计同步 <span>本次</span></h4>
+        <ul class="tight">
+          <li>PRD 升级 v1.2：补录 8 项已交付能力，核心验收扩至 12 条</li>
+          <li>设计稿统一为三端通用 v1.3（头像叠放），覆盖 8 屏与逐屏规格</li>
+          <li>本汇总页同步更新，落到 docs/product-overview.html</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="gaps">
+    <div class="sec-head">
+      <h2><span class="no">06</span>风险与下一步</h2>
+      <span class="sec-note">需求文档与已验证范围之间的偏差</span>
+    </div>
+    <div class="panel">
+      <p class="flow-note">需求文档已升级 v1.2；设计稿由 UI-交互设计师统一为三端通用 8 屏。以下为仍需跟进的事项。</p>
+      <ul class="tight gaps">
+        <li><span class="sev mid">中</span><b>原型仍有空白。</b>8 屏之外，个人资料、定向邀请列表、归档分类没有独立设计稿；规则已在 PRD 与交互规范中，评审与验收时可对照。</li>
+        <li><span class="sev mid">中</span><b>头像叠放待落地。</b>设计稿 v1.3 改为叠放，iOS / 鸿蒙实现仍为并排，Android 按稿对齐中；需在下一版排期与验收。</li>
+        <li><span class="sev mid">中</span><b>设备级验收未闭环。</b>真机扫码→加入、iOS 设备界面、鸿蒙设备主流程待补；鸿蒙 HAP 不在 GitHub 托管 CI 构建。</li>
+        <li><span class="sev low">低</span><b>旧数据兼容需在验收中确认。</b>升级前事项没有创建者记录，单独删除会被拒绝；旧记录缺时间时显示「创建时间未知」。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="docs">
+    <div class="sec-head">
+      <h2><span class="no">07</span>文档索引</h2>
+      <span class="sec-note">均在 togetherkeep 仓库内</span>
+    </div>
+    <div class="docs">
+      <div class="doc"><span class="ico">P</span><div><b>产品需求与 12 条验收（v1.2）</b><code>docs/PRD.md</code></div></div>
+      <div class="doc"><span class="ico">D</span><div><b>三端界面与交互设计</b><code>docs/DESIGN.md</code></div></div>
+      <div class="doc"><span class="ico">A</span><div><b>三端架构与同步</b><code>docs/ARCHITECTURE.md</code></div></div>
+      <div class="doc"><span class="ico">C</span><div><b>v1.0 定向邀请与归档契约</b><code>contracts/collab-invite-archive-v1.md</code></div></div>
+      <div class="doc"><span class="ico">S</span><div><b>服务接口与错误码</b><code>service/README.md</code></div></div>
+      <div class="doc"><span class="ico">V</span><div><b>三端通用 UI 设计稿 v1.3（8 屏）</b><code>design/todo-ui-design.html</code></div></div>
+    </div>
+  </section>
+
+  <footer>
+    TogetherKeep 产品需求总览 · 由产品经理整理，依据 docs/PRD.md、docs/DESIGN.md、共享契约与已合并 PR 记录；实现细节以代码与契约为准。
+  </footer>
+</div>
+</body>
+</html>
