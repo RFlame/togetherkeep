@@ -37,6 +37,7 @@ final class TodoListModel {
     private var refreshSerial = 0
     private var lastAppliedRefresh = 0
     private var sessionGeneration = 0
+    private var pendingCheck: (todo: String, item: String, done: Bool)?
     private var invitationRevision = 0
     private var inbox: [IncomingInvitation] = []
     var incomingInvitations: [IncomingInvitation] { inbox.filter { !$0.isExpired } }
@@ -60,11 +61,19 @@ final class TodoListModel {
     }
 
     var visibleTodos: [Todo] {
-        todos.filter { filter.includes($0) }
+        todos.filter { filter.includes($0) }.map(applyingPendingCheck)
             .withCompletedLast(where: \.isComplete)
     }
 
-    func todo(_ id: String) -> Todo? { todos.first { $0.id == id } }
+    func todo(_ id: String) -> Todo? { todos.first { $0.id == id }.map(applyingPendingCheck) }
+
+    private func applyingPendingCheck(_ todo: Todo) -> Todo {
+        guard let check = pendingCheck, todo.id == check.todo,
+              let index = todo.items.firstIndex(where: { $0.id == check.item }) else { return todo }
+        var visible = todo
+        visible.items[index].done = check.done
+        return visible
+    }
     var draft: Draft? {
         guard case .editor(let key) = sheet else { return nil }
         return draftMap[key]
@@ -107,6 +116,7 @@ final class TodoListModel {
 
     func signOut() {
         sessionGeneration += 1
+        pendingCheck = nil
         repository.signOut()
         account = nil
         todos = []
@@ -183,6 +193,10 @@ final class TodoListModel {
             account = profile
             sheet = .profile
         }
+    }
+
+    func memberProfile(_ id: String) async throws -> Member {
+        try await repository.memberProfile(id)
     }
 
     func saveProfile(original: Member, name: String, avatar: String?, gender: String?) async {
@@ -354,7 +368,8 @@ final class TodoListModel {
 
     func delete(_ todo: Todo, item: TodoItem?) async {
         await perform(collaboration: item == nil) {
-            guard canDelete(item == nil ? todo.ownerId : item?.creatorId) else { return }
+            guard let current = self.todo(todo.id), !current.readOnly,
+                  canDelete(item == nil ? current.ownerId : item?.creatorId) else { return }
             do { try await repository.delete(todo.id, item: item?.id) }
             catch { if item != nil { await refresh() }; throw error }
             lastAppliedRefresh = refreshSerial
@@ -376,9 +391,24 @@ final class TodoListModel {
 
     func toggle(_ todo: Todo, _ item: TodoItem) async {
         await perform {
-            guard !todo.readOnly else { return }
-            do { try await repository.check(todo.id, item: item.id, done: !item.done) }
-            catch { await refresh(); throw error }
+            guard let current = self.todo(todo.id), !current.readOnly,
+                  let original = current.items.first(where: { $0.id == item.id }) else { return }
+            let generation = sessionGeneration
+            pendingCheck = (todo.id, item.id, !original.done)
+            do { try await repository.check(todo.id, item: item.id, done: !original.done) }
+            catch {
+                guard generation == sessionGeneration else { return }
+                pendingCheck = nil
+                await refresh()
+                throw error
+            }
+            guard generation == sessionGeneration else { return }
+            lastAppliedRefresh = refreshSerial
+            if let index = todos.firstIndex(where: { $0.id == todo.id }) {
+                todos[index] = applyingPendingCheck(todos[index])
+                repository.cache(todos)
+            }
+            pendingCheck = nil
             await refresh()
         }
     }

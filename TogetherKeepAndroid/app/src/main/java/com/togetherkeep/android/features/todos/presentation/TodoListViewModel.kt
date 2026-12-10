@@ -235,7 +235,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     }
     fun openProfile() = action(false) {
         profile = repository.profile()
-        profileDraft = null
+        profileDraft = profile
         offline = false
         page = Page.PROFILE
     }
@@ -259,10 +259,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         if (busy) return
         memberProfile = null
         memberProfileId = null
-        if (todo == null) board() else show(selected)
-    }
-    fun editProfile() {
-        if (!busy) profileDraft = profile
+        if (todo == null) board() else show(selected, members = true)
     }
     fun changeProfile(draft: Profile) {
         if (!busy && profileDraft != null) profileDraft = draft
@@ -270,11 +267,8 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun backFromProfile() {
         if (busy) return
         message = ""
-        if (profileDraft != null) profileDraft = null
-        else {
-            profile = null
-            board()
-        }
+        profileDraft = null
+        board()
     }
     fun saveProfile() = action(false) {
         val original = profile ?: return@action
@@ -289,6 +283,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         profileDraft = null
         offline = false
         snapshot = snapshot?.let { it.copy(user = it.user.copy(name = saved.name)) }
+        board()
     }
     fun join(code: String) = action { show(repository.join(code.trim())) }
     fun invite() {
@@ -326,7 +321,21 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             current.items.forEach { repository.discard(todo.id, it.id) }
         } else repository.discard(todo.id, item.id)
     }
-    fun check(todo: Todo, item: TodoItem) = action { repository.check(todo.id, item.id, !item.done) }
+    fun check(todo: Todo, item: TodoItem) = action {
+        val previous = snapshot ?: return@action
+        val current = previous.todos.find { it.id == todo.id } ?: return@action
+        if (current.blocked || offline) return@action
+        val original = current.items.find { it.id == item.id } ?: return@action
+        val checked = original.copy(done = !original.done)
+        val updated = current.copy(items = current.items.map { if (it.id == checked.id) checked else it })
+        snapshot = previous.copy(todos = previous.todos.map { if (it.id == updated.id) updated else it })
+        try {
+            repository.check(current.id, checked.id, checked.done)
+        } catch (e: Exception) {
+            snapshot = previous
+            throw e
+        }
+    }
     fun add() {
         if (busy) return
         setDraft(repository.draft(selected, null) ?: Draft(selected, null, ""))

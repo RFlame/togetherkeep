@@ -2,7 +2,7 @@ import SwiftUI
 
 // v1.3: overlapping collaborator avatars each get a 2px "paper" ring that
 // matches the card/list surface so neighbouring faces stay visually separated.
-private let avatarRing = Color(UIColor.secondarySystemGroupedBackground)
+private let avatarRing = TodoPalette.surface
 
 struct MemberAvatar: View {
     let model: TodoListModel
@@ -56,7 +56,6 @@ struct CollaborationLine: View {
                 row(avatars: 2, nameWidth: 24)
                 row(avatars: 1, nameWidth: 20)
                 row(avatars: 0, nameWidth: 16)
-                row(avatars: nil, nameWidth: nil)
             }
         } else {
             HStack(spacing: 4) {
@@ -75,19 +74,17 @@ struct CollaborationLine: View {
         .accessibilityLabel("创建者 " + (todo.owner?.readableName ?? "未知"))
     }
 
-    private func row(avatars: Int?, nameWidth: CGFloat?) -> some View {
+    private func row(avatars: Int, nameWidth: CGFloat) -> some View {
         let people = todo.collaborators
-        let shown = avatars.map { min($0, people.count) } ?? 0
+        let shown = min(avatars, people.count)
         return HStack(spacing: 4) {
             creator(maxWidth: nameWidth)
             HStack(spacing: 4) {
-                if avatars != nil {
-                    if shown > 0 {
-                        avatarStack(Array(people.prefix(shown)))
-                    }
-                    if people.count > shown {
-                        Text("+\(people.count - shown)").fontWeight(.semibold).fixedSize()
-                    }
+                if shown > 0 {
+                    avatarStack(Array(people.prefix(shown)))
+                }
+                if people.count > shown {
+                    Text("+\(people.count - shown)").fontWeight(.semibold).fixedSize()
                 }
                 Text(count).fixedSize()
             }
@@ -116,6 +113,7 @@ struct CollaborationLine: View {
 struct BoardActions: ViewModifier {
     let model: TodoListModel
     let todo: Todo
+    var allowsSwipe = false
     @State private var deleting = false
 
     func body(content: Content) -> some View {
@@ -127,7 +125,13 @@ struct BoardActions: ViewModifier {
                 }.disabled(model.busy)
                 if model.canDelete(todo.ownerId) {
                     Button(role: .destructive) { deleting = true } label: { Label("删除", systemImage: "trash") }
-                        .disabled(model.busy || todo.readOnly)
+                        .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if allowsSwipe, model.canDelete(todo.ownerId), !todo.readOnly, model.syncMessage == nil {
+                    Button("删除", systemImage: "trash", role: .destructive) { deleting = true }
+                        .disabled(model.busy)
                 }
             }
             .alert("删除此 Todo？", isPresented: $deleting) {

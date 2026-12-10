@@ -1,12 +1,13 @@
 {
   "color": [
-    { "name": "collaboration_accent", "value": "#244e3e" },
-    { "name": "collaboration_ink", "value": "#4e5b51" },
-    { "name": "collaboration_tint", "value": "#e9eee5" },
-    { "name": "collaboration_banner", "value": "#e3eee2" },
-    { "name": "collaboration_primary", "value": "#244e3e" },
-    { "name": "collaboration_on_primary", "value": "#ffffff" },
-    { "name": "collaboration_danger", "value": "#a73438" },
+    { "name": "collaboration_accent", "value": "#765014" },
+    { "name": "collaboration_ink", "value": "#6e685c" },
+    { "name": "collaboration_tint", "value": "#f6f2e9" },
+    { "name": "collaboration_banner", "value": "#f6ead0" },
+    { "name": "collaboration_primary", "value": "#eed397" },
+    { "name": "collaboration_on_primary", "value": "#33240a" },
+    { "name": "collaboration_danger", "value": "#a03a2b" },
+    { "name": "danger_tint", "value": "#f8e5e0" },
     {
       "name": "paper",
       "value": "#fffdf8"

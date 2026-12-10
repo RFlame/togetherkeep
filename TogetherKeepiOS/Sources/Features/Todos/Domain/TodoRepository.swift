@@ -24,7 +24,7 @@ struct Member: Codable, Identifiable, Equatable {
 struct TodoItem: Codable, Identifiable, Equatable {
     let id: String
     let text: String
-    let done: Bool
+    var done: Bool
     let version: Int
     let createdAt: Int64?
     let creatorId: String?
@@ -183,6 +183,7 @@ protocol TodoRepository: AnyObject {
     func signOut()
     func snapshot() async throws -> BoardState
     func profile() async throws -> Member
+    func memberProfile(_ id: String) async throws -> Member
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member
     func create(_ title: String, inviting ids: [String]) async throws -> TodoCreation
     func recentCollaborators() async throws -> [RecentCollaborator]

@@ -241,13 +241,14 @@ test('profile edits are committed only on success and survive login', profileInt
   assert.equal(original.name, 'Owner')
   assert.equal(original.avatar, null)
   assert.equal(original.gender, null)
-  model.editProfile()
+  assert.equal(model.page, 'profile')
   model.profileName = 'Discarded'
   model.cancelProfile()
   assert.deepEqual(model.profile, original)
   assert.equal(posts.some((post) => post.route === '/me'), false)
 
-  model.editProfile()
+  assert.equal(model.page, 'board')
+  await model.openAccount()
   model.profileName = 'Updated'
   model.profileGender = 'female'
   model.profileAvatar = 'data:image/png;base64,invalid'
@@ -261,7 +262,7 @@ test('profile edits are committed only on success and survive login', profileInt
   model.profileAvatar = avatar
   await model.saveProfile()
   const updated = { id: original.id, name: 'Updated', avatar, gender: 'female' }
-  assert.equal(model.page, 'account', model.error)
+  assert.equal(model.page, 'board', model.error)
   assert.deepEqual(model.profile, updated)
   await assert.rejects(peer.repo.updateProfile({ userId: original.id, name: 'Overwrite' }), { status: 400 })
   await model.logout()

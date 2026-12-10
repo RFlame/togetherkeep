@@ -2,25 +2,6 @@ import ImageIO
 import PhotosUI
 import SwiftUI
 
-struct ProfileAvatar: View {
-    let value: String?
-    let size: CGFloat
-
-    var body: some View {
-        Group {
-            if let value, let separator = value.firstIndex(of: ","),
-               let data = Data(base64Encoded: String(value[value.index(after: separator)...])),
-               let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Image(systemName: "person.crop.circle").resizable().scaledToFit()
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-    }
-}
-
 struct ProfileScreen: View {
     let model: TodoListModel
     @State private var original: Member
@@ -41,20 +22,20 @@ struct ProfileScreen: View {
 
     var body: some View {
         Form {
-            Section("头像") {
-                HStack {
-                    ProfileAvatar(value: avatar, size: 52).accessibilityHidden(true)
-                    PhotosPicker("选择照片", selection: $photo, matching: .images)
+            Section {
+                VStack(spacing: 12) {
+                    MemberAvatar(model: model, member: Member(id: original.id, name: name, avatar: avatar), size: 80)
+                    PhotosPicker("更换头像", selection: $photo, matching: .images)
                     if loadingPhoto { ProgressView() }
-                }
-                if avatar != nil {
-                    Button("移除头像", role: .destructive) { avatar = nil; photo = nil; photoError = nil }
-                        .disabled(loadingPhoto)
-                }
+                    if avatar != nil {
+                        Button("移除头像", role: .destructive) { avatar = nil; photo = nil; photoError = nil }
+                            .disabled(loadingPhoto)
+                    }
+                }.buttonStyle(.borderless).frame(maxWidth: .infinity).padding(.vertical, 12)
                 if let photoError { Text(photoError).foregroundStyle(.red) }
             }
             Section("个人资料") {
-                TextField("姓名", text: $name).textContentType(.name).textInputAutocapitalization(.never)
+                TextField("昵称", text: $name).textContentType(.name).textInputAutocapitalization(.never)
                 Picker("性别", selection: $gender) {
                     Text("未设置").tag(nil as String?)
                     Text("男").tag("male" as String?)
@@ -63,6 +44,7 @@ struct ProfileScreen: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden).background(TodoPalette.paper)
         .disabled(model.busy)
         .navigationTitle("个人资料")
         .navigationBarTitleDisplayMode(.inline)
@@ -111,5 +93,36 @@ struct ProfileScreen: View {
             }
         }
         return nil
+    }
+}
+
+struct MemberProfileScreen: View {
+    let model: TodoListModel
+    let member: Member
+    @State private var profile: Member?
+    @State private var failure: String?
+    @State private var attempt = 0
+
+    var body: some View {
+        Form {
+            if let profile {
+                MemberAvatar(model: model, member: profile, size: 80)
+                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                LabeledContent("昵称", value: profile.readableName)
+                LabeledContent("性别", value: ["male": "男", "female": "女", "other": "其他"][profile.gender ?? ""] ?? "未设置")
+            } else if let failure {
+                Text(failure)
+                Button("重试") { attempt += 1 }
+            } else {
+                ProgressView("正在读取成员资料")
+            }
+        }
+        .navigationTitle("成员资料").navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden).background(TodoPalette.paper)
+        .task(id: attempt) {
+            failure = nil
+            do { profile = try await model.memberProfile(member.id) }
+            catch { if !Task.isCancelled { failure = error.localizedDescription } }
+        }
     }
 }

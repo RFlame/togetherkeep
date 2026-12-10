@@ -11,6 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -37,12 +42,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import com.togetherkeep.android.R
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -55,15 +66,18 @@ import kotlinx.coroutines.delay
 import java.util.Date
 
 private val light = lightColorScheme(
-    primary = Color(0xff765014), onPrimary = Color.White, primaryContainer = Color(0xfff4e4c0),
-    onPrimaryContainer = Color(0xff483615), secondary = Color(0xff43664f),
-    secondaryContainer = Color(0xffe1ece2), background = Color(0xfffffcf6),
-    surface = Color(0xfffffcf6), surfaceContainerLow = Color(0xfff6f1e6), outlineVariant = Color(0xffdfd8ca)
+    primary = Color(0xff765014), primaryContainer = Color(0xfff6ead0), onPrimaryContainer = Color(0xff765014),
+    tertiaryContainer = Color(0xffeed397), onTertiaryContainer = Color(0xff33240a),
+    secondary = Color(0xff40604b), secondaryContainer = Color(0xffe6efe6), background = Color(0xfffffdf8),
+    surface = Color(0xfffffefa), surfaceContainerLow = Color(0xfff6f2e9), outlineVariant = Color(0xffe9e3d7),
+    onSurface = Color(0xff26231d), onSurfaceVariant = Color(0xff6e685c), error = Color(0xffa03a2b)
 )
 private val dark = darkColorScheme(
-    primary = Color(0xffefcb7c), primaryContainer = Color(0xff493b22), onPrimaryContainer = Color(0xfff3dab0),
-    secondary = Color(0xffafd1af), secondaryContainer = Color(0xff314a37), background = Color(0xff211f1a),
-    surface = Color(0xff211f1a), surfaceContainerLow = Color(0xff2c2923), outlineVariant = Color(0xff554e42)
+    primary = Color(0xfff5cc77), primaryContainer = Color(0xff3d311d), onPrimaryContainer = Color(0xfff5cc77),
+    tertiaryContainer = Color(0xffefd397), onTertiaryContainer = Color(0xff33240a),
+    secondary = Color(0xffaccfb5), secondaryContainer = Color(0xff293a2e), background = Color(0xff1e1d1a),
+    surface = Color(0xff2c2923), surfaceContainerLow = Color(0xff282621), outlineVariant = Color(0xff454037),
+    onSurface = Color(0xfff7f2e7), onSurfaceVariant = Color(0xffbdb6a7), error = Color(0xfff0a08f)
 )
 
 @Composable
@@ -81,7 +95,7 @@ fun TodoListScreen(model: TodoListViewModel) {
             }
         }
         BackHandler(enabled = model.page in listOf(Page.READ, Page.DETAIL, Page.WRITE, Page.PROFILE, Page.MEMBER_PROFILE), onBack = back)
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.safeDrawingPadding().imePadding().fillMaxSize().padding(horizontal = 16.dp)) {
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (model.offline && model.page != Page.LOGIN) {
@@ -178,7 +192,7 @@ private fun Login(model: TodoListViewModel) {
 }
 
 @Composable
-private fun Heading(title: String) = Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+private fun Heading(title: String) = Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
 
 @Composable
 private fun Note(text: String) {
@@ -191,19 +205,38 @@ private fun Note(text: String) {
 private fun Board(model: TodoListViewModel) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var accountMenu by remember { mutableStateOf(false) }
+    var hiddenInvite by rememberSaveable { mutableStateOf<String?>(null) }
     var inviteToOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val openInvites: (String?) -> Unit = { target ->
         inviteToOpen = target
         dialog = "invites"
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton({ model.openCreate() }, enabled = !model.busy) { Text("新建 Todo") }
+    if (dialog == "join") {
+        val close = { dialog = ""; model.dismissMessage() }
+        BackHandler(enabled = !model.busy, onBack = close)
+        JoinScreen(model, close)
+        return
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("更多") }
-            DropdownMenu(menu, { menu = false }) {
+            IconButton({ accountMenu = true }) { Icon(painterResource(R.drawable.ic_members), "账户") }
+            DropdownMenu(accountMenu, { accountMenu = false }) {
                 DropdownMenuItem(text = { Text("个人资料") }, enabled = !model.busy,
-                    onClick = { menu = false; model.openProfile() })
-                DropdownMenuItem(text = { Text("通过邀请码加入") }, onClick = { menu = false; dialog = "join" })
+                    onClick = { accountMenu = false; model.openProfile() })
+                DropdownMenuItem(text = { Text("用邀请码加入") }, onClick = { accountMenu = false; dialog = "join" })
+                DropdownMenuItem(text = { Text(model.service) }, enabled = false, onClick = {})
+                DropdownMenuItem(text = { Text("退出登录") }, onClick = { accountMenu = false; dialog = "logout" })
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        TextButton({ model.openCreate() }, enabled = !model.busy) { Text("＋  "); Text("新建 Todo") }
+        Box {
+            TextButton({ menu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text("更多")
+                if (model.receivedInvites.isNotEmpty()) Badge { Text(model.receivedInvites.size.toString()) }
+            }
+            DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(
                     text = { Text("协作邀请") },
                     trailingIcon = if (model.receivedInvites.isNotEmpty()) {
@@ -214,24 +247,30 @@ private fun Board(model: TodoListViewModel) {
                     } else null,
                     onClick = { menu = false; openInvites(null) }
                 )
-                DropdownMenuItem(text = { Text("退出账号 · " + (model.snapshot?.user?.name ?: "")) }, onClick = { menu = false; dialog = "logout" })
             }
         }
     }
-    model.receivedInvites.firstOrNull()?.let { first ->
+    Heading("Todo 面板")
+    model.receivedInvites.firstOrNull()?.takeUnless { it.id == hiddenInvite }?.let { first ->
         val prompt = "${first.inviter.displayName}邀请你协作「${first.title}」"
         val count = model.receivedInvites.size
-        TextButton({ openInvites(if (count == 1) first.id else null) }, Modifier.fillMaxWidth()) {
-            Text(if (count == 1) prompt else "$prompt 等 $count 个邀请", maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
+            verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ openInvites(if (count == 1) first.id else null) }, Modifier.weight(1f)) {
+                Text(if (count == 1) prompt else "$prompt 等 $count 个邀请", maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton({ hiddenInvite = first.id }, Modifier.semantics { contentDescription = "收起邀请提示" }) { Text("×") }
         }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        Segment("卡片", model.cards) { model.switchView(true) }
-        Segment("列表", !model.cards) { model.switchView(false) }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Filter.entries.forEach { choice ->
-            Segment(choice.label, model.filter == choice, Modifier.weight(1f), enabled = !model.busy) { model.filter = choice }
+    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+            Filter.entries.forEach { choice ->
+                Segment(choice.label, model.filter == choice, enabled = !model.busy) { model.filter = choice }
+            }
+        }
+        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+            Segment("卡片", model.cards) { model.switchView(true) }
+            Segment("列表", !model.cards) { model.switchView(false) }
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -246,28 +285,31 @@ private fun Board(model: TodoListViewModel) {
             model.filter == Filter.SHARED -> "还没有协作 Todo"
             else -> "暂无 Todo"
         }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (model.snapshot != null && model.filter != Filter.ARCHIVED) {
+            TextButton(model::openCreate) { Text("创建第一张清单") }
+        }
     }
     if (model.cards) {
-        LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(145.dp),
-            contentPadding = PaddingValues(bottom = 16.dp), verticalItemSpacing = 10.dp,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(lists, key = { it.id }) { todo -> TodoCard(model, todo) }
+        BoxWithConstraints {
+            LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(if (maxWidth >= 600.dp) 3 else 2),
+                contentPadding = PaddingValues(bottom = 16.dp), verticalItemSpacing = 8.dp,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(lists, key = { it.id }) { todo ->
+                    Box(Modifier.animateItem(placementSpec = tween(200))) { TodoCard(model, todo) }
+                }
+            }
         }
     } else {
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(lists, key = { it.id }) { todo -> ListRow(model, todo) }
+            items(lists, key = { it.id }) { todo ->
+                Box(Modifier.animateItem(placementSpec = tween(200))) { ListRow(model, todo) }
+            }
         }
     }
     if (model.createOpen) {
         CreateTodoDialog(model, close = { model.closeCreate() })
     }
     if (dialog == "invites") ReceivedInvitesDialog(model, inviteToOpen) { dialog = ""; inviteToOpen = null }
-    if (dialog == "join") {
-        EntryDialog("加入协作", "邀请码", "确认加入", close = { dialog = "" }, scanInvite = true) { value ->
-            dialog = ""
-            model.join(value)
-        }
-    }
     if (dialog == "logout") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("退出当前账号？") },
         confirmButton = { TextButton({ dialog = ""; model.signOut() }) { Text("退出") } },
         dismissButton = { TextButton({ dialog = "" }) { Text("取消") } })
@@ -277,7 +319,7 @@ private fun Board(model: TodoListViewModel) {
 private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, select: () -> Unit) {
     TextButton(select, enabled = enabled, colors = ButtonDefaults.textButtonColors(
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    ), contentPadding = PaddingValues(horizontal = 6.dp),
+    ), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 6.dp),
         modifier = modifier.defaultMinSize(minWidth = 42.dp).semantics {
             selected = active
             role = Role.Tab
@@ -294,45 +336,62 @@ private fun boardProgress(todo: Todo): String =
     if (todo.isComplete) "已完成 · " + progress(todo) else progress(todo)
 
 @Composable
-private fun CreationTime(createdAt: Long?) {
+private fun CreationTime(createdAt: Long?, withTime: Boolean = false) {
     val context = LocalContext.current
     val text = if (createdAt == null) "创建时间未知" else {
         val date = Date(createdAt)
-        "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+        if (withTime) "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+        else java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "MMMd"),
+            java.util.Locale.getDefault()).format(date)
     }
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, todo) { target, highlighted ->
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(target.clip(shape)
-        .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+        .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
         .border(1.dp, if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-        .padding(10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(boardProgress(todo), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-            Text(todo.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        .padding(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+                TodoTile(todo.shared)
+                Text(todo.title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                    lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${todo.completed}/${todo.items.size}", fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surface)
             if (todo.blocked) {
                 Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surfaceContainerLow)
             CreationTime(todo.createdAt)
         }
+        HorizontalDivider(Modifier.padding(top = 8.dp))
+        if (todo.items.isEmpty()) Text("暂无事项", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
         todo.itemsForDisplay().take(3).forEach { item ->
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).toggleable(value = item.done, enabled = !todo.blocked && !model.busy,
-                role = Role.Checkbox, onValueChange = { model.check(todo, item) }), verticalAlignment = Alignment.CenterVertically) {
-                CircleCheck(item.done)
-                Spacer(Modifier.width(6.dp))
-                ItemLabel(item, 13)
+            key(item.id) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ItemCheck(model, todo, item)
+                    ItemLabel(item, 15, lines = 1)
+                }
             }
         }
         if (todo.items.size > 3) TextButton({ model.show(todo.id) }, enabled = !model.busy, contentPadding = PaddingValues(2.dp)) {
             Text("查看全部 " + todo.items.size + " 项", fontSize = 12.sp)
         }
     }
+}
+
+@Composable
+private fun TodoTile(shared: Boolean) {
+    Icon(painterResource(if (shared) R.drawable.ic_members else R.drawable.ic_checklist),
+        contentDescription = if (shared) "协作清单" else "个人清单",
+        modifier = Modifier.size(24.dp).background(
+            if (shared) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            RoundedCornerShape(6.dp)).padding(4.dp), tint = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -345,18 +404,47 @@ private fun CircleCheck(done: Boolean) {
 }
 
 @Composable
-private fun ItemLabel(item: TodoItem, size: Int) = Text(item.title, fontSize = size.sp, lineHeight = (size + 4).sp,
-    maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = if (item.done) TextDecoration.LineThrough else null,
+private fun ItemLabel(item: TodoItem, size: Int, lines: Int = 2) = Text(item.title, fontSize = size.sp, lineHeight = (size + 4).sp,
+    maxLines = lines, overflow = TextOverflow.Ellipsis, textDecoration = if (item.done) TextDecoration.LineThrough else null,
     color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
 
 @Composable
+private fun ItemCheck(model: TodoListViewModel, todo: Todo, item: TodoItem) {
+    Box(Modifier.size(44.dp).semantics { contentDescription = (if (item.done) "取消完成：" else "完成：") + item.title }
+        .toggleable(item.done, enabled = !todo.blocked && !model.busy && !model.offline, role = Role.Checkbox,
+            onValueChange = { model.check(todo, item) }), contentAlignment = Alignment.Center) { CircleCheck(item.done) }
+}
+
+/** A drag only reveals the action. Both tapping it and the accessibility action open the same confirmation. */
+@Composable
+internal fun SwipeDelete(enabled: Boolean, requestDelete: () -> Unit, content: @Composable () -> Unit) {
+    if (!enabled) { content(); return }
+    var revealed by remember { mutableStateOf(false) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 28.dp.toPx() }
+    val offset by animateDpAsState(if (revealed) (-76).dp else 0.dp, tween(150), label = "删除操作")
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).semantics {
+        customActions = listOf(CustomAccessibilityAction("删除") { requestDelete(); true })
+    }.draggable(rememberDraggableState { drag += it }, Orientation.Horizontal,
+        onDragStarted = { drag = 0f }, onDragStopped = {
+            if (drag < -threshold) revealed = true else if (drag > threshold) revealed = false
+        })) {
+        if (revealed) TextButton({ revealed = false; requestDelete() },
+            Modifier.align(Alignment.CenterEnd).width(76.dp)) { Text("删除", color = MaterialTheme.colorScheme.error) }
+        Box(Modifier.offset(x = offset).fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { content() }
+    }
+}
+
+@Composable
 private fun ListRow(model: TodoListViewModel, todo: Todo) {
-    TodoActions(model, todo) { target, highlighted ->
+    TodoActions(model, todo, allowSwipe = true) { target, highlighted ->
         val shape = RoundedCornerShape(16.dp)
         Row(target.then(
             if (highlighted) Modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer)
                 .border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
-        ).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        ).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TodoTile(todo.shared)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(todo.title, style = MaterialTheme.typography.titleMedium)
                 CollaborationInfo(model, todo, avatarSize = 14.dp, ring = MaterialTheme.colorScheme.surface)
@@ -365,7 +453,6 @@ private fun ListRow(model: TodoListViewModel, todo: Todo) {
             Text(boardProgress(todo) + "  ›", color = MaterialTheme.colorScheme.primary)
         }
     }
-    HorizontalDivider()
 }
 
 @Composable
@@ -378,60 +465,70 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
     var members by rememberSaveable(todo.id) { mutableStateOf(model.openMembersOnDetail) }
     var deletingTodo by rememberSaveable(todo.id) { mutableStateOf(false) }
     var deletingItem by rememberSaveable(todo.id) { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(model::board, enabled = !model.busy) { Text("‹  面板") }
-        TextButton({ members = true }) { Text("成员 · " + todo.members.size) }
+    var actions by remember { mutableStateOf(false) }
+    if (members) {
+        val close = { members = false; model.dismissMembers(); model.clearInvitation() }
+        BackHandler(onBack = close)
+        Members(model, todo, close)
+        return
     }
-    Heading(todo.title)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(model::board, enabled = !model.busy) { Text("‹  面板") }
+        Spacer(Modifier.weight(1f))
+        TextButton({ members = true }) { Text("成员 · " + todo.members.size) }
+        if (todo.titleVersion != null) Box {
+            TextButton({ actions = true }) { Text("更多") }
+            DropdownMenu(actions, { actions = false }) {
+                DropdownMenuItem(text = { Text("编辑标题") }, enabled = !model.busy && !model.offline && !todo.blocked,
+                    onClick = { actions = false; model.editTitle() })
+                if (model.canDelete(todo.ownerId)) DropdownMenuItem(text = { Text("删除 Todo") },
+                    enabled = !todo.blocked && !model.busy && !model.offline, onClick = { actions = false; deletingTodo = true })
+            }
+        }
+    }
     if (todo.archivedByMe) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("已归档")
             TextButton({ model.setArchived(todo) }, enabled = !model.busy) { Text("取消归档") }
         }
     }
-    CreationTime(todo.createdAt)
-    if (todo.titleVersion != null) {
-        Row {
-            TextButton(model::editTitle, enabled = !model.busy && !model.offline) { Text("编辑标题") }
-            if (model.canDelete(todo.ownerId)) {
-                TextButton({ deletingTodo = true }, enabled = !todo.blocked && !model.busy && !model.offline) {
-                    Text("删除 Todo", color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
+    CreationTime(todo.createdAt, withTime = true)
+    Text(todo.title, Modifier.padding(top = 4.dp), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(if (todo.items.isEmpty()) "暂无事项" else "已完成 " + progress(todo), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (todo.items.isNotEmpty()) LinearProgressIndicator(progress = { todo.completed.toFloat() / todo.items.size },
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), color = MaterialTheme.colorScheme.secondary,
+        trackColor = MaterialTheme.colorScheme.secondaryContainer)
     LockNote(todo)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f)) {
             items(todo.itemsForDisplay(), key = { it.id }) { item ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).semantics { contentDescription = "完成状态，" + item.title }.toggleable(item.done,
-                        enabled = !todo.blocked && !model.busy, role = Role.Checkbox, onValueChange = { model.check(todo, item) }),
-                        contentAlignment = Alignment.Center) { CircleCheck(item.done) }
-                    Column(Modifier.weight(1f).clickable(enabled = !model.busy) { model.open(item) }.padding(vertical = 12.dp)) {
-                        ItemLabel(item, 16)
-                        item.text.lineSequence().drop(1).firstOrNull()?.let { Text(it, fontSize = 12.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        CreationTime(item.createdAt)
-                    }
-                    if (model.canDelete(item.creatorId)) {
-                        TextButton({ deletingItem = item.id }, enabled = !todo.blocked && !model.busy && !model.offline) {
-                            Text("删除", color = MaterialTheme.colorScheme.error)
+                Column(Modifier.animateItem(placementSpec = tween(200))) {
+                    SwipeDelete(model.canDelete(item.creatorId) && !todo.blocked && !model.busy && !model.offline,
+                        { deletingItem = item.id }) {
+                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
+                            ItemCheck(model, todo, item)
+                            Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !model.busy) { model.open(item) }
+                                .padding(vertical = 12.dp)) {
+                                ItemLabel(item, 15)
+                                item.text.lineSequence().drop(1).firstOrNull()?.let {
+                                    Text(it, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text("›", Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
-        FilledTonalButton(model::add, Modifier.fillMaxWidth().padding(vertical = 6.dp), enabled = !model.busy) {
+        Button(model::add, Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 44.dp),
+            shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer),
+            enabled = !model.busy) {
             Text(if (todo.blocked) "＋ 写一条草稿" else "＋ 添加事项")
         }
-    }
-    if (members) Members(model, todo) {
-        members = false
-        model.dismissMembers()
-        model.clearInvitation()
     }
     val item = todo.items.find { it.id == deletingItem }
     if (deletingTodo || item != null) {
@@ -443,7 +540,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
                 TextButton({
                     model.delete(todo, if (deletingTodo) null else item)
                     dismiss()
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                 }, enabled = !model.busy && !todo.blocked && !model.offline) { Text("删除", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(dismiss) { Text("取消") } })
     }
@@ -455,8 +552,12 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
     var remove by remember { mutableStateOf<Pair<String,String>?>(null) }
     val context = LocalContext.current
     val full = todo.members.size >= 50
-    AlertDialog(onDismissRequest = close, title = { Text("协作成员") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("协作成员", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        TextButton(close) { Text("完成") }
+    }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("已加入 · ${todo.members.size} 人", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
             todo.members.forEach { person ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -494,20 +595,20 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                     }
                 }
             }
-            if (model.message.isNotEmpty()) Text(model.message, color = MaterialTheme.colorScheme.error)
             if (owner && model.invitation.isNotBlank()) {
                 InviteQrImage(model.invitation, Modifier.align(Alignment.CenterHorizontally))
                 Text("邀请码", style = MaterialTheme.typography.labelMedium)
                 Text(model.invitation, style = MaterialTheme.typography.titleLarge)
+                Text("一次使用，24 小时内有效。", style = MaterialTheme.typography.bodySmall)
                 TextButton({
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, model.invitation), "分享邀请码"))
                 }) { Text("分享邀请码") }
             }
+        if (owner) OutlinedButton({ model.invite() }, enabled = !model.busy && !full) {
+            Text(if (model.invitation.isEmpty()) "生成邀请码" else "生成新的邀请码")
         }
-    }, confirmButton = { TextButton(close) { Text("完成") } }, dismissButton = {
-        if (owner) TextButton({ model.invite() }, enabled = !model.busy && !full) { Text("生成邀请码") }
-    })
+    }
     remove?.let { (id,name) -> AlertDialog(onDismissRequest = { remove = null }, title = { Text("移除" + name + "？") },
         confirmButton = { TextButton({ remove = null; model.remove(id) }) { Text("移除") } },
         dismissButton = { TextButton({ remove = null }) { Text("取消") } }) }
@@ -533,8 +634,9 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
             Text(if (draft.pending) "重试" else "完成")
         }
     }
-    if (!draft.isTitle) {
-        Text(model.todo?.title.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(model.todo?.title.orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Text(if (draft.lease.isNotBlank()) "已锁定 Todo" else "本地草稿", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
     }
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
     if (draft.pending) Note("正在确认上次保存结果。重试会核对同一条记录。")
@@ -561,13 +663,14 @@ private fun Editor(model: TodoListViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun EntryDialog(title: String, label: String, submit: String, close: () -> Unit, scanInvite: Boolean, onSave: (String) -> Unit) {
+private fun JoinScreen(model: TodoListViewModel, close: () -> Unit) {
     var value by rememberSaveable { mutableStateOf("") }
-    AlertDialog(onDismissRequest = close, title = { Text(title) }, text = {
-        Column {
-            OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true)
-            if (scanInvite) InviteScanButton { value = it }
-        }
-    }, confirmButton = { TextButton({ onSave(value) }, enabled = value.isNotBlank()) { Text(submit) } },
-        dismissButton = { TextButton(close) { Text("取消") } })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(close, enabled = !model.busy) { Text("取消") }
+        Text("加入协作", style = MaterialTheme.typography.titleMedium)
+        TextButton({ model.join(value) }, enabled = !model.busy && value.isNotBlank()) { Text("确认加入") }
+    }
+    OutlinedTextField(value, { value = it.filterNot(Char::isWhitespace).uppercase() },
+        Modifier.fillMaxWidth().padding(vertical = 16.dp), label = { Text("邀请码") }, singleLine = true)
+    InviteScanButton { value = it }
 }

@@ -18,6 +18,11 @@ struct InviteScanner: View {
                 } else if let device, scenePhase == .active {
                     QRScannerCamera(device: device, onCode: onCode, onInvalid: { invalidCode = true },
                                     onUnavailable: { cameraError = "相机暂时不可用，请返回输入邀请码。" })
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18).stroke(.white, lineWidth: 2)
+                                .aspectRatio(1, contentMode: .fit).frame(maxWidth: 240).padding()
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
                         .safeAreaInset(edge: .bottom) {
                             Text(invalidCode ? "未识别为 TogetherKeep 邀请，请扫描创建者出示的二维码。"
                                              : "将创建者出示的邀请二维码对准相机")
@@ -28,11 +33,15 @@ struct InviteScanner: View {
                     ProgressView("正在打开相机")
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                Button("手动输入邀请码") { dismiss() }
+                    .frame(maxWidth: .infinity, minHeight: 44).background(.thinMaterial)
+            }
             .navigationTitle("扫描邀请二维码")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("返回") { dismiss() }
+                    Button("取消") { dismiss() }
                 }
             }
             .task {
@@ -52,6 +61,7 @@ struct InviteScanner: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 }
 

@@ -49,6 +49,15 @@ struct TodoDisplayOrderTests {
         await model.toggle(checked, checked.items[0])
         expectIDs(model.visibleTodos, [empty.id, sharedOpen.id, complete.id], "undoing a check restores grouping")
         precondition(repository.checkValues == [true, false], "check and undo must use the repository")
+        repository.onCheck = {
+            precondition(model.todo(sharedOpen.id)?.isComplete == true, "show the new state before the write completes")
+            precondition(repository.cachedBoard().first { $0.id == sharedOpen.id }?.isComplete == false,
+                         "pending writes must never enter the offline cache")
+            throw ServiceError(status: 423, message: "清单已锁定")
+        }
+        await model.toggle(sharedOpen, sharedOpen.items[0])
+        precondition(model.todo(sharedOpen.id)?.isComplete == false && model.error == "清单已锁定")
+        repository.onCheck = nil
 
         model.filter = .all
         let remoteMixed = todo(mixed.id, [item("first-done", done: true), item("first-open", done: true),
@@ -192,6 +201,7 @@ private final class TestRepository: TodoRepository {
     let session: Session? = Session(token: "test", user: TodoDisplayOrderTests.owner)
     var serverTodos: [Todo]
     var checkValues: [Bool] = []
+    var onCheck: (() throws -> Void)?
     var storedProfile = TodoDisplayOrderTests.owner
     var profileWrites = 0
     var rejectProfile = false
@@ -216,6 +226,7 @@ private final class TestRepository: TodoRepository {
 
     func check(_ todo: String, item: String, done: Bool) async throws {
         checkValues.append(done)
+        try onCheck?()
         serverTodos = serverTodos.map { entry in
             guard entry.id == todo else { return entry }
             let items = entry.items.map { $0.id == item ? TodoDisplayOrderTests.item(item, done: done) : $0 }
@@ -230,6 +241,12 @@ private final class TestRepository: TodoRepository {
     func signIn(username: String, password: String, registering: Bool) async throws { fatalError("Unexpected sign-in") }
     func signOut() { fatalError("Unexpected sign-out") }
     func profile() async throws -> Member { storedProfile }
+    func memberProfile(_ id: String) async throws -> Member {
+        guard let member = serverTodos.flatMap(\.members).first(where: { $0.id == id }) else {
+            throw ServiceError(status: 404, message: "资料不存在")
+        }
+        return member
+    }
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member {
         profileWrites += 1
         if rejectProfile { throw ServiceError(status: 400, message: "Profile rejected") }

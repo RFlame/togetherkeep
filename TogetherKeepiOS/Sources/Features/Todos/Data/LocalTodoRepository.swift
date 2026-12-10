@@ -110,6 +110,11 @@ final class ServiceTodoRepository: TodoRepository {
         return response.user
     }
 
+    func memberProfile(_ id: String) async throws -> Member {
+        let response: ProfileResponse = try await request("/users/\(id)/profile")
+        return response.user
+    }
+
     func updateProfile(original: Member, name: String, avatar: String?, gender: String?) async throws -> Member {
         var changes: [String: Any] = [:]
         if name != original.name { changes["name"] = name }

@@ -29,7 +29,6 @@ class ProfileTest {
     @Test fun legacyAccountCanEditAndCancelWithoutSaving() {
         assertEquals(Page.PROFILE, model.page)
         assertEquals(original, model.profile)
-        model.editProfile()
         assertEquals(original, model.profileDraft)
         model.changeProfile(replacement)
         model.backFromProfile()
@@ -39,7 +38,6 @@ class ProfileTest {
     }
 
     @Test fun failedSaveKeepsPublishedProfileAndAllowsRetryOrCancel() {
-        model.editProfile()
         model.changeProfile(replacement)
         repository.reject = true
         model.saveProfile()
@@ -53,7 +51,6 @@ class ProfileTest {
     }
 
     @Test fun savedResponseBecomesVisibleAndReloadsAfterSignIn() {
-        model.editProfile()
         model.changeProfile(replacement.copy(name = " 新姓名 "))
         model.saveProfile()
         assertEquals(replacement, model.profile)
@@ -67,7 +64,6 @@ class ProfileTest {
     }
 
     @Test fun expiredSessionClearsSavedProfileAndDraft() {
-        model.editProfile()
         model.changeProfile(replacement)
         repository.expired = true
         model.saveProfile()

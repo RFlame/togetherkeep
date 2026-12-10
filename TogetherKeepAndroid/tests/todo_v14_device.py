@@ -94,6 +94,14 @@ class Device:
         left, top, right, bottom = self.bounds(node)
         self.run("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
 
+    def swipe_left(self, label):
+        nodes = self.nodes()
+        width = max(self.bounds(node)[2] for node in nodes)
+        node = next(node for node in nodes if node.get("text") == label)
+        _, top, _, bottom = self.bounds(node)
+        y = str((top + bottom) // 2)
+        self.run("shell", "input", "swipe", str(width * 3 // 4), y, str(width // 4), y, "320")
+
     def keys(self, *keys):
         self.run("shell", "input", "keyevent", *keys)
 
@@ -180,8 +188,9 @@ def exercise(device, service, emulator_url, database):
     device.find("新建 Todo")
 
     labels = {node.get("text"): node for node in device.nodes()}
-    assert "Todo 面板" not in labels
-    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "卡片", "列表", "协作人 · " + partner_name):
+    assert "Todo 面板" in labels
+    assert any(partner_name in n.get("content-desc", "") and "共 2 人" in n.get("content-desc", "") for n in device.nodes())
+    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "卡片", "列表"):
         assert label in labels, label
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
@@ -190,8 +199,7 @@ def exercise(device, service, emulator_url, database):
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
-    assert sum(node.get("text") == "删除" for node in nodes) == 1
-    device.find("删除 Todo")
+    assert not any(node.get("text") == "删除" for node in nodes)
     device.find("LegacyItem")
     device.screenshot("02-owner-permissions")
 
@@ -200,6 +208,7 @@ def exercise(device, service, emulator_url, database):
     service.request(path + "/delete-item", {"itemId": partner_item, "requestId": "wrong-partner-item"}, owner, 403)
     service.request(path + "/delete-item", {"itemId": legacy_item, "requestId": "unknown-creator"}, owner, 403)
 
+    device.tap("更多")
     device.tap("编辑标题")
     device.find("取消")
     service.request(path + "/lock", {}, partner, 423)
@@ -216,6 +225,7 @@ def exercise(device, service, emulator_url, database):
     lease = service.request(path + "/lock", {}, partner)["lease"]
     device.find(partner_name + "正在编辑 · 此 Todo 暂时只读")
     service.request(path + "/unlock", {"lease": lease}, partner)
+    device.tap("更多")
     device.tap("编辑标题")
     device.tap("取消")
     device.tap("放弃修改")
@@ -226,6 +236,7 @@ def exercise(device, service, emulator_url, database):
     service.request(path + "/unlock", {"lease": lease}, partner)
 
     # Force-stop the Android process without gracefully releasing its lease.
+    device.tap("更多")
     device.tap("编辑标题")
     device.find("取消")
     device.run("shell", "am", "force-stop", PACKAGE)
@@ -237,6 +248,7 @@ def exercise(device, service, emulator_url, database):
 
     device.launch()
     device.tap("SavedTitle")
+    device.swipe_left("OwnerItem")
     device.tap("删除")
     device.find("删除此事项？")
     device.screenshot("04-delete-item")
@@ -245,6 +257,7 @@ def exercise(device, service, emulator_url, database):
     wait_for(lambda: own_item not in {i["id"] for i in service.snapshot(partner, todo)["items"]}, "Owner item remains")
     service.request(path + "/delete-item", {"itemId": partner_item, "requestId": "delete-partner-item"}, partner)
     assert {i["id"] for i in service.snapshot(partner, todo)["items"]} == {legacy_item}
+    device.tap("更多")
     device.tap("删除 Todo")
     device.find("删除此 Todo？")
     device.tap("删除")

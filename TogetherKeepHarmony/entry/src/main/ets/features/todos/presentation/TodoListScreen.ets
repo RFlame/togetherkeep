@@ -3,24 +3,30 @@ import { i18n, intl } from '@kit.LocalizationKit'
 import { scanBarcode, scanCore } from '@kit.ScanKit'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { vibrator } from '@kit.SensorServiceKit'
+import { common } from '@kit.AbilityKit'
+import { systemShare } from '@kit.ShareKit'
 import { inviteQrPayload, parseInviteQr } from '../domain/InviteQRCode'
 import { DirectedInvitation, Gender, IncomingInvitation, Item, RecentCollaborator, Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 import { loadAvatarImage } from './AvatarImage'
 import { CollaborationLine, MemberAvatar } from './CollaborationLine'
 
-const WATERFALL_GAP = 10
+const WATERFALL_GAP = 8
 const TODO_MENU_HINT = '长按打开菜单'
 
-function creationTime(createdAt: number | null | undefined): string {
+function creationTime(createdAt: number | null | undefined, withTime: boolean = false): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
+  if (!withTime) {
+    return new intl.DateTimeFormat(i18n.System.getSystemLocale(), { month: 'short', day: 'numeric' })
+      .format(new Date(createdAt))
+  }
   const formatter = new intl.DateTimeFormat(i18n.System.getSystemLocale(), { dateStyle: 'short', timeStyle: 'short' })
   return '创建于 ' + formatter.format(new Date(createdAt))
 }
 
 @ComponentV2
 export struct TodoListScreen {
-  @Local waterfallColumns: string = '1fr'
+  @Local waterfallColumns: string = '1fr 1fr'
   @Local waterfallItemWidth: number = 0
   @Require @Param model: TodoListModel
   @Local name: string = ''
@@ -30,6 +36,7 @@ export struct TodoListScreen {
   @Local input: string = ''
   @Local peopleQuery: string = ''
   @Local scanning: boolean = false
+  @Local hiddenInvite: string = ''
   @Local choosingAvatar: boolean = false
   private avatarRequest: number = 0
 
@@ -65,28 +72,35 @@ export struct TodoListScreen {
   }
 
   @Builder
-  avatar(value: () => string | null, label: string = '本人头像') {
+  avatar(value: () => string | null, name: string, label: string = '本人头像') {
     if (value()) {
       Image(value() ?? '').width(72).height(72).borderRadius(36).objectFit(ImageFit.Cover).accessibilityText(label)
     } else {
-      Text('暂无头像').width(72).height(72).borderRadius(36).backgroundColor($r('app.color.tint'))
-        .fontSize(13).fontColor($r('app.color.secondary_ink')).textAlign(TextAlign.Center)
+      Text(Array.from(name.trim() || '未')[0]).width(72).height(72).borderRadius(36).backgroundColor($r('app.color.tint'))
+        .fontSize(28).fontColor($r('app.color.accent')).textAlign(TextAlign.Center).accessibilityText(label)
     }
   }
 
   @Builder
   profileEditor() {
-    this.backbar('编辑个人资料')
-    Row({ space: 8 }) {
-      this.avatar(() => this.model.profileAvatar)
+    Row() {
+      this.action('取消', () => { this.model.cancelProfile() })
+      Blank()
+      Text('个人资料').fontSize(20).fontColor($r('app.color.ink'))
+      Blank()
+      this.action('保存', () => { this.model.saveProfile() }, true,
+        () => !!this.model.profileName.trim() && !this.choosingAvatar)
+    }.width('100%')
+    Column({ space: 8 }) {
+      this.avatar(() => this.model.profileAvatar, this.model.profileName)
       this.action('选择头像', () => { this.chooseAvatar() }, false, () => !this.choosingAvatar)
       if (this.model.profileAvatar) {
         this.action('移除头像', () => { this.model.profileAvatar = null }, false, () => !this.choosingAvatar)
       }
-    }
-    this.small('姓名')
-    TextInput({ text: this.model.profileName, placeholder: '姓名' })
-      .accessibilityText('姓名').enabled(!this.model.busy)
+    }.width('100%')
+    this.small('昵称')
+    TextInput({ text: this.model.profileName, placeholder: '昵称' })
+      .accessibilityText('昵称').enabled(!this.model.busy)
       .onChange((name: string) => { this.model.profileName = name })
     this.small('性别')
     Row({ space: 6 }) {
@@ -94,11 +108,6 @@ export struct TodoListScreen {
       this.genderOption('male')
       this.genderOption('female')
       this.genderOption('other')
-    }
-    Row({ space: 8 }) {
-      this.action('取消', () => { this.model.cancelProfile() }, false, () => !this.choosingAvatar)
-      this.action('保存', () => { this.model.saveProfile() }, true,
-        () => !!this.model.profileName.trim() && !this.choosingAvatar)
     }
   }
 
@@ -138,23 +147,23 @@ export struct TodoListScreen {
   @Builder
   action(label: string | (() => string), click: () => void, primary: boolean = false,
     enabled: () => boolean = () => true) {
-    Button(typeof label === 'string' ? label : label(), { type: ButtonType.Capsule })
+    Button(typeof label === 'string' ? label : label(), { type: ButtonType.Normal }).borderRadius(10)
       .fontColor(primary ? $r('app.color.strong_ink') : $r('app.color.accent'))
       .backgroundColor(primary ? $r('app.color.action') : $r('app.color.tint'))
-      .fontSize(14).fontWeight(FontWeight.Medium).height(40).constraintSize({ minWidth: 44 })
+      .fontSize(14).fontWeight(FontWeight.Medium).height(44).constraintSize({ minWidth: 44 })
       .padding({ left: 12, right: 12 }).enabled(enabled() && !this.model.busy)
       .onClick(click)
   }
 
   @Builder
   heading(value: string) {
-    Text(value).fontSize(31).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+    Text(value).fontSize(27).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
       .width('100%').maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
   }
 
   @Builder
   small(value: string) {
-    Text(value).fontSize(13).fontColor($r('app.color.secondary_ink'))
+    Text(value).fontSize(12).fontColor($r('app.color.secondary_ink'))
   }
 
   @Builder
@@ -193,23 +202,19 @@ export struct TodoListScreen {
   }
 
   @Builder
-  check(todo: Todo, record: Item, preview: boolean) {
-    Row({ space: 7 }) {
+  check(todo: Todo, record: Item) {
+    Row() {
       Text(record.done ? '✓' : '').width(20).height(20).borderRadius(10)
         .border({ width: 1, color: record.done ? $r('app.color.check') : $r('app.color.secondary_ink') })
         .backgroundColor(record.done ? $r('app.color.check_tint') : Color.Transparent)
         .fontSize(14).fontColor($r('app.color.check')).textAlign(TextAlign.Center)
-      if (preview) {
-        Text(record.text.split('\n')[0]).layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(14).fontColor(record.done ? $r('app.color.secondary_ink') : $r('app.color.ink'))
-          .decoration({ type: record.done ? TextDecorationType.LineThrough : TextDecorationType.None })
-      }
-    }.width(preview ? '100%' : 44).constraintSize({ minHeight: 44 })
-    .justifyContent(preview ? FlexAlign.Start : FlexAlign.Center)
+    }.width(44).height(44).justifyContent(FlexAlign.Center)
     .opacity(this.model.blocked(todo) ? 0.6 : 1)
     .enabled(!this.model.blocked(todo) && this.model.online && !this.model.busy)
-    .accessibilityText((record.done ? '取消完成 ' : '完成 ') + record.text.split('\n')[0])
-    .onClick(() => { this.model.check(todo, record) })
+    .accessibilityText((record.done ? '取消完成：' : '完成：') + record.text.split('\n')[0])
+    .onClick(() => {
+      this.getUIContext().animateTo({ duration: 200, curve: Curve.EaseInOut }, () => { this.model.check(todo, record) })
+    })
   }
   @Builder
   todoMenu(todo: Todo) {
@@ -219,6 +224,7 @@ export struct TodoListScreen {
         .onClick(() => { this.model.archive(todo) })
       if (this.model.owner(todo)) {
         MenuItem({ content: '删除' }).contentFontColor($r('app.color.collaboration_danger'))
+          .enabled(!this.model.busy && this.model.online && !this.model.blocked(todo))
           .onClick(() => { this.confirmDelete(todo) })
       }
     }.accessibilityText('Todo 操作')
@@ -236,43 +242,60 @@ export struct TodoListScreen {
   card(todo: Todo) {
     Column({ space: 3 }) {
       Column({ space: 4 }) {
-        Row() {
-          Blank()
-          this.small(this.model.progress(todo) + ' ›')
+        Row({ space: 4 }) {
+          this.tile(todo)
+          Text(todo.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+            .layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(todo.items.length ? this.model.progress(todo) : '0/0').fontSize(12).fontFamily('monospace')
+            .fontColor($r('app.color.secondary_ink'))
         }.width('100%')
-        Text(todo.title).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
         CollaborationLine({ todo: todo, model: this.model })
         if (this.model.blocked(todo)) {
           this.small(todo.lock!.name + '正在编辑 · 只读')
         }
         this.small(creationTime(todo.createdAt))
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
-      .onClick(() => { this.model.open(todo.id) })
-      .accessibilityDescription(TODO_MENU_HINT)
+      Divider().color($r('app.color.line'))
+      if (!todo.items.length) { this.small('暂无事项') }
       ForEach(this.model.previewItems(todo), (record: Item) => {
-        Divider().color($r('app.color.line'))
-        this.check(todo, record, true)
+        Row() {
+          this.check(todo, record)
+          Text(record.text.split('\n')[0]).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+            .fontSize(15).fontColor(record.done ? $r('app.color.secondary_ink') : $r('app.color.ink'))
+            .decoration({ type: record.done ? TextDecorationType.LineThrough : TextDecorationType.None })
+        }.width('100%')
       }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
       if (todo.items.length > 3) {
         Text('查看全部 ' + todo.items.length + ' 项 ›').fontSize(13).fontColor($r('app.color.accent'))
-          .height(40).onClick(() => { this.model.open(todo.id) })
+          .height(44).onClick(() => { this.model.open(todo.id) })
       }
     }.width(this.waterfallItemWidth || '100%').padding(12).alignItems(HorizontalAlign.Start)
-    .backgroundColor($r('app.color.panel')).borderRadius(15).border({ width: 1, color: $r('app.color.line') })
+    .backgroundColor($r('app.color.panel')).borderRadius(14).border({ width: 1, color: $r('app.color.line') })
+    .onClick(() => { this.model.open(todo.id) }).accessibilityDescription(TODO_MENU_HINT)
     .bindContextMenu(this.todoMenu(todo), ResponseType.LongPress, {
       preview: MenuPreviewMode.IMAGE, previewBorderRadius: 15, onAppear: () => { this.menuFeedback() }
     })
   }
   @Builder
+  tile(todo: Todo) {
+    SymbolGlyph(todo.members.length > 1 ? $r('sys.symbol.person_2') : $r('sys.symbol.checkmark'))
+      .fontSize(16).fontColor([$r('app.color.accent')]).padding(4).borderRadius(6)
+      .backgroundColor(todo.members.length > 1 ? $r('app.color.tint') : $r('app.color.collaboration_tint'))
+      .accessibilityText(todo.members.length > 1 ? '协作清单' : '个人清单')
+  }
+  @Builder
   listRow(todo: Todo) {
     Row({ space: 12 }) {
+      this.tile(todo)
       Column({ space: 4 }) {
         Text(todo.title).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
         CollaborationLine({ todo: todo, model: this.model, diameter: 13 })
         this.small(creationTime(todo.createdAt))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      this.small(this.model.progress(todo) + ' ›')
+      Column() {
+        this.small(todo.items.length ? this.model.progress(todo) : '0/0')
+        if (todo.items.length && todo.items.every((item: Item) => item.done)) { this.small('已完成') }
+      }
     }.padding(14).width('100%').backgroundColor($r('app.color.panel')).borderRadius(12)
     .onClick(() => { this.model.open(todo.id) })
     .accessibilityDescription(TODO_MENU_HINT)
@@ -284,13 +307,24 @@ export struct TodoListScreen {
   @Builder
   board() {
     Row({ space: 6 }) {
-      Text('我的 Todo').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-        .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-      this.boardAction(() => this.model.cards ? '列表' : '卡片', () => { this.model.selectMode(!this.model.cards) })
-      this.boardAction(() => '更多', () => { this.model.navigate('more') })
-      this.boardAction(() => '＋ 新建', () => { this.input = ''; this.model.beginCreation() }, true)
+      Button({ type: ButtonType.Circle }) {
+        SymbolGlyph($r('sys.symbol.person')).fontSize(18).fontColor([$r('app.color.accent')])
+      }.width(44).height(44).backgroundColor($r('app.color.tint')).accessibilityText('账户')
+        .bindMenu([
+          { value: '个人资料', action: () => { this.avatarRequest++; this.choosingAvatar = false; this.model.openAccount() } },
+          { value: '用邀请码加入', action: () => { this.input = ''; this.model.navigate('join') } },
+          { value: this.model.endpoint, enabled: false, action: () => {} },
+          { value: '退出登录', action: () => { this.confirmLogout() } }
+        ])
+      Blank()
+      this.boardAction(() => '新建 Todo', () => { this.input = ''; this.model.beginCreation() }, true)
+      Button(this.model.incoming.length ? '更多 · ' + this.model.incoming.length : '更多', { type: ButtonType.Normal })
+        .height(44).fontSize(14).fontColor($r('app.color.accent')).backgroundColor($r('app.color.panel')).borderRadius(10)
+        .bindMenu([{ value: '协作邀请' + (this.model.incoming.length ? ' · ' + this.model.incoming.length : ''),
+          action: () => { this.model.navigate('invitations') } }])
     }.width('100%')
-    if (this.model.incoming.length) {
+    this.heading('Todo 面板')
+    if (this.model.incoming.length && this.model.incoming[0].id !== this.hiddenInvite) {
       Row({ space: 8 }) {
         MemberAvatar({ user: this.model.incoming[0].inviter, model: this.model, diameter: 26 })
         Text(this.invitationSummary()).fontSize(14).fontColor($r('app.color.collaboration_accent'))
@@ -299,27 +333,42 @@ export struct TodoListScreen {
           Text('等 ' + this.model.incoming.length + ' 个邀请')
             .fontSize(13).fontColor($r('app.color.collaboration_accent')).flexShrink(0)
         }
-        Text('›').fontColor($r('app.color.collaboration_accent'))
+        Button('×').width(44).height(44).fontColor($r('app.color.accent')).backgroundColor(Color.Transparent)
+          .accessibilityText('收起邀请提示').onClick(() => { this.hiddenInvite = this.model.incoming[0].id })
       }.width('100%').padding(10).borderRadius(10).backgroundColor($r('app.color.collaboration_banner'))
-      .accessibilityGroup(true).accessibilityText(this.invitationBanner())
+      .accessibilityText(this.invitationBanner())
       .onClick(() => {
         if (this.model.incoming.length === 1) this.model.openInvitation(this.model.incoming[0])
         else this.model.navigate('invitations')
       })
     }
-    Row({ space: 6 }) {
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+      Row() {
       ForEach(['全部', '个人', '协作', '归档'], (tab: string) => {
-        Button(tab, { type: ButtonType.Normal }).layoutWeight(1).height(38).fontSize(14).borderRadius(10)
+        Button(tab, { type: ButtonType.Normal }).padding({ left: 6, right: 6 }).constraintSize({ minWidth: 44 }).height(44).fontSize(14).borderRadius(10)
           .fontColor(this.model.filter === tab ? $r('app.color.collaboration_accent') : $r('app.color.collaboration_ink'))
           .backgroundColor(this.model.filter === tab ? $r('app.color.panel') : Color.Transparent)
           .accessibilitySelected(this.model.filter === tab)
           .enabled(!this.model.busy)
           .onClick(() => { this.model.filter = tab })
       })
-    }.width('100%').padding(4).borderRadius(13).backgroundColor($r('app.color.collaboration_tint'))
+      }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
+      Row() {
+        ForEach(['卡片', '列表'], (mode: string) => {
+          Button(mode, { type: ButtonType.Normal }).height(44).constraintSize({ minWidth: 44 }).padding({ left: 6, right: 6 })
+            .fontSize(14).borderRadius(10).fontColor($r('app.color.accent'))
+            .backgroundColor(this.model.cards === (mode === '卡片') ? $r('app.color.panel') : Color.Transparent)
+            .accessibilitySelected(this.model.cards === (mode === '卡片')).enabled(!this.model.busy)
+            .onClick(() => { this.model.selectMode(mode === '卡片') })
+        })
+      }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
+    }.width('100%')
     if (!this.model.rows().length) {
       Column() {
         this.small(this.model.filter === '归档' ? '暂无归档的 Todo' : '暂无 Todo')
+        if (this.model.filter !== '归档') {
+          this.action('创建第一张清单', () => { this.input = ''; this.model.beginCreation() })
+        }
       }.width('100%').padding({ top: 44, bottom: 44 }).justifyContent(FlexAlign.Center)
       .borderRadius(16).border({ width: 1, color: $r('app.color.line'), style: BorderStyle.Dashed })
     } else if (this.model.cards) {
@@ -331,7 +380,7 @@ export struct TodoListScreen {
       }.width('100%').layoutWeight(1).columnsTemplate(this.waterfallColumns).columnsGap(WATERFALL_GAP).rowsGap(WATERFALL_GAP)
         .onSizeChange((_old: SizeOptions, current: SizeOptions) => {
           if (typeof current.width === 'number' && current.width > 0) {
-            const columns = Math.max(1, Math.floor((current.width + WATERFALL_GAP) / 155))
+            const columns = current.width >= 600 ? 3 : 2
             // A percentage width on the card can resolve against WaterFlow instead of its column.
             this.waterfallItemWidth = (current.width - (columns - 1) * WATERFALL_GAP) / columns
             this.waterfallColumns = '1fr '.repeat(columns).trim()
@@ -341,25 +390,33 @@ export struct TodoListScreen {
       List({ space: 8 }) {
         ForEach(this.model.rows(), (todo: Todo) => {
           ListItem() { this.listRow(todo) }
+            .swipeAction({ end: this.model.owner(todo) && this.model.online && !this.model.blocked(todo) ?
+              this.deleteAction.bind(this, todo) : undefined })
         }, (todo: Todo) => JSON.stringify(todo))
       }.width('100%').layoutWeight(1)
     }
   }
+  private confirmLogout(): void {
+    this.getUIContext().showAlertDialog({
+      title: '退出登录？', message: '可以再次登录以查看清单。', primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '退出', action: () => { this.model.logout() } }
+    })
+  }
+  @Builder
+  deleteAction(todo: Todo, item?: Item) {
+    Button('删除', { type: ButtonType.Normal }).height(48).width(64).borderRadius(10)
+      .backgroundColor($r('app.color.danger_tint')).fontColor($r('app.color.collaboration_danger'))
+      .enabled(!this.model.busy && this.model.online && !this.model.blocked(todo))
+      .onClick(() => { this.confirmDelete(todo, item) })
+  }
   @Builder
   boardAction(label: () => string, activate: () => void, primary: boolean = false) {
     Button(label(), { type: ButtonType.Normal })
-      .height(40).constraintSize({ minWidth: 44 }).padding({ left: 8, right: 8 }).borderRadius(10)
+      .height(44).constraintSize({ minWidth: 44 }).padding({ left: 8, right: 8 }).borderRadius(10)
       .fontSize(13).fontColor(primary ? $r('app.color.collaboration_on_primary') : $r('app.color.collaboration_accent'))
       .backgroundColor(primary ? $r('app.color.collaboration_primary') : $r('app.color.panel'))
       .border({ width: 1, color: primary ? $r('app.color.collaboration_primary') : $r('app.color.line') })
       .enabled(!this.model.busy).onClick(activate)
-  }
-  @Builder
-  detail(todo: Todo) {
-    // Builder arguments are passed by value. Render the latest snapshot for this identity.
-    ForEach(this.model.todos.filter((current: Todo) => current.id === todo.id), (current: Todo) => {
-      this.detailContent(current)
-    }, (current: Todo) => JSON.stringify(current))
   }
   @Builder
   detailContent(todo: Todo) {
@@ -367,6 +424,10 @@ export struct TodoListScreen {
       this.action('‹ 面板', () => { this.model.back() })
       Blank()
       this.action('成员 · ' + todo.members.length, () => { this.model.navigate('members') })
+      if (todo.titleVersion !== undefined) {
+        Button('更多').height(44).fontColor($r('app.color.accent')).backgroundColor($r('app.color.tint'))
+          .bindMenu(this.detailMenu(todo))
+      }
     }.width('100%')
     this.heading(todo.title)
     if (todo.archivedByMe) {
@@ -376,43 +437,53 @@ export struct TodoListScreen {
       }.width('100%').padding(8).borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
       .justifyContent(FlexAlign.SpaceBetween)
     }
-    this.small(creationTime(todo.createdAt))
-    this.small(todo.items.length ? '已完成 ' + this.model.progress(todo) : '暂无事项')
+    this.small(creationTime(todo.createdAt, true))
+    this.small('已完成 ' + (todo.items.length ? this.model.progress(todo) : '0/0'))
+    Progress({ value: todo.items.filter((item: Item) => item.done).length, total: Math.max(1, todo.items.length),
+      type: ProgressType.Linear }).width('100%').color($r('app.color.check')).backgroundColor($r('app.color.check_tint'))
     if (todo.lock) {
       this.notice(todo.lock.mine ? '你正在编辑 · 此 Todo 已锁定' : todo.lock.name + '正在编辑 · 此 Todo 当前只读')
-    }
-    if (todo.titleVersion !== undefined) {
-      Row({ space: 8 }) {
-        this.action('编辑标题', () => { this.model.editTitle() }, false, () => this.model.online)
-        if (this.model.owner(todo)) {
-          this.action('删除 Todo', () => { this.confirmDelete(todo) }, false,
-            () => this.model.online && !this.model.blocked(todo))
-        }
-      }
     }
     if (this.model.draft) {
       this.action('继续本机草稿', () => { this.model.resume() })
     }
-    ForEach(this.model.orderedItems(todo), (record: Item) => {
-      Row({ space: 8 }) {
-        this.check(todo, record, false)
-        Column({ space: 4 }) {
-          Text(record.text.split('\n')[0]).fontSize(17).fontWeight(FontWeight.Medium)
-            .fontColor(record.done ? $r('app.color.secondary_ink') : $r('app.color.ink'))
-            .decoration({ type: record.done ? TextDecorationType.LineThrough : TextDecorationType.None })
-          if (record.text.includes('\n')) { this.small(record.text.split('\n')[1]) }
-          this.small(creationTime(record.createdAt))
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start).onClick(() => { this.model.start(record) })
-        Text(this.model.blocked(todo) ? '只读' : '›').fontSize(14).fontColor($r('app.color.secondary_ink'))
-          .onClick(() => { this.model.start(record) })
-        if (this.model.canDelete(record.creatorId)) {
-          this.action('删除', () => { this.confirmDelete(todo, record) }, false,
-            () => this.model.online && !this.model.blocked(todo))
-        }
-      }.width('100%').constraintSize({ minHeight: 48 })
-      Divider().color($r('app.color.line'))
-    }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
-    this.action(this.model.blocked(todo) ? '＋ 写一条草稿' : '＋ 添加事项', () => { this.model.start() }, true)
+    List() {
+      ForEach(this.model.orderedItems(todo), (record: Item) => {
+        ListItem() {
+          Row({ space: 8 }) {
+            this.check(todo, record)
+            Column({ space: 4 }) {
+              Text(record.text.split('\n')[0]).fontSize(15).fontWeight(FontWeight.Medium)
+                .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .fontColor(record.done ? $r('app.color.secondary_ink') : $r('app.color.ink'))
+                .decoration({ type: record.done ? TextDecorationType.LineThrough : TextDecorationType.None })
+              if (record.text.includes('\n')) {
+                Text(record.text.split('\n')[1]).fontSize(12).fontColor($r('app.color.secondary_ink'))
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+            }.layoutWeight(1).constraintSize({ minHeight: 48 }).justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Start).onClick(() => { this.model.start(record) })
+            Text(this.model.blocked(todo) ? '只读' : '›').fontSize(14).fontColor($r('app.color.secondary_ink'))
+              .onClick(() => { this.model.start(record) })
+          }.padding(8).width('100%').constraintSize({ minHeight: 48 }).backgroundColor($r('app.color.panel'))
+        }.swipeAction({ end: this.model.canDelete(record.creatorId) && this.model.online && !this.model.blocked(todo) ?
+          this.deleteAction.bind(this, todo, record) : undefined })
+      }, (record: Item) => JSON.stringify(record) + JSON.stringify(todo.lock))
+    }.width('100%').layoutWeight(1).divider({ strokeWidth: 1, color: $r('app.color.line') })
+    Button(this.model.blocked(todo) ? '＋ 写一条草稿' : '＋ 添加事项', { type: ButtonType.Normal })
+      .width('100%').height(44).borderRadius(10).backgroundColor($r('app.color.action')).fontColor($r('app.color.strong_ink'))
+      .enabled(!this.model.busy).onClick(() => { this.model.start() })
+  }
+  @Builder
+  detailMenu(todo: Todo) {
+    Menu() {
+      MenuItem({ content: '编辑标题' }).enabled(this.model.online && !this.model.busy && !this.model.blocked(todo))
+        .onClick(() => { this.model.editTitle() })
+      if (this.model.owner(todo)) {
+        MenuItem({ content: '删除 Todo' }).enabled(this.model.online && !this.model.busy && !this.model.blocked(todo))
+          .contentFontColor($r('app.color.collaboration_danger')).onClick(() => { this.confirmDelete(todo) })
+      }
+    }
   }
   private confirmDelete(todo: Todo, item?: Item): void {
     this.getUIContext().showAlertDialog({
@@ -462,7 +533,11 @@ export struct TodoListScreen {
   }
   @Builder
   members(todo: Todo) {
-    this.backbar('协作成员')
+    Row() {
+      Text('协作成员').fontSize(20).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+      Blank()
+      this.action('完成', () => { this.model.back() })
+    }.width('100%')
     this.heading(todo.title)
     this.small('已加入 · ' + todo.members.length + ' 人')
     ForEach(todo.members, (user: User) => {
@@ -503,8 +578,17 @@ export struct TodoListScreen {
         }.padding(28).backgroundColor(Color.White)
         this.small('让对方在面板点「加入协作」扫码，或长按复制下方邀请码。邀请 24 小时内有效。')
         Text(this.model.code).fontSize(22).fontColor($r('app.color.accent')).copyOption(CopyOptions.LocalDevice)
+        this.action('分享邀请码', () => { this.shareCode() })
       }
     }
+  }
+  private async shareCode(): Promise<void> {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+    if (!context || !this.model.code) return
+    try {
+      const data = new systemShare.SharedData({ utd: 'general.plain-text', content: this.model.code })
+      await new systemShare.ShareController(data).show(context, {})
+    } catch (_) { this.model.notice = '可以长按邀请码复制分享。' }
   }
 
   private outgoing(todo: Todo, status: string): DirectedInvitation[] {
@@ -609,7 +693,7 @@ export struct TodoListScreen {
     this.backbar('成员资料')
     if (this.model.memberProfile) {
       this.heading(this.model.memberProfile.name)
-      this.avatar(() => this.model.memberProfile?.avatar ?? null, '成员头像')
+      this.avatar(() => this.model.memberProfile?.avatar ?? null, this.model.memberProfile.name, '成员头像')
       this.small('性别 · ' + this.genderLabel(this.model.memberProfile.gender))
     } else if (this.model.memberProfileError) {
       this.notice(this.model.memberProfileError)
@@ -620,30 +704,22 @@ export struct TodoListScreen {
   }
 
   @Builder
-  invitationInboxEntry() {
-    Button({ type: ButtonType.Normal }) {
-      Row({ space: 8 }) {
-        Text('协作邀请').layoutWeight(1).fontSize(14).fontColor($r('app.color.collaboration_accent'))
-        if (this.model.incoming.length > 0) {
-          Text(this.model.incoming.length.toString()).fontSize(13).fontColor($r('app.color.collaboration_accent'))
-        }
-      }.width('100%')
-    }.width('100%').height(44).padding({ left: 12, right: 12 })
-    .backgroundColor($r('app.color.panel')).border({ width: 1, color: $r('app.color.line'), radius: 10 })
-    .enabled(!this.model.busy).onClick(() => { this.model.navigate('invitations') })
-  }
-
-  @Builder
   pageContent() {
     Column({ space: 12 }) {
         if (this.model.page !== 'auth' && !this.model.online) { this.notice('正在连接服务 · 当前显示上次同步内容') }
-        if (this.model.error) { this.notice(this.model.error) }
+        if (this.model.error) {
+          Row() {
+            Text(this.model.error).layoutWeight(1).fontSize(14).fontColor($r('app.color.collaboration_danger'))
+            Button('×').width(44).height(44).accessibilityText('关闭错误提示').backgroundColor(Color.Transparent)
+              .fontColor($r('app.color.collaboration_danger')).onClick(() => { this.model.error = '' })
+          }.width('100%').padding(8).backgroundColor($r('app.color.danger_tint')).borderRadius(10)
+        }
         if (this.model.notice) { this.notice(this.model.notice) }
         if (this.model.page === 'auth') { this.auth() }
         else if (this.model.page === 'board') { this.board() }
         else if (this.model.page === 'detail' && this.model.current()) {
           // Rebuild the detail builder when its by-value snapshot changes.
-          ForEach([this.model.current()!], (todo: Todo) => { this.detail(todo) },
+          ForEach([this.model.current()!], (todo: Todo) => { this.detailContent(todo) },
             (todo: Todo) => JSON.stringify(todo))
         }
         else if (this.model.page === 'editor') { this.edit() }
@@ -653,31 +729,12 @@ export struct TodoListScreen {
             (todo: Todo) => JSON.stringify(todo))
         }
         else if (this.model.page === 'member-profile') { this.memberProfile() }
-        else if (this.model.page === 'more') {
-          this.backbar('更多')
-          this.invitationInboxEntry()
-          this.action('加入协作', () => { this.input = ''; this.model.navigate('join') })
-          this.action('账号', () => { this.model.openAccount() })
-        }
         else if (this.model.page === 'invitations') { this.inbox() }
         else if (this.model.page === 'invitation') { this.invitation() }
         else if (this.model.page === 'choose-people' || this.model.page === 'member-pick') { this.choosePeople() }
         else if (this.model.page === 'account') {
-          this.backbar('账号')
-          this.avatar(() => this.model.profile?.avatar ?? null)
-          this.heading(this.model.username)
-          if (this.model.profile) {
-            this.small('性别 · ' + this.genderLabel(this.model.profile.gender))
-            this.action('编辑个人资料', () => {
-              this.avatarRequest++
-              this.choosingAvatar = false
-              this.model.editProfile()
-            }, true)
-          } else if (!this.model.busy) {
-            this.action('重试读取资料', () => { this.model.loadProfile() })
-          }
-          this.small(this.model.endpoint)
-          this.action('退出登录', () => { this.model.logout() })
+          this.backbar('个人资料')
+          if (!this.model.busy) { this.action('重试读取资料', () => { this.model.openAccount() }) }
         } else if (this.model.page === 'profile') {
           this.profileEditor()
         } else if (this.model.page === 'create' || this.model.page === 'join') {
@@ -707,12 +764,12 @@ export struct TodoListScreen {
             this.model.createOrJoin(this.input, this.model.page === 'join')
           }, true, () => !!this.input.trim() && !this.scanning)
         }
-    }.width('100%').height(this.model.page === 'board' ? '100%' : undefined)
+    }.width('100%').height(this.model.page === 'board' || this.model.page === 'detail' ? '100%' : undefined)
       .padding(16).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.paper'))
   }
 
   build() {
-    if (this.model.page === 'board') {
+    if (this.model.page === 'board' || this.model.page === 'detail') {
       this.pageContent()
     } else {
       Scroll() { this.pageContent() }

@@ -136,6 +136,7 @@ private fun AvatarStack(model: TodoListViewModel, people: List<Member>, size: Dp
 internal fun TodoActions(
     model: TodoListViewModel,
     todo: Todo,
+    allowSwipe: Boolean = false,
     content: @Composable (Modifier, highlighted: Boolean) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -153,7 +154,8 @@ internal fun TodoActions(
             )
         // The long-press container color and outline are drawn by the card/row itself:
         // a background applied here would sit behind an opaque card surface.
-        content(target, expanded)
+        SwipeDelete(allowSwipe && model.canDelete(todo.ownerId) && todo.titleVersion != null &&
+            !todo.blocked && !model.busy && !model.offline, { deleting = true }) { content(target, expanded) }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("协作") }, onClick = {
                 expanded = false

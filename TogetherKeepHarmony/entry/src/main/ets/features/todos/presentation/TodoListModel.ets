@@ -381,8 +381,10 @@ export class TodoListModel {
     })
   }
   async openAccount(): Promise<void> {
+    if (this.busy) return
     this.navigate('account')
     await this.loadProfile()
+    if (this.page === 'account' && !this.error) this.editProfile()
   }
   async loadProfile(): Promise<void> {
     await this.run(async () => {
@@ -446,7 +448,7 @@ export class TodoListModel {
   cancelProfile(): void {
     if (this.busy) return
     this.clearProfileDraft()
-    this.navigate('account')
+    this.navigate('board')
   }
   async saveProfile(): Promise<void> {
     await this.run(async () => {
@@ -462,7 +464,7 @@ export class TodoListModel {
         this.applyProfile((await this.repo.updateProfile(update)).user)
       }
       this.clearProfileDraft()
-      this.page = 'account'
+        this.page = 'board'
     })
   }
   async createOrJoin(input: string, join: boolean): Promise<void> {
@@ -546,7 +548,14 @@ export class TodoListModel {
   async check(todo: Todo, item: Item): Promise<void> {
     if (this.blocked(todo)) return
     await this.run(async () => {
-      try { await this.repo.post<Object>(this.path(todo.id,'check'), { itemId: item.id, done: !item.done }) }
+      const previous = this.todos
+      const checked: Item = { id: item.id, text: item.text, version: item.version, done: !item.done,
+        creatorId: item.creatorId, createdAt: item.createdAt }
+      this.todos = previous.map((current: Todo) => current.id !== todo.id ? current :
+        this.copyTodo(current, current.items.map((row: Item) => row.id === checked.id ? checked : row)))
+      this.cacheJSON = ''
+      try { await this.repo.post<Object>(this.path(todo.id,'check'), { itemId: item.id, done: checked.done }) }
+      catch (error) { this.todos = previous; throw error as Error }
       finally { await this.refresh() }
     })
   }
@@ -741,7 +750,7 @@ export class TodoListModel {
     if (this.page === 'choose-people') { this.navigate('create'); return true }
     if (this.page === 'member-pick') { this.navigate('members'); return true }
     if (this.page === 'invitation') { this.navigate(this.invitationOrigin); return true }
-    if (this.page === 'account') { this.navigate('more'); return true }
+    if (this.page === 'account') { this.navigate('board'); return true }
     if (this.page === 'profile') { this.cancelProfile(); return true }
     if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }
     if (this.page === 'editor') { this.leaveDraft(false); return true }

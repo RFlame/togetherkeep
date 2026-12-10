@@ -64,6 +64,20 @@ function setup(todos, incoming = []) {
   return { model: new TodoListModel(repo), server, posts, writes, repo }
 }
 
+test('checking reorders immediately and rolls back even when the refresh fails', async () => {
+  const { model, repo } = setup([todo('list', [item('first', false), item('second', false)])])
+  let reject
+  repo.post = () => new Promise((_, fail) => { reject = fail })
+  repo.getState = async () => { throw new Error('offline') }
+  const entry = model.todos[0]
+  const checking = model.check(entry, entry.items[0])
+  assert.deepEqual(ids(model.orderedItems(model.todos[0])), ['second', 'first'])
+  reject(new Error('save failed'))
+  await checking
+  assert.deepEqual(ids(model.orderedItems(model.todos[0])), ['first', 'second'])
+  assert.equal(model.todos[0].items[0].done, false)
+})
+
 test('creator and accepted collaborators follow the snapshot order and exclude pending invitations', () => {
   const third = { id: 'third', name: '第三人', joinedAt: null }
   const entry = {

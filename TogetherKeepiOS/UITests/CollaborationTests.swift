@@ -53,7 +53,7 @@ final class CollaborationTests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
-        XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].exists)
+        XCTAssertFalse(app.buttons["todo.deleteItem.Guest item"].exists)
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         XCTAssertFalse(app.buttons["删除 Todo"].exists)
         let ownerLock = try await request(path + "/lock", token: owner, body: [:])
@@ -102,10 +102,13 @@ final class CollaborationTests: XCTestCase {
         screenshot("04-editor-after-lease-expiry")
         app.buttons["取消"].tap()
         app.buttons["放弃修改"].tap()
+        let guestItem = app.buttons["todo.item.Guest item"]
+        XCTAssertTrue(guestItem.waitForExistence(timeout: 8))
+        guestItem.swipeLeft()
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].waitForExistence(timeout: 8))
         app.buttons["todo.deleteItem.Guest item"].tap()
         app.sheets["删除此事项？"].buttons["删除事项"].tap()
-        let removed = app.buttons["todo.deleteItem.Guest item"]
+        let removed = guestItem
         let removedPredicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: removed)
         await fulfillment(of: [removedPredicate], timeout: 8)
         screenshot("05-guest-deleted-own-item")
@@ -120,7 +123,7 @@ final class CollaborationTests: XCTestCase {
         try login(app, username: ownerName)
         XCTAssertTrue(savedCard.waitForExistence(timeout: 10))
         savedCard.tap()
-        XCTAssertTrue(app.buttons["todo.deleteItem.Owner item"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["todo.item.Owner item"].waitForExistence(timeout: 8))
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
         app.buttons["删除 Todo"].tap()
         app.alerts["删除此 Todo？"].buttons["删除 Todo"].tap()
@@ -235,6 +238,11 @@ final class CollaborationTests: XCTestCase {
         app.buttons["列表"].tap()
         let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
         try require(row.waitForExistence(timeout: 8), "The shared board should appear in list mode")
+        row.swipeLeft()
+        app.buttons["删除"].tap()
+        let deleteAlert = app.alerts["删除此 Todo？"]
+        try require(deleteAlert.waitForExistence(timeout: 5), "Swiping must ask before deleting the board")
+        deleteAlert.buttons["取消"].tap()
         try longPressMenu(app, on: row, menuItem: app.buttons["删除"], title: title)
         XCTAssertTrue(app.buttons["归档"].exists)
         screenshot("v1-r3-owner-context-menu")
@@ -266,6 +274,10 @@ final class CollaborationTests: XCTestCase {
         screenshot("v1-r3-guest-context-menu-no-delete")
         collaborate.tap()
         try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8), "The member list should open")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ownerName)).firstMatch.tap()
+        try require(app.navigationBars["成员资料"].waitForExistence(timeout: 8), "An accepted member can view a collaborator")
+        XCTAssertFalse(app.buttons["保存"].exists)
+        app.navigationBars["成员资料"].buttons.firstMatch.tap()
         app.buttons["完成"].tap()
         app.buttons["卡片"].tap()
         try require(card.waitForExistence(timeout: 8), "The guest should return to card mode")
@@ -507,16 +519,16 @@ final class CollaborationTests: XCTestCase {
         let app = launchApp()
         try login(app, username: username)
         try openProfile(app)
-        app.textFields["姓名"].tap()
-        app.textFields["姓名"].typeText(" Cancelled")
+        app.textFields["昵称"].tap()
+        app.textFields["昵称"].typeText(" Cancelled")
         app.buttons["取消"].tap()
         let cancelled = try await profile(token)
         XCTAssertEqual(cancelled["name"] as? String, username)
         XCTAssertTrue(cancelled["avatar"] as? String == avatar, "Cancelling should preserve the saved avatar")
 
         try openProfile(app)
-        app.textFields["姓名"].tap()
-        app.textFields["姓名"].typeText(String(repeating: "x", count: 45))
+        app.textFields["昵称"].tap()
+        app.textFields["昵称"].typeText(String(repeating: "x", count: 45))
         app.buttons["保存"].tap()
         XCTAssertTrue(app.staticTexts["姓名为空或超过长度限制"].waitForExistence(timeout: 8))
         let rejected = try await profile(token)
@@ -533,11 +545,11 @@ final class CollaborationTests: XCTestCase {
         try require(femaleRow.waitForExistence(timeout: 8), "The female option should appear in the gender menu")
         screenshot("profile-gender-menu")
         try tapCenter(app, element: femaleRow)
-        app.textFields["姓名"].tap()
-        app.textFields["姓名"].typeText(" Saved")
+        app.textFields["昵称"].tap()
+        app.textFields["昵称"].typeText(" Saved")
         app.buttons["保存"].tap()
         let dismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["昵称"]
         )
         await fulfillment(of: [dismissed], timeout: 10)
         XCTAssertTrue(boardMenu(in: app).waitForExistence(timeout: 10))
@@ -554,7 +566,7 @@ final class CollaborationTests: XCTestCase {
         try logout(app)
         try login(app, username: username)
         try openProfile(app)
-        XCTAssertEqual(app.textFields["姓名"].value as? String, username + " Saved")
+        XCTAssertEqual(app.textFields["昵称"].value as? String, username + " Saved")
         XCTAssertTrue(genderPicker.label.contains("女") || (genderPicker.value as? String) == "女")
         XCTAssertFalse(app.buttons["移除头像"].exists)
         screenshot("profile-after-relogin")
@@ -570,14 +582,14 @@ final class CollaborationTests: XCTestCase {
         let app = launchApp()
         try login(app, username: username)
         try openProfile(app)
-        app.buttons["选择照片"].tap()
+        app.buttons["更换头像"].tap()
         try await pickFixturePhoto(in: app)
         let beforeUpload = try await profile(token)
         XCTAssertTrue(beforeUpload["avatar"] is NSNull)
         screenshot("profile-selected-avatar")
         app.buttons["保存"].tap()
         let uploadedDismissal = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"), object: app.textFields["姓名"]
+            predicate: NSPredicate(format: "exists == false"), object: app.textFields["昵称"]
         )
         await fulfillment(of: [uploadedDismissal], timeout: 12)
 
@@ -738,11 +750,11 @@ final class CollaborationTests: XCTestCase {
     private func openProfile(_ app: XCUIApplication) throws {
         try openAccountMenu(app)
         try tapMenuItem(app, "个人资料")
-        if !app.textFields["姓名"].waitForExistence(timeout: 8) {
+        if !app.textFields["昵称"].waitForExistence(timeout: 8) {
             if !app.buttons["个人资料"].exists { try openAccountMenu(app) }
             try tapMenuItem(app, "个人资料")
         }
-        try require(app.textFields["姓名"].waitForExistence(timeout: 8), "The profile editor should open")
+        try require(app.textFields["昵称"].waitForExistence(timeout: 8), "The profile editor should open")
     }
 
     @MainActor
@@ -752,6 +764,8 @@ final class CollaborationTests: XCTestCase {
                 try openAccountMenu(app)
             }
             try tapMenuItem(app, "退出登录")
+            let confirmation = app.alerts["退出登录？"].buttons["退出登录"]
+            if confirmation.waitForExistence(timeout: 3) { confirmation.tap() }
             if app.textFields["用户名"].waitForExistence(timeout: 8) { return }
             // A system sheet can swallow the menu action; decline it and retry.
             dismissSavePasswordPrompt(app, timeout: 2)

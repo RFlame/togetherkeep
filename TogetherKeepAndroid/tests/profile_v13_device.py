@@ -171,9 +171,9 @@ def shot(file):
 
 
 def profile_page():
-    tap("更多")
+    tap("账户")
     tap("个人资料")
-    show("编辑资料")
+    show("保存")
 
 
 def app_login(username=OLD_NAME):
@@ -186,8 +186,8 @@ def app_login(username=OLD_NAME):
 
 
 def app_logout():
-    tap("更多")
-    tap("退出账号", exact=False)
+    tap("账户")
+    tap("退出登录")
     tap("退出")
     show("创建新账号")
 
@@ -217,7 +217,7 @@ def member_profile_checks(owner_token, peer_token, saved):
     api(member_path, "PATCH", {"name": "RenamedByPeer"}, peer_token, expected=404)
     assert profile(owner_token) == saved
 
-    tap("返回面板")
+    tap("取消")
     app_logout()
     app_login(OTHER_NAME)
     tap("ProfileSharedOne")
@@ -328,10 +328,9 @@ def oversized_avatar_checks(token, saved):
     large_image = avatar_png(width, height, pixels)
     assert len(large_image) > 256 * 1024
     seed_image(LARGE_AVATAR, large_image)
-    tap("编辑资料")
     choose_avatar(LARGE_AVATAR, "picker-large.xml")
     tap("保存")
-    show("编辑资料", timeout=25)
+    profile_page()
     compressed = profile(token)
     assert compressed["avatar"].startswith("data:image/jpeg;base64,")
     assert len(base64.b64decode(compressed["avatar"].split(",")[1])) <= 256 * 1024
@@ -362,35 +361,34 @@ def exercise():
     show("未设置")
     show("默认头像")
     shot("01-legacy-profile.png")
-    tap("编辑资料")
-    write_field("姓名", "CancelledDraft", OLD_NAME)
+    write_field("昵称", "CancelledDraft", OLD_NAME)
     tap("女")
     tap("取消")
+    profile_page()
     show(OLD_NAME)
     assert profile(old_token) == initial
     assert "PATCH /me" not in (OUTPUT / "profile-server.log").read_text(encoding="utf-8")
     print("Editing and cancelling sent no PATCH and kept legacy values", flush=True)
 
-    tap("编辑资料")
-    write_field("姓名", NEW_NAME + "Q", OLD_NAME)
+    write_field("昵称", NEW_NAME + "Q", OLD_NAME)
     tap("其他")
     tap("保存")
     show("姓名为空或超过长度限制")
-    show("编辑个人资料")
+    show("个人资料")
     assert profile(old_token) == initial
     assert '"PATCH /me HTTP/1.1" 400' in (OUTPUT / "profile-server.log").read_text(encoding="utf-8")
     shot("02-failed-save.png")
     tap("取消")
+    profile_page()
     show(OLD_NAME)
     print("Server rejected 41 characters atomically", flush=True)
 
-    tap("编辑资料")
-    write_field("姓名", NEW_NAME, OLD_NAME)
+    write_field("昵称", NEW_NAME, OLD_NAME)
     tap("男")
     choose_avatar(SMALL_AVATAR, "picker.xml")
     shot("03-edit-avatar.png")
     tap("保存")
-    show("编辑资料", timeout=25)
+    profile_page()
     show(NEW_NAME)
     show("男")
     show("头像")
@@ -398,7 +396,7 @@ def exercise():
     assert saved["name"] == NEW_NAME and saved["gender"] == "male"
     assert saved["avatar"].startswith("data:image/png;base64,")
     assert base64.b64decode(saved["avatar"].split(",")[1]) == small_avatar()
-    tap("返回面板")
+    tap("取消")
     app_logout()
     app_login()
     profile_page()
@@ -415,11 +413,10 @@ def exercise():
     member_profile_checks(old_token, other_token, saved)
     saved = oversized_avatar_checks(old_token, saved)
 
-    tap("编辑资料")
     tap("移除头像")
     tap("未设置")
     tap("保存")
-    show("编辑资料")
+    profile_page()
     show(NEW_NAME)
     show("默认头像")
     show("未设置")

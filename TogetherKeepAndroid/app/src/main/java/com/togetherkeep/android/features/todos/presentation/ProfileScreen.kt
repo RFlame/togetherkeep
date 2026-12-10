@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import com.togetherkeep.android.features.todos.domain.Profile
@@ -36,22 +38,8 @@ private val genders = mapOf(null to "未设置", "male" to "男", "female" to "�
 
 @Composable
 internal fun ProfileScreen(model: TodoListViewModel) {
-    val profile = model.profile ?: return
-    val draft = model.profileDraft
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(if (draft == null) "个人资料" else "编辑个人资料", style = MaterialTheme.typography.headlineMedium)
-        if (draft == null) {
-            ProfileSummary(profile)
-            Button(model::editProfile, enabled = !model.busy) { Text("编辑资料") }
-            TextButton(model::backFromProfile, enabled = !model.busy) { Text("返回面板") }
-        } else {
-            ProfileAvatar(draft)
-            ProfileFields(model, draft)
-        }
-    }
+    val draft = model.profileDraft ?: return
+    ProfileFields(model, draft)
 }
 
 @Composable
@@ -103,34 +91,39 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
             }
         }
     }
-    Row {
-        TextButton({ picker.launch("image/*") }, enabled = !model.busy && !reading) { Text("选择头像") }
-        TextButton({
-            avatarError = false
-            model.changeProfile(draft.copy(avatar = null))
-        }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
-    }
-    if (reading) Text("正在读取头像…")
-    if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
-    OutlinedTextField(
-        draft.name, { model.changeProfile(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
-        label = { Text("姓名") }, supportingText = { Text("1 至 40 个字符") },
-        singleLine = true, enabled = !model.busy
-    )
-    Text("性别", style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        genders.forEach { (value, label) ->
-            FilterChip(
-                selected = draft.gender == value,
-                onClick = { model.changeProfile(draft.copy(gender = value)) },
-                label = { Text(label) },
-                enabled = !model.busy
-            )
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(model::saveProfile, enabled = !model.busy && !reading && draft.name.isNotBlank()) { Text("保存") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         TextButton(model::backFromProfile, enabled = !model.busy) { Text("取消") }
+        Text("个人资料", style = MaterialTheme.typography.titleMedium)
+        TextButton(model::saveProfile, enabled = !model.busy && !reading && draft.name.isNotBlank()) { Text("保存") }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.align(Alignment.CenterHorizontally)) { ProfileAvatar(draft) }
+        Row(Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton({ picker.launch("image/*") }, enabled = !model.busy && !reading) { Text("选择头像") }
+            TextButton({
+                avatarError = false
+                model.changeProfile(draft.copy(avatar = null))
+            }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
+        }
+        if (reading) Text("正在读取头像…")
+        if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
+        OutlinedTextField(
+            draft.name, { model.changeProfile(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
+            label = { Text("昵称") }, supportingText = { Text("1 至 40 个字符") },
+            singleLine = true, enabled = !model.busy
+        )
+        Text("性别", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            genders.forEach { (value, label) ->
+                FilterChip(
+                    selected = draft.gender == value,
+                    onClick = { model.changeProfile(draft.copy(gender = value)) },
+                    label = { Text(label) },
+                    enabled = !model.busy
+                )
+            }
+        }
     }
 }
 
@@ -151,7 +144,8 @@ private fun ProfileAvatar(profile: Profile) {
     } else {
         Surface(Modifier.size(96.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
             Box(contentAlignment = Alignment.Center) {
-                Text("默认头像", style = MaterialTheme.typography.labelMedium)
+                Text(profile.name.take(1), Modifier.semantics { contentDescription = "默认头像" },
+                    style = MaterialTheme.typography.headlineMedium)
             }
         }
     }
