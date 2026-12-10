@@ -272,7 +272,7 @@ final class CollaborationTests: XCTestCase {
         screenshot("v1-r3-guest-archive-empty-personal")
         app.buttons["全部"].tap()
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
-        let collaborate = app.collectionViews.buttons["协作"].firstMatch
+        let collaborate = app.buttons["todo.menu.members"].firstMatch
         try longPressMenu(app, on: row, menuItem: collaborate, title: title)
         try require(collaborate.waitForExistence(timeout: 5), "A member should see the collaboration action")
         XCTAssertFalse(app.buttons["删除"].exists, "A non-creator must not see the delete action")

@@ -202,14 +202,30 @@ def exercise(device, service, emulator_url, database):
     assert Device.bounds(labels["全部"])[0] < Device.bounds(labels["卡片"])[0]
     assert Device.bounds(labels[title])[3] <= Device.bounds(labels[card_date])[1]
     assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
+    assert Device.bounds(labels[card_date])[0] < Device.bounds(labels["0/3"])[0]
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
+    device.tap("归档")
+    device.find("暂无归档的 Todo")
+    device.tap("全部")
+    device.find(title)
+    check = next(node for node in device.nodes() if node.get("content-desc") == "完成：OwnerItem")
+    device.tap_node(check)
+    device.find("1/3")
+    completed = {node.get("text"): node for node in device.nodes()}
+    assert Device.bounds(completed["LegacyItem"])[1] < Device.bounds(completed["OwnerItem"])[1]
+    uncheck = next(node for node in device.nodes() if node.get("content-desc") == "取消完成：OwnerItem")
+    device.tap_node(uncheck)
+    device.find("0/3")
     device.tap("列表")
     device.find(title)
+    assert all(node.get("text") != card_date for node in device.nodes())
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
     assert not any(node.get("text") == "删除" for node in nodes)
+    assert any(re.search(r"\d{1,2}:\d{2}", node.get("text", ""))
+               for node in nodes if node.get("text", "").startswith("创建于"))
     device.find("LegacyItem")
     device.screenshot("02-owner-permissions")
 

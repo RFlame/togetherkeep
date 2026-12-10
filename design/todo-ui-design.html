@@ -635,6 +635,7 @@
         <tr><td>键盘</td><td>系统中文键盘；换行键插入换行，不提交。</td><td>系统键盘；编辑区多行，回车换行。</td><td>系统键盘；编辑区多行，回车换行。</td></tr>
         <tr><td>下拉刷新</td><td>面板与详情支持下拉刷新。</td><td>同左。</td><td>同左。</td></tr>
         <tr><td>字体</td><td>系统字体（PingFang SC 优先）。</td><td>系统字体（思源黑体 / 厂商字体）。</td><td>HarmonyOS Sans。</td></tr>
+        <tr><td>视图切换</td><td>「卡片／列表」为图标加文字，原型同样展示。</td><td>「卡片／列表」为文字。</td><td>「卡片／列表」为文字。</td></tr>
         <tr><td>字号</td><td colspan="3">同一套字号与层级；跟随系统字体大小，放大后卡片标题最多两行、事项正文可换行，不截断关键操作。</td></tr>
       </tbody>
     </table>
@@ -662,7 +663,8 @@
     <section class="panel">
       <header><h2>字体层级</h2><p>系统中文字体；数字使用等宽数字。</p></header>
       <div class="type-scale">
-        <div class="type-row"><span class="sample" style="font-size:27px;font-weight:770;letter-spacing:-.03em">Todo 面板</span><span class="specs">27 / 770 · 页面大标题</span></div>
+        <div class="type-row"><span class="sample" style="font-size:27px;font-weight:770;letter-spacing:-.03em">TogetherKeep</span><span class="specs">27 / 770 · 登录页大标题</span></div>
+        <div class="type-row"><span class="sample" style="font-size:11px">2026-12-06</span><span class="specs">11 / 常规 · 卡片创建日期</span></div>
         <div class="type-row"><span class="sample" style="font-size:20px;font-weight:700">周末采购</span><span class="specs">20 / 700 · 详情标题</span></div>
         <div class="type-row"><span class="sample" style="font-size:16px;font-weight:690">买无糖燕麦奶</span><span class="specs">16 / 690 · 卡片标题</span></div>
         <div class="type-row"><span class="sample" style="font-size:15px">看下冷藏区有没有小盒装</span><span class="specs">15 / 常规 · 事项正文</span></div>
@@ -1479,7 +1481,7 @@
         ["协作头像", "叠放展示：相邻头像叠压约 30%、每个头像 2px 纸色描边；最多 3 个 + N，创建者头像与姓名在前，保留「共 N 人」。"]
       ],
       states: ["空面板：暂无 Todo + 新建按钮", "归档筛选为空：暂无归档的 Todo", "他人持锁：卡片显示「周宁正在编辑」", "同步中：轻提示「正在同步…」", "请求失败：错误条 + 关闭 / 重试"],
-      platform: [["all", "下拉刷新、长按、导航栏按钮位置三端一致。"], ["ios", "右滑返回面板。"], ["android", "系统返回键回到桌面，不退出登录。"]],
+      platform: [["all", "下拉刷新、长按、导航栏按钮位置三端一致。"], ["ios", "右滑返回面板；「卡片／列表」显示图标和文字。"], ["android", "系统返回键回到桌面，不退出登录；「卡片／列表」只显示文字。"], ["harmony", "「卡片／列表」只显示文字。"]],
       docs: "PRD 4.2 面板展示、4.3 卡片、4.4 列表、5.2 勾选与撤销；DESIGN 页面与点击区域"
     },
     detail: {

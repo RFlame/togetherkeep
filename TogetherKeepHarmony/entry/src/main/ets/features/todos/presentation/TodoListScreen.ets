@@ -14,15 +14,14 @@ import { CollaborationLine, MemberAvatar } from './CollaborationLine'
 const WATERFALL_GAP = 8
 const TODO_MENU_HINT = '长按打开菜单'
 
-function creationTime(createdAt: number | null | undefined, withTime: boolean = false,
-  fullDate: boolean = false): string {
+function creationTime(createdAt: number | null | undefined, format: 'list' | 'card' | 'detail' = 'list'): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
-  if (fullDate) {
+  if (format === 'card') {
     const date = new Date(createdAt)
     return String(date.getFullYear()).padStart(4, '0') + '-' +
       String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
   }
-  if (!withTime) {
+  if (format === 'list') {
     return new intl.DateTimeFormat(i18n.System.getSystemLocale(), { month: 'short', day: 'numeric' })
       .format(new Date(createdAt))
   }
@@ -303,7 +302,7 @@ export struct TodoListScreen {
         Column({ space: 2 }) {
           Text(todo.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
             .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(creationTime(todo.createdAt, false, true)).fontSize(11).fontColor($r('app.color.secondary_ink'))
+          Text(creationTime(todo.createdAt, 'card')).fontSize(11).fontColor($r('app.color.secondary_ink'))
         }.width('100%').alignItems(HorizontalAlign.Start)
         CollaborationLine({ todo: todo, model: this.model })
         if (this.model.blocked(todo)) {
@@ -477,7 +476,7 @@ export struct TodoListScreen {
       }.width('100%').padding(8).borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
       .justifyContent(FlexAlign.SpaceBetween)
     }
-    this.small(creationTime(todo.createdAt, true))
+    this.small(creationTime(todo.createdAt, 'detail'))
     if (todo.items.length) {
       this.small('已完成 ' + this.model.progress(todo))
       Progress({ value: todo.items.filter((item: Item) => item.done).length, total: todo.items.length,

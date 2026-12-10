@@ -248,9 +248,10 @@ private struct TodoWaterfall: Layout {
 }
 
 private struct CreationTime: View {
+    enum Format { case list, card, detail }
+
     let createdAt: Int64?
-    var includesTime = false
-    var fullDate = false
+    var format: Format = .list
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
@@ -258,18 +259,19 @@ private struct CreationTime: View {
         Group {
             if let createdAt {
                 let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
-                if includesTime {
+                switch format {
+                case .detail:
                     let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, timeZone: timeZone)
                     Text("创建于 \(date, format: format)")
-                } else if fullDate {
+                case .card:
                     Text(date, format: Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
-                } else {
+                case .list:
                     Text(date, format: Date.FormatStyle(locale: locale, timeZone: timeZone).month().day())
                 }
             } else {
                 Text("创建时间未知")
             }
-        }.font(fullDate ? .caption2 : .caption).foregroundStyle(TodoPalette.muted)
+        }.font(format == .card ? .caption2 : .caption).foregroundStyle(TodoPalette.muted)
     }
 }
 
@@ -337,7 +339,7 @@ private struct BoardCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(todo.title).font(.callout.weight(.semibold)).foregroundStyle(TodoPalette.ink)
                             .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                        CreationTime(createdAt: todo.createdAt, fullDate: true)
+                        CreationTime(createdAt: todo.createdAt, format: .card)
                     }
                     CollaborationLine(model: model, todo: todo, avatarSize: 15)
                     if let lock = todo.lock, !lock.mine {
@@ -412,7 +414,7 @@ private struct DetailScreen: View {
                         Button("取消归档") { Task { await model.toggleArchive(todo) } }.disabled(model.busy)
                     }.font(.subheadline)
                 }
-                CreationTime(createdAt: todo.createdAt, includesTime: true)
+                CreationTime(createdAt: todo.createdAt, format: .detail)
                 Button {
                     Task { await model.editTitle(todo) }
                 } label: {

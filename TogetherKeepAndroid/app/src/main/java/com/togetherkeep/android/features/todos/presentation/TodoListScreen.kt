@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -271,13 +272,15 @@ private fun Board(model: TodoListViewModel) {
         }
     }
     Layout(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), content = {
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+        Row(Modifier.horizontalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
             Filter.entries.forEach { choice ->
                 Segment(choice.label, model.filter == choice, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
                     enabled = !model.busy) { model.filter = choice }
             }
         }
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+        Row(Modifier.horizontalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
             Segment("卡片", model.cards, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { model.switchView(true) }
             Segment("列表", !model.cards, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { model.switchView(false) }
         }
@@ -351,14 +354,19 @@ private fun Todo.itemsForDisplay() = items.sortedBy { it.done }
 private fun boardProgress(todo: Todo): String =
     if (todo.isComplete) "已完成 · " + progress(todo) else progress(todo)
 
+private enum class CreationFormat { LIST, CARD, DETAIL }
+
 @Composable
-private fun CreationTime(createdAt: Long?, withTime: Boolean = false, fullDate: Boolean = false) {
+private fun CreationTime(createdAt: Long?, format: CreationFormat = CreationFormat.LIST) {
     val context = LocalContext.current
     val text = if (createdAt == null) "创建时间未知" else {
         val date = Date(createdAt)
-        if (withTime) "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
-        else if (fullDate) SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
-        else SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"), Locale.getDefault()).format(date)
+        when (format) {
+            CreationFormat.DETAIL -> "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+            CreationFormat.CARD -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+            CreationFormat.LIST -> SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
+                Locale.getDefault()).format(date)
+        }
     }
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -374,7 +382,7 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(todo.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                     lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                CreationTime(todo.createdAt, fullDate = true)
+                CreationTime(todo.createdAt, CreationFormat.CARD)
             }
             CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surface)
             if (todo.blocked) {
@@ -507,7 +515,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
             TextButton({ model.setArchived(todo) }, enabled = !model.busy) { Text("取消归档") }
         }
     }
-    CreationTime(todo.createdAt, withTime = true)
+    CreationTime(todo.createdAt, CreationFormat.DETAIL)
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = todo.titleVersion != null && !todo.blocked &&
         !model.offline && !model.busy, onClickLabel = "编辑标题", onClick = model::editTitle),
         verticalAlignment = Alignment.CenterVertically) {

@@ -120,6 +120,7 @@ struct BoardActions: ViewModifier {
         content
             .contextMenu {
                 Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
+                    .accessibilityIdentifier("todo.menu.members")
                 Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
                     Task { await model.toggleArchive(todo) }
                 }.disabled(model.busy)
