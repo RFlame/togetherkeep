@@ -126,7 +126,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5"/><path d="M9 2.8v2.4M15 2.8v2.4"/></svg>
         TogetherKeep <small>产品需求总览</small>
       </div>
-      <div class="stamp">整理于 2026-12-10 · 对应 PRD v1.2 / 设计稿 v1.3 · 基于仓库文档 / 契约 / 合并记录</div>
+      <div class="stamp">同步于 2026-12-10 · 对应 PRD v1.2 / 设计稿 v1.3 · 已按仓库代码与合并记录更新实现进度</div>
     </div>
     <h1>三端协作 Todo：<em>一张页面</em>看清需求清单与原型</h1>
     <p class="lede">一张 Todo 下有多条可换行的事项，支持卡片或列表浏览、直接勾选、邀请协作，以及对整张 Todo 的独占编辑。Android、iOS、HarmonyOS 共用同一服务与数据。</p>
@@ -213,7 +213,7 @@
       <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
       <div class="row"><span class="id">30</span><span class="name">邀请入口</span><span class="rule">面板邀请入口增加提示条；邀请被拒绝后支持再次邀请。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">31</span><span class="name">计数显示</span><span class="rule">详情入口显示「成员 · N」；创建选择器显示「完成 · N 人」并随勾选实时更新。</span><span class="chip ok">已交付</span></div>
-      <div class="row"><span class="id">32</span><span class="name">无障碍与头像</span><span class="rule">卡片与列表暴露「长按打开菜单」提示；协作者头像按设计稿 v1.3 改为叠放（2px 纸色描边、叠压约 30%），三端实现待对齐。</span><span class="chip warn">实现待对齐</span></div>
+      <div class="row"><span class="id">32</span><span class="name">无障碍与头像</span><span class="rule">卡片与列表暴露「长按打开菜单」提示；协作者头像按设计稿 v1.3 叠放（2px 纸色描边、叠压约 30%、最多 3 个 + N），三端已实现。</span><span class="chip warn">已实现 · 视觉待验</span></div>
     </div>
 
     <h3>交付与验证 <span class="count">3 项</span></h3>
@@ -265,12 +265,13 @@
         </ol>
       </div>
       <div class="panel">
-        <h4>验证矩阵 <span>2026-12-07 记录 + v1.0 / v1.1 增量</span></h4>
+        <h4>验证矩阵 <span>2026-12-07 记录 + v1.0 / v1.1 / v1.3 增量</span></h4>
         <table class="matrix">
           <thead><tr><th>范围</th><th>结果</th><th>缺口</th></tr></thead>
           <tbody>
             <tr><td>共享服务</td><td>5 项 HTTP 集成 + 3 项生成器回归通过；邀请、抢锁、撤权、租约、幂等、持久化覆盖。</td><td>—</td></tr>
             <tr><td>邀请二维码</td><td>Android / iOS 生成图经 Vision 与 ZXing 识别，均还原邀请码；权限拒绝、取消流程通过。</td><td class="gap">虚拟相机无图，扫码→加入真机待验；鸿蒙仅格式与回调模拟</td></tr>
+            <tr><td>头像叠放（v1.3）</td><td>Android、iOS、HarmonyOS 均按设计稿实现：相邻头像叠压约 30%、每个头像 2px 纸色描边、最多 3 个并保留「+N / 共 N 人」，创建者头像与姓名在前；Android 同版补齐 v1.1 计数与长按文案。</td><td class="gap">设备界面的视觉走查待补（叠压比例、描边与窄屏收缩）</td></tr>
             <tr><td>Android</td><td>Debug APK 构建；API 28 模拟器跑通登录、切换、勾选、只读、编辑；v1.0 瀑布流、长按菜单、归档与标题/删除入口验证。</td><td>—</td></tr>
             <tr><td>iOS</td><td>模拟器构建成功；14 项双账号联调；v1.0 邀请、归档、长按菜单与 UI v1.1 计数/无障碍通过界面测试。</td><td class="gap">CoreSimulator 冷启动问题，设备界面待补</td></tr>
             <tr><td>HarmonyOS</td><td>ArkUI 编译、未签名 HAP；业务模型覆盖邀请、锁、草稿、重试、冲突；HUAWEI 模拟器验证归档取消回来源分类。</td><td class="gap">设备主流程待补；CI 无 SDK，显示「未运行」</td></tr>
@@ -287,8 +288,8 @@
     </div>
     <div class="proto">
       <figure class="shot" style="margin:0">
-        <img src="../design/assets/todo-screens.png" alt="TogetherKeep 三端通用设计稿 v1.2：面板、详情、编辑、协作、加入与扫码等 8 屏">
-        <figcaption>三端通用设计稿 v1.2：8 屏覆盖面板、详情、编辑、协作只读、协作成员、加入协作、扫码与长按菜单</figcaption>
+        <img src="../design/assets/todo-screens.png" alt="TogetherKeep 三端通用设计稿 v1.3：面板、详情、编辑与协作成员四屏选摘">
+        <figcaption>三端通用设计稿 v1.3（四屏选摘）：面板、详情、编辑与协作成员；完整 8 屏见可交互设计稿</figcaption>
       </figure>
       <div class="screens">
         <div class="screen"><b>① Todo 面板</b><p>大标题、创建入口、个人/协作筛选、卡片与列表切换。卡片标题进详情，圆圈直接勾选；超过 3 项显示「查看全部」。</p></div>
@@ -308,7 +309,7 @@
   <section id="deltas">
     <div class="sec-head">
       <h2><span class="no">05</span>近期交付增量</h2>
-      <span class="sec-note">文档之外，已随 v1.0 / v1.1 合并的能力</span>
+      <span class="sec-note">文档之外，已随 v1.0 / v1.1 / v1.3 合并的能力</span>
     </div>
     <div class="delta">
       <div class="panel">
@@ -327,15 +328,24 @@
           <li>面板邀请入口提示条、拒绝后可再次邀请</li>
           <li>创建选择器「完成 · N 人」实时计数；详情入口「成员 · N」</li>
           <li>卡片 / 列表长按菜单的无障碍提示</li>
-          <li>协作者头像并排展示、窄屏优先收起</li>
+          <li>协作者头像并排展示、窄屏优先收起（v1.3 起改为叠放）</li>
         </ul>
       </div>
       <div class="panel">
-        <h4>v1.2 · 文档与设计同步 <span>本次</span></h4>
+        <h4>v1.2 · 文档与设计同步 <span>文档基线</span></h4>
         <ul class="tight">
           <li>PRD 升级 v1.2：补录 8 项已交付能力，核心验收扩至 12 条</li>
-          <li>设计稿统一为三端通用 v1.3（头像叠放），覆盖 8 屏与逐屏规格</li>
-          <li>本汇总页同步更新，落到 docs/product-overview.html</li>
+          <li>设计稿统一为三端通用稿（后续演进到 v1.3），覆盖 8 屏与逐屏规格</li>
+          <li>产品总览页同步更新，落到 docs/product-overview.html</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4>v1.3 · 头像叠放落地 <span>三端实现</span></h4>
+        <ul class="tight">
+          <li>iOS、HarmonyOS、Android 协作头像由并排改为叠放：叠压约 30%、2px 纸色描边、最多 3 个 + N</li>
+          <li>窄屏按 3→2→1→0 收缩；创建者头像与姓名在前，保留「共 N 人」</li>
+          <li>Android 同版补齐 v1.1 文案：「成员 · N」「完成 · N 人」「长按打开菜单」</li>
+          <li>PRD、DESIGN、设计稿与总览页实现状态已同步；设备视觉验收待补</li>
         </ul>
       </div>
     </div>
@@ -347,10 +357,10 @@
       <span class="sec-note">需求文档与已验证范围之间的偏差</span>
     </div>
     <div class="panel">
-      <p class="flow-note">需求文档已升级 v1.2；设计稿由 UI-交互设计师统一为三端通用 8 屏。以下为仍需跟进的事项。</p>
+      <p class="flow-note">需求文档为 v1.2，设计稿为三端通用 v1.3；头像叠放已三端落地。以下为仍需跟进的事项。</p>
       <ul class="tight gaps">
         <li><span class="sev mid">中</span><b>原型仍有空白。</b>8 屏之外，个人资料、定向邀请列表、归档分类没有独立设计稿；规则已在 PRD 与交互规范中，评审与验收时可对照。</li>
-        <li><span class="sev mid">中</span><b>头像叠放待落地。</b>设计稿 v1.3 改为叠放，iOS / 鸿蒙实现仍为并排，Android 按稿对齐中；需在下一版排期与验收。</li>
+        <li><span class="sev low">低</span><b>头像叠放的视觉验收待补。</b>设计稿 v1.3 的叠放规则已在 Android、iOS、鸿蒙实现；叠压比例、2px 描边与窄屏 3→2→1→0 收缩仍需设备界面走查。</li>
         <li><span class="sev mid">中</span><b>设备级验收未闭环。</b>真机扫码→加入、iOS 设备界面、鸿蒙设备主流程待补；鸿蒙 HAP 不在 GitHub 托管 CI 构建。</li>
         <li><span class="sev low">低</span><b>旧数据兼容需在验收中确认。</b>升级前事项没有创建者记录，单独删除会被拒绝；旧记录缺时间时显示「创建时间未知」。</li>
       </ul>
