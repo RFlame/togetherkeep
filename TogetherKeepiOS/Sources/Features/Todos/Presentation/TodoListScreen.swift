@@ -102,6 +102,16 @@ struct TodoListScreen: View {
                         }
                     }
                     .listStyle(.plain).scrollContentBackground(.hidden)
+                    .alert("删除此 Todo？", isPresented: Binding(
+                        get: { model.deletingTodo != nil }, set: { if !$0 { model.deletingTodo = nil } }
+                    )) {
+                        Button("删除", role: .destructive) {
+                            if let todo = model.deletingTodo { Task { await model.delete(todo, item: nil) } }
+                        }
+                        Button("取消", role: .cancel) {}
+                    } message: {
+                        Text("删除后协作成员会同时失去这张 Todo，不可恢复")
+                    }
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.visibleTodos.map(\.id))
                     .refreshable { await model.refresh() }
                     .background(paper)

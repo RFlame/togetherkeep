@@ -48,6 +48,7 @@ final class TodoListModel {
     var error: String?
     private(set) var invalidInvitees: Set<String> = []
     var syncMessage: String?
+    var deletingTodo: Todo?
     var invitation: String?
     var endpoint: String
     var busy = false
