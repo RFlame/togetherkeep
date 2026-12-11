@@ -1,0 +1,630 @@
+name: Internal beta distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Publish selected platforms or delete an existing release
+        type: choice
+        options: [publish, delete]
+        default: publish
+        required: true
+      version:
+        description: Strict semantic version for publish (for example 1.2.3-beta.1)
+        type: string
+        required: false
+        default: ''
+      platforms:
+        description: Comma-separated publish platforms (android,ios,harmony)
+        type: string
+        required: false
+        default: android,ios,harmony
+      releaseId:
+        description: Existing release id for delete
+        type: string
+        required: false
+        default: ''
+      deletePlatform:
+        description: Delete one platform, or the entire release
+        type: choice
+        options: [all, android, ios, harmony]
+        default: all
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: internal-distribution-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate dispatch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.inputs.outputs.action }}
+      platforms: ${{ steps.inputs.outputs.platforms }}
+      android: ${{ steps.inputs.outputs.android }}
+      ios: ${{ steps.inputs.outputs.ios }}
+      harmony: ${{ steps.inputs.outputs.harmony }}
+      release-id: ${{ steps.inputs.outputs.release-id }}
+      delete-platform: ${{ steps.inputs.outputs.delete-platform }}
+    steps:
+      - name: Validate main branch and dispatch inputs
+        id: inputs
+        shell: bash
+        env:
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          INPUT_RELEASE_ID: ${{ inputs.releaseId }}
+          INPUT_DELETE_PLATFORM: ${{ inputs.deletePlatform }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+
+          if os.environ["GITHUB_REF"] != "refs/heads/main":
+              raise SystemExit("Internal distribution may only be dispatched from refs/heads/main.")
+
+          action = os.environ["INPUT_ACTION"]
+          platforms = []
+          release_id = ""
+          delete_platform = ""
+          if action == "publish":
+              version = os.environ["INPUT_VERSION"]
+              semver = re.compile(
+                  r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+                  r"(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
+                  r"(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?"
+                  r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+              )
+              if not semver.fullmatch(version):
+                  raise SystemExit("version must be strict semver without a leading 'v'.")
+              for value in os.environ["INPUT_PLATFORMS"].split(","):
+                  platform = value.strip()
+                  if platform not in {"android", "ios", "harmony"}:
+                      raise SystemExit(f"Unsupported or empty platform: {platform!r}.")
+                  if platform not in platforms:
+                      platforms.append(platform)
+              if not platforms:
+                  raise SystemExit("At least one platform must be selected.")
+          elif action == "delete":
+              release_id = os.environ["INPUT_RELEASE_ID"].strip()
+              if not release_id:
+                  raise SystemExit("releaseId is required for delete.")
+              delete_platform = os.environ["INPUT_DELETE_PLATFORM"]
+              if delete_platform not in {"all", "android", "ios", "harmony"}:
+                  raise SystemExit("deletePlatform must be all, android, ios, or harmony.")
+          else:
+              raise SystemExit("action must be publish or delete.")
+
+          values = {
+              "action": action,
+              "platforms": ",".join(platforms),
+              "android": str("android" in platforms).lower(),
+              "ios": str("ios" in platforms).lower(),
+              "harmony": str("harmony" in platforms).lower(),
+              "release-id": release_id,
+              "delete-platform": delete_platform,
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for key, value in values.items():
+                  output.write(f"{key}={value}\n")
+          PY
+
+  publish-android:
+    name: Publish Android
+    needs: validate
+    if: needs.validate.result == 'success' && needs.validate.outputs.action == 'publish' && needs.validate.outputs.android == 'true'
+    environment: internal-distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+    env:
+      BETA_SERVICE_URL: ${{ secrets.BETA_SERVICE_URL }}
+      BETA_CI_TOKEN: ${{ secrets.BETA_CI_TOKEN }}
+      BETA_VERSION: ${{ inputs.version }}
+      BETA_BUILD_NUMBER: ${{ github.run_number }}
+      BETA_COMMIT: ${{ github.sha }}
+      BETA_RUN_ID: ${{ github.run_id }}
+      BETA_PLATFORMS: ${{ needs.validate.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create or resume the Android artifact
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/android-internal-release.json"
+          python3 .github/ci/beta_client.py create \
+            --run-id "$BETA_RUN_ID" --version "$BETA_VERSION" \
+            --build-number "$BETA_BUILD_NUMBER" --commit "$BETA_COMMIT" \
+            --platforms "$BETA_PLATFORMS" --output "$metadata"
+          python3 - "$metadata" android <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as source:
+              release = json.load(source)
+          artifacts = [item for item in release["artifacts"] if item["platform"] == sys.argv[2]]
+          if len(artifacts) != 1:
+              raise SystemExit(f"Expected one {sys.argv[2]} artifact, found {len(artifacts)}.")
+          artifact = artifacts[0]
+          print(f"artifact-id={artifact['id']}")
+          print(f"available={str(artifact['status'] == 'available').lower()}")
+          if artifact["status"] == "available":
+              print(f"{sys.argv[2]} is already available; upload will not be overwritten.", file=sys.stderr)
+          PY
+      - uses: actions/setup-java@v5
+        if: steps.release.outputs.available != 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Ensure Android SDK 37 is installed
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses < <(yes) > /dev/null
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 'platforms;android-37.0'
+          fi
+      - name: Run Android tests
+        if: steps.release.outputs.available != 'true'
+        working-directory: TogetherKeepAndroid
+        run: ./gradlew --no-daemon test
+      - name: Build and verify the signed release APK
+        if: steps.release.outputs.available != 'true'
+        working-directory: TogetherKeepAndroid
+        shell: bash
+        env:
+          ANDROID_BETA_KEYSTORE_BASE64: ${{ secrets.ANDROID_BETA_KEYSTORE_BASE64 }}
+          ANDROID_BETA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_BETA_KEYSTORE_PASSWORD }}
+          ANDROID_BETA_KEY_ALIAS: ${{ secrets.ANDROID_BETA_KEY_ALIAS }}
+          ANDROID_BETA_KEY_PASSWORD: ${{ secrets.ANDROID_BETA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_BETA_KEYSTORE_BASE64 ANDROID_BETA_KEYSTORE_PASSWORD ANDROID_BETA_KEY_ALIAS ANDROID_BETA_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required secret: $name" >&2
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/togetherkeep-android-beta.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_BETA_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          [[ -s "$keystore" ]]
+          export ORG_GRADLE_PROJECT_betaStoreFile="$keystore"
+          export ORG_GRADLE_PROJECT_betaStorePassword="$ANDROID_BETA_KEYSTORE_PASSWORD"
+          export ORG_GRADLE_PROJECT_betaKeyAlias="$ANDROID_BETA_KEY_ALIAS"
+          export ORG_GRADLE_PROJECT_betaKeyPassword="$ANDROID_BETA_KEY_PASSWORD"
+          ./gradlew --no-daemon \
+            -PbetaVersionCode="$BETA_BUILD_NUMBER" -PbetaVersionName="$BETA_VERSION" \
+            :app:assembleRelease
+          apk="$PWD/app/build/outputs/apk/release/app-release.apk"
+          [[ -s "$apk" ]]
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -perm -u+x | sort -V | tail -n 1)
+          if [[ -z "$apksigner" ]]; then
+            echo 'Android SDK apksigner was not found.' >&2
+            exit 1
+          fi
+          "$apksigner" verify --verbose --print-certs "$apk"
+      - name: Upload the signed Android APK
+        id: upload
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/ci/beta_client.py upload \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --file TogetherKeepAndroid/app/build/outputs/apk/release/app-release.apk
+      - name: Report Android artifact failure
+        if: ${{ failure() && steps.release.outcome == 'success' && steps.release.outputs.artifact-id != '' && steps.release.outputs.available != 'true' && steps.upload.outcome != 'failure' }}
+        shell: bash
+        run: |
+          python3 .github/ci/beta_client.py fail \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --message 'Android validation, signed build, verification, or upload failed in CI.' || true
+
+  publish-ios:
+    name: Publish iOS
+    needs: validate
+    if: needs.validate.result == 'success' && needs.validate.outputs.action == 'publish' && needs.validate.outputs.ios == 'true'
+    environment: internal-distribution
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+    env:
+      BETA_SERVICE_URL: ${{ secrets.BETA_SERVICE_URL }}
+      BETA_CI_TOKEN: ${{ secrets.BETA_CI_TOKEN }}
+      BETA_VERSION: ${{ inputs.version }}
+      BETA_BUILD_NUMBER: ${{ github.run_number }}
+      BETA_COMMIT: ${{ github.sha }}
+      BETA_RUN_ID: ${{ github.run_id }}
+      BETA_PLATFORMS: ${{ needs.validate.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create or resume the iOS artifact
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/ios-internal-release.json"
+          python3 .github/ci/beta_client.py create \
+            --run-id "$BETA_RUN_ID" --version "$BETA_VERSION" \
+            --build-number "$BETA_BUILD_NUMBER" --commit "$BETA_COMMIT" \
+            --platforms "$BETA_PLATFORMS" --output "$metadata"
+          python3 - "$metadata" ios <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as source:
+              release = json.load(source)
+          artifacts = [item for item in release["artifacts"] if item["platform"] == sys.argv[2]]
+          if len(artifacts) != 1:
+              raise SystemExit(f"Expected one {sys.argv[2]} artifact, found {len(artifacts)}.")
+          artifact = artifacts[0]
+          print(f"artifact-id={artifact['id']}")
+          print(f"available={str(artifact['status'] == 'available').lower()}")
+          if artifact["status"] == "available":
+              print(f"{sys.argv[2]} is already available; upload will not be overwritten.", file=sys.stderr)
+          PY
+      - name: Test display ordering
+        if: steps.release.outputs.available != 'true'
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift \
+            TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift \
+            TogetherKeepiOS/Tests/TodoDisplayOrderTests.swift \
+            -o "$RUNNER_TEMP/ios-model-tests"
+          "$RUNNER_TEMP/ios-model-tests"
+      - name: Test the shared state response with the iOS decoder
+        if: steps.release.outputs.available != 'true'
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library \
+            TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift \
+            contracts/state/StateContractTests.swift \
+            -o "$RUNNER_TEMP/ios-state-tests"
+          "$RUNNER_TEMP/ios-state-tests" contracts/state/example.json
+      - name: Build for the iOS Simulator SDK
+        if: steps.release.outputs.available != 'true'
+        working-directory: TogetherKeepiOS
+        run: |
+          xcodebuild -project TogetherKeepiOS.xcodeproj -scheme TogetherKeepiOS \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Archive and export the signed Ad Hoc IPA
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        env:
+          IOS_ADHOC_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_ADHOC_CERTIFICATE_P12_BASE64 }}
+          IOS_ADHOC_CERTIFICATE_PASSWORD: ${{ secrets.IOS_ADHOC_CERTIFICATE_PASSWORD }}
+          IOS_ADHOC_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_ADHOC_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in IOS_ADHOC_CERTIFICATE_P12_BASE64 IOS_ADHOC_CERTIFICATE_PASSWORD IOS_ADHOC_PROVISIONING_PROFILE_BASE64; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required secret: $name" >&2
+              exit 1
+            fi
+          done
+          work="$RUNNER_TEMP/ios-beta-signing"
+          keychain="$RUNNER_TEMP/togetherkeep-ios-beta.keychain-db"
+          profile_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+          installed_profile=''
+          keychain_password=$(openssl rand -hex 32)
+          cleanup() {
+            set +e
+            security delete-keychain "$keychain" >/dev/null 2>&1
+            if [[ -n "$installed_profile" ]]; then rm -f "$installed_profile"; fi
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          mkdir -m 700 "$work"
+          mkdir -p "$profile_dir"
+          export IOS_BETA_WORK="$work"
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          work = Path(os.environ["IOS_BETA_WORK"])
+          for variable, filename in (
+              ("IOS_ADHOC_CERTIFICATE_P12_BASE64", "distribution.p12"),
+              ("IOS_ADHOC_PROVISIONING_PROFILE_BASE64", "adhoc.mobileprovision"),
+          ):
+              value = os.environ.get(variable, "")
+              try:
+                  decoded = base64.b64decode("".join(value.split()), validate=True)
+              except ValueError:
+                  raise SystemExit(f"Secret {variable} is not valid base64.")
+              if not decoded:
+                  raise SystemExit(f"Secret {variable} decoded to an empty file.")
+              destination = work / filename
+              destination.write_bytes(decoded)
+              destination.chmod(0o600)
+          PY
+          certificate="$work/distribution.p12"
+          profile="$work/adhoc.mobileprovision"
+          profile_plist="$work/profile.plist"
+          security cms -D -i "$profile" -o "$profile_plist"
+          profile_name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$profile_plist")
+          profile_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$profile_plist")
+          team_id=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$profile_plist")
+          [[ -n "$profile_name" && -n "$profile_uuid" && -n "$team_id" ]]
+          installed_profile="$profile_dir/$profile_uuid.mobileprovision"
+          cp "$profile" "$installed_profile"
+          chmod 600 "$installed_profile"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security import "$certificate" -k "$keychain" \
+            -P "$IOS_ADHOC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -k "$keychain_password" "$keychain" >/dev/null
+          identity=$(security find-identity -v -p codesigning "$keychain" | \
+            sed -n 's/^[[:space:]]*[0-9][^"]*"\([^"]*\)".*/\1/p' | head -n 1)
+          if [[ -z "$identity" ]]; then
+            echo 'The Ad Hoc P12 did not provide a valid code-signing identity.' >&2
+            exit 1
+          fi
+          export IOS_PROFILE_NAME="$profile_name" IOS_TEAM_ID="$team_id"
+          python3 - <<'PY'
+          import os
+          import plistlib
+
+          options = {
+              "method": "ad-hoc",
+              "teamID": os.environ["IOS_TEAM_ID"],
+              "signingStyle": "manual",
+              "provisioningProfiles": {"com.togetherkeep.ios": os.environ["IOS_PROFILE_NAME"]},
+              "compileBitcode": False,
+              "stripSwiftSymbols": True,
+          }
+          with open(os.path.join(os.environ["IOS_BETA_WORK"], "ExportOptions.plist"), "wb") as output:
+              plistlib.dump(options, output)
+          PY
+          archive="$work/TogetherKeepiOS.xcarchive"
+          ios_marketing_version=${BETA_VERSION%%+*}
+          ios_marketing_version=${ios_marketing_version%%-*}
+          xcodebuild -project TogetherKeepiOS/TogetherKeepiOS.xcodeproj \
+            -scheme TogetherKeepiOS -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$archive" \
+            MARKETING_VERSION="$ios_marketing_version" CURRENT_PROJECT_VERSION="$BETA_BUILD_NUMBER" \
+            CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES \
+            DEVELOPMENT_TEAM="$team_id" PROVISIONING_PROFILE_SPECIFIER="$profile_name" \
+            CODE_SIGN_IDENTITY="$identity" OTHER_CODE_SIGN_FLAGS="--keychain $keychain" \
+            archive
+          xcodebuild -exportArchive -archivePath "$archive" \
+            -exportPath "$work/export" -exportOptionsPlist "$work/ExportOptions.plist"
+          ipa_count=$(find "$work/export" -maxdepth 1 -type f -name '*.ipa' | wc -l | tr -d ' ')
+          [[ "$ipa_count" == 1 ]]
+          ipa_source=$(find "$work/export" -maxdepth 1 -type f -name '*.ipa' -print -quit)
+          cp "$ipa_source" "$RUNNER_TEMP/TogetherKeep-iOS.ipa"
+      - name: Verify the IPA container and application signature
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ipa="$RUNNER_TEMP/TogetherKeep-iOS.ipa"
+          [[ -s "$ipa" ]]
+          python3 - "$ipa" <<'PY'
+          import re
+          import sys
+          import zipfile
+
+          if not zipfile.is_zipfile(sys.argv[1]):
+              raise SystemExit("The exported IPA is not a zip file.")
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              embedded = [
+                  name for name in archive.namelist()
+                  if re.fullmatch(r"Payload/[^/]+\.app/embedded\.mobileprovision", name)
+              ]
+              if len(embedded) != 1:
+                  raise SystemExit(f"Expected one embedded.mobileprovision in Payload/*.app, found {len(embedded)}.")
+              if archive.getinfo(embedded[0]).file_size == 0:
+                  raise SystemExit("embedded.mobileprovision is empty.")
+          PY
+          verify_dir="$RUNNER_TEMP/ios-ipa-verification"
+          rm -rf "$verify_dir"
+          mkdir -p "$verify_dir"
+          unzip -q "$ipa" -d "$verify_dir"
+          app_count=$(find "$verify_dir/Payload" -maxdepth 1 -type d -name '*.app' | wc -l | tr -d ' ')
+          [[ "$app_count" == 1 ]]
+          app=$(find "$verify_dir/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)
+          codesign --verify --deep --strict --verbose=2 "$app"
+      - name: Upload the signed iOS IPA
+        id: upload
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/ci/beta_client.py upload \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --file "$RUNNER_TEMP/TogetherKeep-iOS.ipa"
+      - name: Report iOS artifact failure
+        if: ${{ failure() && steps.release.outcome == 'success' && steps.release.outputs.artifact-id != '' && steps.release.outputs.available != 'true' && steps.upload.outcome != 'failure' }}
+        shell: bash
+        run: |
+          python3 .github/ci/beta_client.py fail \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --message 'iOS validation, signed archive, IPA verification, or upload failed in CI.' || true
+
+  publish-harmony:
+    name: Publish HarmonyOS
+    needs: validate
+    if: needs.validate.result == 'success' && needs.validate.outputs.action == 'publish' && needs.validate.outputs.harmony == 'true'
+    environment: internal-distribution
+    runs-on: [self-hosted, harmony, Windows]
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+    env:
+      BETA_SERVICE_URL: ${{ secrets.BETA_SERVICE_URL }}
+      BETA_CI_TOKEN: ${{ secrets.BETA_CI_TOKEN }}
+      BETA_VERSION: ${{ inputs.version }}
+      BETA_BUILD_NUMBER: ${{ github.run_number }}
+      BETA_COMMIT: ${{ github.sha }}
+      BETA_RUN_ID: ${{ github.run_id }}
+      BETA_PLATFORMS: ${{ needs.validate.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Add Git Bash to the service PATH
+        shell: cmd
+        run: |
+          @echo off
+          for /f "delims=" %%G in ('where git.exe') do (
+            for %%B in ("%%~dpG..\bin") do (
+              if exist "%%~fB\bash.exe" (
+                >> "%GITHUB_PATH%" echo %%~fB
+                exit /b 0
+              )
+            )
+          )
+          echo Git Bash was not found next to a Git installation.
+          exit /b 1
+      - name: Create or resume the HarmonyOS artifact
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/harmony-internal-release.json"
+          python3 .github/ci/beta_client.py create \
+            --run-id "$BETA_RUN_ID" --version "$BETA_VERSION" \
+            --build-number "$BETA_BUILD_NUMBER" --commit "$BETA_COMMIT" \
+            --platforms "$BETA_PLATFORMS" --output "$metadata"
+          python3 - "$metadata" harmony <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as source:
+              release = json.load(source)
+          artifacts = [item for item in release["artifacts"] if item["platform"] == sys.argv[2]]
+          if len(artifacts) != 1:
+              raise SystemExit(f"Expected one {sys.argv[2]} artifact, found {len(artifacts)}.")
+          artifact = artifacts[0]
+          print(f"artifact-id={artifact['id']}")
+          print(f"available={str(artifact['status'] == 'available').lower()}")
+          if artifact["status"] == "available":
+              print(f"{sys.argv[2]} is already available; upload will not be overwritten.", file=sys.stderr)
+          PY
+      - name: Run the existing HarmonyOS debug build
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: bash .github/ci/build-harmony.sh
+      - name: Build and verify the signed release HAP
+        id: harmony-build
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        env:
+          HARMONY_BETA_KEYSTORE_BASE64: ${{ secrets.HARMONY_BETA_KEYSTORE_BASE64 }}
+          HARMONY_BETA_STORE_PASSWORD: ${{ secrets.HARMONY_BETA_STORE_PASSWORD }}
+          HARMONY_BETA_KEY_ALIAS: ${{ secrets.HARMONY_BETA_KEY_ALIAS }}
+          HARMONY_BETA_KEY_PASSWORD: ${{ secrets.HARMONY_BETA_KEY_PASSWORD }}
+          HARMONY_BETA_CERT_CHAIN_BASE64: ${{ secrets.HARMONY_BETA_CERT_CHAIN_BASE64 }}
+          HARMONY_BETA_PROFILE_BASE64: ${{ secrets.HARMONY_BETA_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in HARMONY_BETA_KEYSTORE_BASE64 HARMONY_BETA_STORE_PASSWORD HARMONY_BETA_KEY_ALIAS HARMONY_BETA_KEY_PASSWORD HARMONY_BETA_CERT_CHAIN_BASE64 HARMONY_BETA_PROFILE_BASE64; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required secret: $name" >&2
+              exit 1
+            fi
+          done
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          signing_dir="$temp/harmony-beta-signing"
+          mkdir -p "$signing_dir"
+          chmod 700 "$signing_dir"
+          trap 'rm -rf "$signing_dir"' EXIT
+          decode_secret() {
+            local variable=$1 destination=$2
+            if ! printf '%s' "${!variable}" | base64 --decode > "$destination"; then
+              echo "Secret $variable is not valid base64." >&2
+              exit 1
+            fi
+            chmod 600 "$destination"
+            if [[ ! -s "$destination" ]]; then
+              echo "Secret $variable decoded to an empty file." >&2
+              exit 1
+            fi
+          }
+          decode_secret HARMONY_BETA_KEYSTORE_BASE64 "$signing_dir/beta.p12"
+          decode_secret HARMONY_BETA_CERT_CHAIN_BASE64 "$signing_dir/beta.cer"
+          decode_secret HARMONY_BETA_PROFILE_BASE64 "$signing_dir/beta.p7b"
+          export HARMONY_BETA_STORE_FILE=$(cygpath -am "$signing_dir/beta.p12")
+          export HARMONY_BETA_CERT_CHAIN_FILE=$(cygpath -am "$signing_dir/beta.cer")
+          export HARMONY_BETA_PROFILE_FILE=$(cygpath -am "$signing_dir/beta.p7b")
+          output_dir="TogetherKeepHarmony/entry/build/default/outputs/default"
+          if [[ -d "$output_dir" ]]; then
+            find "$output_dir" -maxdepth 1 -type f -name '*signed.hap' -delete
+          fi
+          BETA_RELEASE=1 bash .github/ci/build-harmony.sh
+          shopt -s nullglob
+          candidates=("$output_dir"/*signed.hap)
+          signed=()
+          for hap in "${candidates[@]}"; do
+            [[ "$hap" == *unsigned.hap ]] && continue
+            [[ -s "$hap" ]] && signed+=("$hap")
+          done
+          if [[ ${#signed[@]} -ne 1 ]]; then
+            echo "Expected exactly one non-empty signed HAP in $output_dir; found ${#signed[@]}." >&2
+            exit 1
+          fi
+          beta_hap="$temp/TogetherKeep-harmony.hap"
+          cp "${signed[0]}" "$beta_hap"
+          printf 'hap-path=%s\n' "$(cygpath -am "$beta_hap")" >> "$GITHUB_OUTPUT"
+      - name: Upload the signed HarmonyOS HAP
+        id: upload
+        if: steps.release.outputs.available != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/ci/beta_client.py upload \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --file "${{ steps.harmony-build.outputs.hap-path }}"
+      - name: Report HarmonyOS artifact failure
+        if: ${{ failure() && steps.release.outcome == 'success' && steps.release.outputs.artifact-id != '' && steps.release.outputs.available != 'true' && steps.upload.outcome != 'failure' }}
+        shell: bash
+        run: |
+          python3 .github/ci/beta_client.py fail \
+            --artifact-id "${{ steps.release.outputs.artifact-id }}" \
+            --message 'HarmonyOS validation, signed build, HAP verification, or upload failed in CI.' || true
+
+  delete:
+    name: Delete internal release
+    needs: validate
+    if: needs.validate.result == 'success' && needs.validate.outputs.action == 'delete'
+    environment: internal-distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BETA_SERVICE_URL: ${{ secrets.BETA_SERVICE_URL }}
+      BETA_CI_TOKEN: ${{ secrets.BETA_CI_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Delete the release or selected platform
+        shell: bash
+        env:
+          RELEASE_ID: ${{ needs.validate.outputs.release-id }}
+          DELETE_PLATFORM: ${{ needs.validate.outputs.delete-platform }}
+        run: |
+          set -euo pipefail
+          arguments=(delete --release-id "$RELEASE_ID")
+          if [[ "$DELETE_PLATFORM" != all ]]; then
+            arguments+=(--platform "$DELETE_PLATFORM")
+          fi
+          python3 .github/ci/beta_client.py "${arguments[@]}"

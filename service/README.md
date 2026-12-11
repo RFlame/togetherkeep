@@ -1,6 +1,6 @@
 # TogetherKeep 协作服务
 
-三端连接同一个服务地址。使用 Python 3.8 或更高版本和标准库 SQLite。在项目根目录启动本机开发服务。
+三端连接同一个服务地址。协作 API 使用 Python 3.8 或更高版本和标准库 SQLite；内测分发的私有 S3 兼容对象存储客户端使用 `requirements.txt` 中的 boto3。在项目根目录启动本机开发服务。
 
 ```sh
 python3 service/server.py
@@ -113,10 +113,47 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 `GET /users/{userId}/avatar` 需 Bearer 会话。调用者可读取自己、当前共同成员，或与自己存在有效待确认定向邀请的用户的头像。成功响应带 `Cache-Control: private, max-age=300` 和 `ETag`。请求带 `If-None-Match` 时按弱比较解析：头值可为逗号分隔的多个 ETag、每项可带 `W/` 弱前缀，或为 `*`；任一项与当前 `ETag` 匹配即返回 304，无 body，仍带 `ETag` 与 `Cache-Control: private, max-age=300`；不匹配返回 200 和图片。头像 URL 为相对路径，缺少头像时为 `null`。资料接口仍返回内联 data URL。
 
+## 三端内测分发
+
+完整的构建签名、Secrets、发布和真机验收步骤见[内测分发指南](../docs/INTERNAL_DISTRIBUTION.md)。下载安装页位于同一服务的 `/beta`，不上传应用商店或第三方内测平台。
+
+服务通过以下环境变量启用内测分发；未配置对象存储时，既有协作 API 和本机测试不受影响，但发布与下载不可用。
+
+| 环境变量 | 含义 |
+| --- | --- |
+| `BETA_TESTER_IDS` | 逗号分隔的内测账号 `users.id`；修改后重启服务 |
+| `BETA_CI_TOKEN` | 仅发布工作流使用的独立高熵凭据，不是用户 Token |
+| `BETA_PUBLIC_BASE_URL` | 当前服务受信任的 HTTPS 外部地址，例如 `https://service.example.com`，用于 iOS OTA manifest |
+| `BETA_S3_ENDPOINT` | S3 兼容服务 HTTPS Endpoint；AWS 默认 Endpoint 可留空 |
+| `BETA_S3_REGION`、`BETA_S3_BUCKET` | 私有 Bucket 所在区域和名称 |
+| `BETA_S3_ACCESS_KEY_ID`、`BETA_S3_SECRET_ACCESS_KEY` | 只能读写指定内测前缀的对象存储凭据 |
+| `BETA_S3_PREFIX` | 可选对象前缀，默认 `internal-releases` |
+
+生产镜像启动前执行 `pip install --no-cache-dir -r service/requirements.txt`，并同时部署 `server.py`、`beta.py` 和 `beta_page.html`。Bucket 禁止公开 ACL；生产 Endpoint 与 `BETA_PUBLIC_BASE_URL` 必须使用设备信任的 HTTPS 证书。
+
+内测人员打开 `/beta`，使用现有 TogetherKeep 用户名和密码登录。浏览器会话使用 `__Host-togetherkeep_beta` Cookie，带 `HttpOnly`、`Secure` 和 `SameSite=Strict`，原 App Bearer 会话不变。名单由部署维护者直接配置，没有申请或资质审核流程。
+
+| 方法和路径 | 调用者 | 功能 |
+| --- | --- | --- |
+| GET `/internal-releases` | 内测账号 | 每端最近 3 个成功产物及近 30 天失败记录 |
+| GET `/internal-releases/artifacts/{id}/download` | 内测账号 | 302 到 10 分钟有效的 Android/HarmonyOS 私有下载地址 |
+| GET `/internal-releases/artifacts/{id}/manifest?ticket=...` | 短时页面授权 | iOS OTA XML manifest，IPA 地址同样限时 10 分钟 |
+| POST `/internal-releases/ci/releases` | CI | 创建或按 `runId` 幂等恢复统一发布 |
+| POST `/internal-releases/ci/artifacts/{id}/upload` | CI | 按文件大小签发 60 分钟有效的预签名 PUT |
+| POST `/internal-releases/ci/artifacts/{id}/complete` | CI | 核验对象大小并记录 SHA-256，开放下载 |
+| POST `/internal-releases/ci/artifacts/{id}/fail` | CI | 标记单端失败，不影响其他平台 |
+| POST `/internal-releases/ci/delete` | CI | 按发布和可选平台删除记录及对象 |
+
+CI 接口使用 `Authorization: Bearer <BETA_CI_TOKEN>`。创建字段为 `runId,version,buildNumber,commit,platforms`；上传字段为 `size,sha256`，响应另含本次 `uploadId` 和 S3 `checksumSHA256`；完成字段为 `uploadId,size,sha256`；删除字段为 `releaseId` 和可选 `platform`。只接受 `.apk`、`.ipa`、`.hap`，单包最大 500 MiB。每次上传使用独立的临时对象键和按上传尝试分代的最终对象键，S3 校验实际内容 SHA-256，服务端再按源 ETag 条件复制为从未签发 PUT 的最终对象，旧任务或 PUT 重放都不能改写当前产物。完成通知按相同上传尝试、大小和 SHA-256 幂等。
+
+每端第 4 个成功产物开放后清理最旧成功产物。超时上传标记失败，失败记录及残留对象在后续发布维护中于 30 天后清理。删除记录会立即撤销页面和地址签发资格，最终下载对象随删除清理；上传临时对象最迟等对应 PUT 地址到期后，在后续列表或发布维护时清除，避免重放留下孤儿对象。删除当前最新产物后页面自动回退到前一个成功产物。已签发地址在 10 分钟内可由持有者访问，这是对象存储直传的授权边界，不提供长期公开链接。
+
+Android 页面提供 APK 下载，iOS 使用 `itms-services` 和动态 manifest，HarmonyOS 提供 HAP 下载及 `hdc install` 指引。iOS 与 HarmonyOS 设备 UDID 均由维护者在签名 Profile 中预先登记。
+
 ## 验证
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级、分批孤儿行清理与历史邀请回填。
+协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级、分批孤儿行清理与历史邀请回填。`test_beta_release.py` 另覆盖内测名单、浏览器 Cookie、CI 鉴权、直传状态、完成幂等、私有下载、iOS manifest、保留数量和按平台删除；对象存储使用测试替身，不需要真实凭据。

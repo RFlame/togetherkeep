@@ -43,4 +43,17 @@ if command -v cygpath >/dev/null; then
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../TogetherKeepHarmony"
-bash "$hvigor" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+build_mode=debug
+case "${BETA_RELEASE:-0}" in
+  1)
+    node ../.github/ci/prepare-harmony-release.js
+    build_mode=release
+    ;;
+  0|'') ;;
+  *)
+    echo 'BETA_RELEASE must be 0 or 1.' >&2
+    exit 1
+    ;;
+esac
+
+bash "$hvigor" assembleHap --mode module -p product=default -p buildMode="$build_mode" --no-daemon

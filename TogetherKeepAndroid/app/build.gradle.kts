@@ -3,6 +3,25 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
 }
 
+val betaVersionCode = providers.gradleProperty("betaVersionCode").map { value ->
+    value.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("betaVersionCode must be a positive 32-bit integer.")
+}.getOrElse(1)
+val betaVersionName = providers.gradleProperty("betaVersionName").map { value ->
+    value.takeIf { it.isNotBlank() } ?: throw GradleException("betaVersionName must not be blank.")
+}.getOrElse("1.0")
+val betaStoreFile = providers.gradleProperty("betaStoreFile").orNull
+val betaStorePassword = providers.gradleProperty("betaStorePassword").orNull
+val betaKeyAlias = providers.gradleProperty("betaKeyAlias").orNull
+val betaKeyPassword = providers.gradleProperty("betaKeyPassword").orNull
+val betaSigningValues = listOf(betaStoreFile, betaStorePassword, betaKeyAlias, betaKeyPassword)
+val betaSigningEnabled = betaSigningValues.all { it != null }
+if (betaSigningValues.any { it != null } && !betaSigningEnabled) {
+    throw GradleException(
+        "Beta signing requires betaStoreFile, betaStorePassword, betaKeyAlias, and betaKeyPassword together."
+    )
+}
+
 android {
     namespace = "com.togetherkeep.android"
     compileSdk = 37
@@ -11,12 +30,32 @@ android {
         applicationId = "com.togetherkeep.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = betaVersionCode
+        versionName = betaVersionName
     }
 
     buildFeatures {
         compose = true
+    }
+
+    signingConfigs {
+        if (betaSigningEnabled) {
+            register("beta") {
+                storeFile = file(betaStoreFile!!)
+                storePassword = betaStorePassword
+                keyAlias = betaKeyAlias
+                keyPassword = betaKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Without CI signing properties this remains a normal unsigned release build.
+            if (betaSigningEnabled) {
+                signingConfig = signingConfigs.getByName("beta")
+            }
+        }
     }
 }
 

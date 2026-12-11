@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TogetherKeep 内测分发</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:#f4f6f3; color:#17251c; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    main { width:min(920px,100%); margin:auto; padding:calc(24px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); }
+    header { margin-bottom:20px; }
+    h1 { font-size:clamp(28px,6vw,42px); margin:0 0 8px; letter-spacing:-.04em; }
+    h2 { margin-top:0; }
+    h3 { font-size:26px; margin:14px 0 8px; }
+    h3 small { font-size:15px; color:#5e6d63; }
+    header p,.note,.empty,small { color:#5e6d63; }
+    nav { display:flex; gap:8px; overflow:auto; padding:4px 0 18px; }
+    nav a { color:#1d5b38; background:#e1ede4; padding:10px 15px; border-radius:999px; text-decoration:none; white-space:nowrap; }
+    section { background:#fff; border:1px solid #e0e6e1; border-radius:22px; padding:22px; margin:16px 0; box-shadow:0 8px 30px #193c2408; }
+    .latest { background:#f6faf7; border-radius:16px; padding:18px; }
+    .badge { display:inline-block; color:#fff; background:#247346; padding:5px 9px; border-radius:7px; font-size:12px; font-weight:700; }
+    .button,button { display:inline-flex; justify-content:center; border:0; border-radius:12px; padding:13px 20px; background:#176b3d; color:#fff; font:inherit; font-weight:700; text-decoration:none; cursor:pointer; min-height:48px; align-items:center; }
+    .hash { overflow-wrap:anywhere; font-size:12px; color:#5e6d63; }
+    code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    details { margin-top:16px; }
+    summary { cursor:pointer; min-height:44px; padding:12px 0; font-weight:650; }
+    .history { list-style:none; padding:0; margin:0; }
+    .history li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid #e7ece8; }
+    .history a { color:#176b3d; font-weight:700; text-decoration:none; white-space:nowrap; }
+    .login { max-width:460px; margin:8vh auto; }
+    label { display:block; margin:18px 0 8px; font-weight:650; }
+    input { display:block; width:100%; margin-top:7px; padding:13px; border:1px solid #b9c8bd; border-radius:10px; font:inherit; font-size:16px; }
+    button { width:100%; margin-top:10px; }
+    .error { color:#a21d2d; background:#fff0f1; padding:12px; border-radius:10px; }
+    @media (max-width:560px) { main { padding-left:14px; padding-right:14px; } section { padding:17px; border-radius:18px; } .history li { align-items:flex-start; flex-direction:column; } .history a { white-space:normal; } }
+    @media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth; } }
+  </style>
+</head>
+<body><main><header><h1>TogetherKeep 内测</h1><p>{{ACCOUNT}}</p></header>{{CONTENT}}<footer><p class="note">安装包仅供内部测试，请勿公开转发。下载授权 10 分钟后过期。</p></footer></main></body>
+</html>
