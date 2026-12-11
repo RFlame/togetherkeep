@@ -1,0 +1,14 @@
+{
+  "name": "togetherkeep-app-icon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "相互记 / TogetherKeep 应用图标的源图形与导出脚本",
+  "type": "module",
+  "scripts": {
+    "export": "node export-icons.mjs",
+    "preview": "node preview.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

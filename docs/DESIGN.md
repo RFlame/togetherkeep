@@ -127,3 +127,25 @@ v1.4 全 App 设计沿用现有的暖纸色、浅深色、多列面板与交互�
 ## 验收
 
 以 iOS 样板先对照原型，随后检查三端构建和关键屏截图。至少覆盖面板、详情、编辑、成员、加入 / 扫码与资料的浅色、深色、窄屏与长标题；在可用设备上验证独立勾选、立即重排、左滑确认、扫码回退及读屏入口。
+
+## 应用名称与图标
+
+应用名跟随系统语言：中文系统显示「相互记」，其他语言显示 TogetherKeep。界面文案目前保持中文，不随名称切换。
+
+| 平台 | 默认（兜底） | 中文 |
+| --- | --- | --- |
+| Android | `res/values/strings.xml` → TogetherKeep | `res/values-zh-rCN/strings.xml` → 相互记 |
+| iOS | `Info.plist` 的 `CFBundleDisplayName` → TogetherKeep | `zh-Hans.lproj/InfoPlist.strings` → 相互记 |
+| HarmonyOS | `AppScope/resources/base/element/string.json` → TogetherKeep | `AppScope/resources/zh_CN/element/string.json` → 相互记 |
+
+包名、目录名、scheme 名、邀请二维码 `togetherkeep://invite/` 与服务端标识都不改名。
+
+图标：暖金 `#eed397` 底 + 深墨 `#26231d` 图形，两张错位叠放的清单卡，前一张带完成勾；纯平涂、不含文字。源图形是 `design/icon/artwork.svg`，导出脚本产出三端资产：
+
+| 平台 | 资产 |
+| --- | --- |
+| iOS | 单尺寸 1024 + Any / Dark（透明底）/ Tinted（灰度不透明） |
+| Android | 自适应图标前景 / 背景 / 单色三层，`ic_launcher` 与 `ic_launcher_round` 共用；前景按 66dp 安全区圆缩放 |
+| HarmonyOS | 1024 分层图标（前景透明、背景纯色不透明）+ 按密度分档的启动窗图标 |
+
+三端桌面效果见[图标预览](../design/assets/icon-preview.png)，源文件与落地清单见 [design/icon/README.md](../design/icon/README.md)。
