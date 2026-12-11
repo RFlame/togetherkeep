@@ -171,7 +171,7 @@ private fun Login(model: TodoListViewModel) {
         if (granted) model.authenticate(url, name, password, register) else model.localNetworkDenied()
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Heading("TogetherKeep")
+        Heading("相互记")
         Row {
             Segment("登录", !register, enabled = !model.busy) { register = false; model.dismissMessage() }
             Segment("注册", register, enabled = !model.busy) { register = true; model.dismissMessage() }
@@ -182,7 +182,7 @@ private fun Login(model: TodoListViewModel) {
             supportingText = if (register) ({ Text("6 至 128 个字符") }) else null, singleLine = true, visualTransformation = PasswordVisualTransformation())
         Text("同步服务", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("服务地址") }, singleLine = true,
-            supportingText = { Text("多人协作时，各端连接同一台 TogetherKeep 服务。") })
+            supportingText = { Text("多人协作时，各端连接同一台相互记服务。") })
         Button({
             if (Build.VERSION.SDK_INT >= 37 && localService(url) &&
                 context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {

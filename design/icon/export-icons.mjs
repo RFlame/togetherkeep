@@ -119,6 +119,16 @@ for (const [density, size] of START_WINDOW_DENSITIES) {
     }),
   );
 }
+// 兜底：密度限定目录万一没被识别，base 里还有一份最大档的。
+writePng(
+  'harmony/entry/src/main/resources/base/media/icon_startwindow.png',
+  toSvg(shapes, {
+    palette: PALETTES.light,
+    background: BACKGROUND.light,
+    backgroundRadius: Math.round(CANVAS * 0.22),
+    size: 216,
+  }),
+);
 
 console.log(`artwork: ${artworkPath}`);
 console.log(`viewport: Android ${ANDROID_VIEWPORT}dp，画布 ${CANVAS}px，安全区缩放 ${android}`);
