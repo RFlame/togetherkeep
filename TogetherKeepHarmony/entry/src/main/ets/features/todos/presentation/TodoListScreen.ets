@@ -14,14 +14,62 @@ import { CollaborationLine, MemberAvatar } from './CollaborationLine'
 const WATERFALL_GAP = 8
 const TODO_MENU_HINT = '长按打开菜单'
 
-function creationTime(createdAt: number | null | undefined, withTime: boolean = false): string {
+function creationTime(createdAt: number | null | undefined, format: 'list' | 'card' | 'detail' = 'list'): string {
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return '创建时间未知'
-  if (!withTime) {
+  if (format === 'card') {
+    const date = new Date(createdAt)
+    return String(date.getFullYear()).padStart(4, '0') + '-' +
+      String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  }
+  if (format === 'list') {
     return new intl.DateTimeFormat(i18n.System.getSystemLocale(), { month: 'short', day: 'numeric' })
       .format(new Date(createdAt))
   }
   const formatter = new intl.DateTimeFormat(i18n.System.getSystemLocale(), { dateStyle: 'short', timeStyle: 'short' })
   return '创建于 ' + formatter.format(new Date(createdAt))
+}
+
+const BOARD_CONTROL_GAP = 8
+
+@ComponentV2
+struct BoardControls {
+  @Require @Param model: TodoListModel
+  @Local availableWidth: number = 0
+  @Local filterWidth: number = 0
+  @Local modeWidth: number = 0
+
+  private wraps(): boolean {
+    return this.availableWidth > 0 && this.filterWidth + this.modeWidth + BOARD_CONTROL_GAP > this.availableWidth
+  }
+
+  build() {
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+      Row() {
+        ForEach(['全部', '个人', '协作', '归档'], (tab: string) => {
+          Button(tab, { type: ButtonType.Normal }).padding({ left: 6, right: 6 })
+            .constraintSize({ minWidth: 44, minHeight: 44 }).fontSize(14).borderRadius(10)
+            .fontColor(this.model.filter === tab ? $r('app.color.collaboration_accent') : $r('app.color.collaboration_ink'))
+            .backgroundColor(this.model.filter === tab ? $r('app.color.panel') : Color.Transparent)
+            .accessibilitySelected(this.model.filter === tab).enabled(!this.model.busy)
+            .onClick(() => { this.model.filter = tab })
+        })
+      }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
+        .flexShrink(0).onSizeChange((_old: SizeOptions, size: SizeOptions) => { this.filterWidth = Number(size.width) })
+      Row() {
+        Row() {
+          ForEach(['卡片', '列表'], (mode: string) => {
+            Button(mode, { type: ButtonType.Normal }).constraintSize({ minWidth: 44, minHeight: 44 })
+              .padding({ left: 6, right: 6 }).fontSize(14).borderRadius(10).fontColor($r('app.color.accent'))
+              .backgroundColor(this.model.cards === (mode === '卡片') ? $r('app.color.panel') : Color.Transparent)
+              .accessibilitySelected(this.model.cards === (mode === '卡片')).enabled(!this.model.busy)
+              .onClick(() => { this.model.selectMode(mode === '卡片') })
+          })
+        }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
+          .onSizeChange((_old: SizeOptions, size: SizeOptions) => { this.modeWidth = Number(size.width) })
+      }.width(this.wraps() ? '100%' : undefined).justifyContent(FlexAlign.End)
+        .padding({ top: this.wraps() ? BOARD_CONTROL_GAP : 0 }).flexShrink(0)
+    }.width('100%').onSizeChange((_old: SizeOptions, size: SizeOptions) => { this.availableWidth = Number(size.width) })
+  }
 }
 
 @ComponentV2
@@ -251,19 +299,18 @@ export struct TodoListScreen {
   card(todo: Todo) {
     Column({ space: 3 }) {
       Column({ space: 4 }) {
-        Row({ space: 4 }) {
-          this.tile(todo)
-          Text(todo.title).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-            .layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(todo.items.length ? this.model.progress(todo) : '0/0').fontSize(12).fontFamily('monospace')
-            .fontColor($r('app.color.secondary_ink'))
-        }.width('100%')
+        Column({ space: 2 }) {
+          Text(todo.title).fontSize(16).fontWeight(600).fontColor($r('app.color.ink'))
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(creationTime(todo.createdAt, 'card')).fontSize(11).fontColor($r('app.color.secondary_ink'))
+        }.width('100%').alignItems(HorizontalAlign.Start)
         CollaborationLine({ todo: todo, model: this.model })
         if (this.model.blocked(todo)) {
           this.small(todo.lock!.name + '正在编辑 · 只读')
         }
-        this.small(creationTime(todo.createdAt))
-      }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: 6 })
+        Text(todo.items.length ? this.model.progress(todo) : '0/0').fontSize(12).fontWeight(600).fontFamily('monospace')
+          .fontColor($r('app.color.secondary_ink')).width('100%').textAlign(TextAlign.End)
+      }.width('100%').alignItems(HorizontalAlign.Start)
       Divider().color($r('app.color.line'))
       if (!todo.items.length) { this.small('暂无事项') }
       ForEach(this.model.previewItems(todo), (record: Item) => {
@@ -332,7 +379,6 @@ export struct TodoListScreen {
         .bindMenu([{ value: '协作邀请' + (this.model.incoming.length ? ' · ' + this.model.incoming.length : ''),
           action: () => { this.model.navigate('invitations') } }])
     }.width('100%')
-    this.heading('Todo 面板')
     if (this.model.incoming.length && this.model.incoming[0].id !== this.hiddenInvite) {
       Row({ space: 8 }) {
         MemberAvatar({ user: this.model.incoming[0].inviter, model: this.model, diameter: 26 })
@@ -350,27 +396,7 @@ export struct TodoListScreen {
         this.model.navigate('invitations')
       })
     }
-    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-      Row() {
-      ForEach(['全部', '个人', '协作', '归档'], (tab: string) => {
-        Button(tab, { type: ButtonType.Normal }).padding({ left: 6, right: 6 }).constraintSize({ minWidth: 44 }).height(44).fontSize(14).borderRadius(10)
-          .fontColor(this.model.filter === tab ? $r('app.color.collaboration_accent') : $r('app.color.collaboration_ink'))
-          .backgroundColor(this.model.filter === tab ? $r('app.color.panel') : Color.Transparent)
-          .accessibilitySelected(this.model.filter === tab)
-          .enabled(!this.model.busy)
-          .onClick(() => { this.model.filter = tab })
-      })
-      }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
-      Row() {
-        ForEach(['卡片', '列表'], (mode: string) => {
-          Button(mode, { type: ButtonType.Normal }).height(44).constraintSize({ minWidth: 44 }).padding({ left: 6, right: 6 })
-            .fontSize(14).borderRadius(10).fontColor($r('app.color.accent'))
-            .backgroundColor(this.model.cards === (mode === '卡片') ? $r('app.color.panel') : Color.Transparent)
-            .accessibilitySelected(this.model.cards === (mode === '卡片')).enabled(!this.model.busy)
-            .onClick(() => { this.model.selectMode(mode === '卡片') })
-        })
-      }.borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
-    }.width('100%')
+    BoardControls({ model: this.model })
     if (!this.model.rows().length) {
       Column() {
         this.small(this.model.filter === '归档' ? '暂无归档的 Todo' : '暂无 Todo')
@@ -450,7 +476,7 @@ export struct TodoListScreen {
       }.width('100%').padding(8).borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
       .justifyContent(FlexAlign.SpaceBetween)
     }
-    this.small(creationTime(todo.createdAt, true))
+    this.small(creationTime(todo.createdAt, 'detail'))
     if (todo.items.length) {
       this.small('已完成 ' + this.model.progress(todo))
       Progress({ value: todo.items.filter((item: Item) => item.done).length, total: todo.items.length,

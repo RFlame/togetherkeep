@@ -5,9 +5,11 @@ where required. Pass the host URL, emulator URL, and the service's SQLite path.
 """
 
 import argparse
+import calendar
 import json
 import re
 import sqlite3
+import struct
 import subprocess
 import time
 import uuid
@@ -77,6 +79,11 @@ class Device:
     def bounds(node):
         return tuple(map(int, re.findall(r"\d+", node.attrib["bounds"])))
 
+    @staticmethod
+    def todo_row(nodes, title):
+        return next(node for node in reversed(nodes) if node.get("clickable") == "true"
+                    and any(child.get("text") == title for child in node.iter("node")))
+
     def find(self, label):
         return wait_for(
             lambda: next((node for node in self.nodes() if node.get("text") == label), None) is not None,
@@ -127,6 +134,31 @@ class Device:
             self.run("exec-out", "cat", "/sdcard/togetherkeep-test.xml")
         )
 
+    def assert_card_divider(self, left, progress, preview_top):
+        # API 36+ emulator screencap is a 16-byte header followed by RGBA/RGBX pixels.
+        frame = self.run("exec-out", "screencap")
+        width, height, pixel_format, _ = struct.unpack_from("<4I", frame)
+        assert pixel_format in (1, 2) and len(frame) == 16 + width * height * 4, "Unexpected screenshot format"
+
+        def pixel(x, y):
+            offset = 16 + (y * width + x) * 4
+            return frame[offset:offset + 3]
+
+        _, progress_top, right, progress_bottom = progress
+        tolerance = max(2, round((right - left) * 0.02))
+        max_gap = max(2, (progress_bottom - progress_top) // 4)
+        for y in range(progress_bottom, min(preview_top, progress_bottom + max_gap + 1)):
+            middle = (left + right) // 2
+            line = pixel(middle, y)
+            if pixel(middle, y - 1) != line and all(pixel(x, y) == line
+                                                   for x in range(left + tolerance, right - tolerance + 1)):
+                line_end = right - tolerance
+                while line_end < width and pixel(line_end, y) == line:
+                    line_end += 1
+                assert abs(line_end - right) <= tolerance, "Progress is not aligned with the divider's right edge"
+                return
+        raise AssertionError("No continuous divider immediately below progress")
+
 
 class Service:
     def __init__(self, url):
@@ -156,8 +188,10 @@ def exercise(device, service, emulator_url, database):
         service.request("/register", {"username": name, "password": PASSWORD})["token"]
         for name in (owner_name, partner_name)
     ]
-    for label in ("LastCard", "NextCard", "ShortCard"):
-        service.request("/todos", {"title": label}, owner)
+    empty_cards = {
+        label: service.request("/todos", {"title": label}, owner)["id"]
+        for label in ("DifferentDayCard", "LastCard", "NextCard", "ShortCard")
+    }
     title = "LongCard"
     todo = service.request("/todos", {"title": title}, owner)["id"]
     path = "/todos/" + todo
@@ -170,8 +204,16 @@ def exercise(device, service, emulator_url, database):
     own_item = item("OwnerItem", owner)
     partner_item = item("PartnerItem", partner)
     legacy_item = item("LegacyItem", owner)
+    card_timestamp = 1706961600  # 2024-02-03 at 12:00 UTC; assert using the emulator's time zone.
+    card_date = device.run("shell", "date", "-d", f"@{card_timestamp}", "+%Y-%m-%d").decode().strip()
     with sqlite3.connect(database) as connection:
         connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
+        connection.execute("UPDATE todos SET created_at=? WHERE id=?", (card_timestamp * 1000, todo))
+        connection.execute("UPDATE todos SET created_at=NULL WHERE id=?", (empty_cards["ShortCard"],))
+        for label, date in (("NextCard", (2023, 2, 3)), ("LastCard", (2024, 3, 3)),
+                            ("DifferentDayCard", (2024, 2, 5))):
+            timestamp = calendar.timegm((*date, 12, 0, 0)) * 1000
+            connection.execute("UPDATE todos SET created_at=? WHERE id=?", (timestamp, empty_cards[label]))
 
     device.launch()
     device.tap("用户名")
@@ -187,19 +229,63 @@ def exercise(device, service, emulator_url, database):
     device.tap("登录", index=-1)
     device.find("新建 Todo")
 
-    labels = {node.get("text"): node for node in device.nodes()}
-    assert "Todo 面板" in labels
-    assert any(partner_name in n.get("content-desc", "") and "共 2 人" in n.get("content-desc", "") for n in device.nodes())
-    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "卡片", "列表"):
+    nodes = device.nodes()
+    labels = {node.get("text"): node for node in nodes}
+    assert "Todo 面板" not in labels
+    card = Device.todo_row(nodes, title)
+    creator = next((node for node in card.iter("node") if node.get("content-desc") == f"创建者 {owner_name}"), None)
+    assert creator is not None, "Creator is missing from the card"
+    members = next((node for node in card.iter("node") if partner_name in node.get("content-desc", "")
+                    and "共 2 人" in node.get("content-desc", "")), None)
+    assert members is not None, "Collaborator count is missing"
+    for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "全部", "归档", "卡片", "列表",
+                  card_date, "创建时间未知", "0/3", "0/0"):
         assert label in labels, label
+    assert Device.bounds(labels["全部"])[0] < Device.bounds(labels["卡片"])[0]
+    assert Device.bounds(labels[title])[3] <= Device.bounds(labels[card_date])[1]
+    assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
+    assert Device.bounds(labels[card_date])[0] < Device.bounds(labels["0/3"])[0]
+    progress = Device.bounds(labels["0/3"])
+    assert Device.bounds(creator)[3] <= progress[1], "Progress overlaps the creator"
+    assert Device.bounds(members)[3] <= progress[1], "Progress overlaps the member line"
+    device.assert_card_divider(Device.bounds(labels[title])[0], progress, Device.bounds(labels["OwnerItem"])[1])
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
+    device.tap("归档")
+    device.find("暂无归档的 Todo")
+    device.tap("全部")
+    device.find(title)
+    check = next(node for node in device.nodes() if node.get("content-desc") == "完成：OwnerItem")
+    device.tap_node(check)
+    device.find("1/3")
+    completed = {node.get("text"): node for node in device.nodes()}
+    assert Device.bounds(completed["LegacyItem"])[1] < Device.bounds(completed["OwnerItem"])[1]
+    uncheck = next(node for node in device.nodes() if node.get("content-desc") == "取消完成：OwnerItem")
+    device.tap_node(uncheck)
+    device.find("0/3")
     device.tap("列表")
     device.find(title)
+    list_nodes = device.nodes()
+
+    def row_date(label, icon):
+        nodes = tuple(Device.todo_row(list_nodes, label).iter("node"))
+        assert any(node.get("content-desc") == icon for node in nodes), f"{label} is missing its list icon"
+        dates = [text for node in nodes if (text := node.get("text", "")) not in {label, owner_name}
+                 and "›" not in text and re.search(r"\d", text)]
+        assert len(dates) == 1 and not re.search(r"\d{4}", dates[0]), f"{label} is missing a month/day date: {dates}"
+        return dates[0]
+
+    # Compare localized UI text for fixtures rather than assuming the host's month abbreviations.
+    date = row_date(title, "协作清单")
+    assert date == row_date("NextCard", "个人清单"), "List date retains the year"
+    assert date != row_date("LastCard", "个人清单"), "List date does not reflect the creation month"
+    assert date != row_date("DifferentDayCard", "个人清单"), "List date does not reflect the creation day"
     device.tap("卡片")
     device.tap(title)
     nodes = device.nodes()
     assert not any(node.get("text") == "删除" for node in nodes)
+    assert any(re.search(r"\d{1,2}:\d{2}", node.get("text", ""))
+               for node in nodes if node.get("text", "").startswith("创建于"))
     device.find("LegacyItem")
     device.screenshot("02-owner-permissions")
 

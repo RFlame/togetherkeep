@@ -12,8 +12,11 @@ import sys
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+
+from beta import BetaError, BetaHTTPResponse, BetaService
 
 LEASE_SECONDS = 60
 SESSION_SECONDS = 30 * 24 * 3600
@@ -221,7 +224,7 @@ def profile_avatar(value):
 
 
 class Database:
-    def __init__(self, path):
+    def __init__(self, path, beta_config=None, beta_object_store=None):
         self.path = str(path)
         with contextlib.closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
@@ -240,6 +243,8 @@ class Database:
             # per-batch transactions so a big database does not hold the lock.
             cleanup_orphans(db)
             backfill_member_invites(db)
+        self.beta = BetaService(self.path, beta_config, beta_object_store)
+        self.beta.initialize()
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -247,7 +252,62 @@ class Database:
         db.execute('PRAGMA foreign_keys=ON')
         return db
 
-    def request(self, method, path, token, body):
+    def session_user(self, token):
+        if not token:
+            return None
+        with contextlib.closing(self.connect()) as db:
+            return db.execute(
+                'SELECT u.id,COALESCE(p.name,u.name) AS name FROM sessions s '
+                'JOIN users u ON u.id=s.user_id LEFT JOIN user_profiles p ON p.user_id=u.id '
+                'WHERE s.token=? AND s.until>?', (digest(token), time.time())).fetchone()
+
+    def beta_login(self, form):
+        try:
+            result = self.authenticate('/login', form)
+        except Problem as exc:
+            return BetaService.login_page(str(exc))
+        cookie = ('__Host-togetherkeep_beta=' + result['token'] +
+                  '; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict')
+        return BetaHTTPResponse(303, 'text/plain; charset=utf-8', headers={
+            'Location': '/beta', 'Set-Cookie': cookie, 'Cache-Control': 'no-store'})
+
+    def beta_request(self, method, path, token, body, query):
+        parts = path.split('/')
+        if method == 'POST' and path == '/internal-releases/ci/releases':
+            self.beta.require_ci(token)
+            return self.beta.create_release(body)
+        if method == 'POST' and path == '/internal-releases/ci/delete':
+            self.beta.require_ci(token)
+            return self.beta.delete_release(body)
+        if (method == 'POST' and len(parts) == 6 and parts[1] == 'internal-releases' and
+                parts[2] == 'ci' and parts[3] == 'artifacts' and parts[5] in ('upload', 'complete', 'fail')):
+            self.beta.require_ci(token)
+            artifact_id, action = parts[4], parts[5]
+            if action == 'upload':
+                return self.beta.upload_url(artifact_id, body)
+            if action == 'complete':
+                return self.beta.complete(artifact_id, body)
+            return self.beta.fail(artifact_id, body)
+        if method == 'GET' and path == '/internal-releases':
+            return self.beta.releases_for(self.session_user(token))
+        if method == 'GET' and path == '/beta':
+            user = self.session_user(token)
+            return self.beta.page(user) if user else BetaService.login_page()
+        if (method == 'GET' and len(parts) == 5 and parts[1] == 'internal-releases' and
+                parts[2] == 'artifacts'):
+            if parts[4] == 'download':
+                return self.beta.download(self.session_user(token), parts[3])
+            if parts[4] == 'manifest':
+                ticket = parse_qs(query).get('ticket', [''])[0]
+                return self.beta.manifest(ticket)
+        return None
+
+    def request(self, method, path, token, body, query=''):
+        beta_handled = (path == '/beta' or path.startswith('/internal-releases'))
+        if beta_handled:
+            response = self.beta_request(method, path, token, body, query)
+            if response is not None:
+                return response
         if (method, path) == ('GET', '/health'):
             return {'status': 'ok'}
         if method == 'POST' and path in ('/register', '/login'):
@@ -776,24 +836,52 @@ class Handler(BaseHTTPRequestHandler):
         path = ''
         body = None
         try:
-            path = urlsplit(self.path).path
+            target = urlsplit(self.path)
+            path = target.path
             self.connection.settimeout(15)
             length = int(self.headers.get('Content-Length', '0'))
-            limit = 360000 if (self.command, path) == ('PATCH', '/me') else 256000
+            is_login = (self.command, path) == ('POST', '/beta/login')
+            limit = 16000 if is_login else (360000 if (self.command, path) == ('PATCH', '/me') else 256000)
             if not 0 <= length <= limit:
                 # The body is not parsed yet, so classify the path instead of the payload.
                 code = 'request_too_large' if collab_path(self.command, path) else None
                 raise Problem(413, '请求正文过大', code)
-            body = json.loads(self.rfile.read(length).decode('utf-8')) if length else {}
-            if not isinstance(body, dict):
-                raise Problem(400, '请提交 JSON 对象')
+            raw_body = self.rfile.read(length) if length else b''
+            if is_login:
+                values = parse_qs(raw_body.decode('utf-8'), keep_blank_values=True)
+                body = {key: values.get(key, [''])[0] for key in ('username', 'password')}
+            else:
+                body = json.loads(raw_body.decode('utf-8')) if length else {}
+                if not isinstance(body, dict):
+                    raise Problem(400, '请提交 JSON 对象')
             auth = self.headers.get('Authorization', '')
             token = auth[7:] if auth.startswith('Bearer ') else ''
-            response = self.server.store.request(self.command, path, token, body)
+            if not token and (path == '/beta' or
+                              (path.startswith('/internal-releases') and
+                               not path.startswith('/internal-releases/ci/'))):
+                cookies = SimpleCookie()
+                cookies.load(self.headers.get('Cookie', ''))
+                if '__Host-togetherkeep_beta' in cookies:
+                    token = cookies['__Host-togetherkeep_beta'].value
+            if is_login:
+                response = self.server.store.beta_login(body)
+            else:
+                response = self.server.store.request(self.command, path, token, body, target.query)
             status = 200
-        except Problem as exc:
-            status, response = exc.status, {'error': str(exc)}
-            if uses_collab_errors(self.command, path, body) or exc.code == 'request_too_large':
+        except (Problem, BetaError) as exc:
+            if path == '/beta':
+                status = exc.status
+                response = BetaService.html_response(
+                    '<section><h2>无法查看内测发布</h2><p class="error">' + str(exc) + '</p></section>',
+                    '内部测试分发', exc.status)
+            else:
+                status, response = exc.status, {'error': str(exc)}
+            if isinstance(exc, BetaError) and isinstance(response, dict):
+                default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
+                                 404: 'not_found', 409: 'request_conflict', 503: 'service_unavailable'}
+                response['code'] = exc.code or default_codes.get(status, 'bad_request')
+            elif isinstance(response, dict) and (uses_collab_errors(self.command, path, body) or
+                                                 exc.code == 'request_too_large'):
                 default_codes = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden',
                                  404: 'not_found', 409: 'request_conflict', 413: 'request_too_large',
                                  423: 'locked', 503: 'service_unavailable'}
@@ -803,19 +891,29 @@ class Handler(BaseHTTPRequestHandler):
                 response.update(exc.details)
         except (ValueError, UnicodeError):
             status, response = 400, {'error': '请求格式无效'}
-            if uses_collab_errors(self.command, path, body):
+            if uses_collab_errors(self.command, path, body) or path.startswith('/internal-releases'):
                 response['code'] = 'bad_request'
         except sqlite3.IntegrityError as exc:
             status, message, code = integrity_problem(exc)
             print('Database integrity error:', exc, file=sys.stderr)
             response = {'error': message}
-            if uses_collab_errors(self.command, path, body):
+            if uses_collab_errors(self.command, path, body) or path.startswith('/internal-releases'):
                 response['code'] = code
         except sqlite3.OperationalError as exc:
             print('Database operation:', exc, file=sys.stderr)
             status, response = 503, {'error': '数据服务暂不可用，请重试'}
-            if uses_collab_errors(self.command, path, body):
+            if uses_collab_errors(self.command, path, body) or path.startswith('/internal-releases'):
                 response['code'] = 'service_unavailable'
+        if isinstance(response, BetaHTTPResponse):
+            self.send_response(response.status)
+            self.send_header('Content-Type', response.content_type)
+            self.send_header('Content-Length', str(len(response.data)))
+            for name, value in response.headers.items():
+                self.send_header(name, value)
+            self.end_headers()
+            if response.data:
+                self.wfile.write(response.data)
+            return
         cache = 'private, max-age=300' if isinstance(response, tuple) else 'no-store'
         etag = None
         if isinstance(response, tuple):

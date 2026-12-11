@@ -3,9 +3,10 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# The service uses only the Python standard library (http.server + sqlite3),
-# so there are no dependencies to install.
-COPY server.py /app/server.py
+# The collaboration API uses the standard library; private release storage uses boto3.
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+COPY server.py beta.py beta_page.html /app/
 
 # SQLite file lives here and is mounted as a persistent volume by the template.
 RUN mkdir -p /app/data

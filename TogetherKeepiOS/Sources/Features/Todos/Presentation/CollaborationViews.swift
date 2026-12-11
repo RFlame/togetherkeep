@@ -114,31 +114,25 @@ struct BoardActions: ViewModifier {
     let model: TodoListModel
     let todo: Todo
     var allowsSwipe = false
-    @State private var deleting = false
 
     func body(content: Content) -> some View {
         content
             .contextMenu {
                 Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
+                    .accessibilityIdentifier("todo.menu.members")
                 Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
                     Task { await model.toggleArchive(todo) }
                 }.disabled(model.busy)
                 if model.canDelete(todo.ownerId) {
-                    Button(role: .destructive) { deleting = true } label: { Label("删除", systemImage: "trash") }
+                    Button(role: .destructive) { model.deletingTodo = todo } label: { Label("删除", systemImage: "trash") }
                         .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if allowsSwipe, model.canDelete(todo.ownerId), !todo.readOnly, model.syncMessage == nil {
-                    Button("删除", systemImage: "trash", role: .destructive) { deleting = true }
+                    Button("删除", systemImage: "trash", role: .destructive) { model.deletingTodo = todo }
                         .disabled(model.busy)
                 }
-            }
-            .alert("删除此 Todo？", isPresented: $deleting) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) { Task { await model.delete(todo, item: nil) } }
-            } message: {
-                Text("删除后协作成员会同时失去这张 Todo，不可恢复")
             }
     }
 }

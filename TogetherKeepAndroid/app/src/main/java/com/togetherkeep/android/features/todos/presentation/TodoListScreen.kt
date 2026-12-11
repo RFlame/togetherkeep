@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -64,6 +66,8 @@ import com.togetherkeep.android.features.todos.domain.InviteStatus
 import com.togetherkeep.android.features.todos.domain.TodoItem
 import kotlinx.coroutines.delay
 import java.util.Date
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 private val light = lightColorScheme(
     primary = Color(0xff765014), primaryContainer = Color(0xfff6ead0), onPrimaryContainer = Color(0xff765014),
@@ -256,7 +260,6 @@ private fun Board(model: TodoListViewModel) {
             }
         }
     }
-    Heading("Todo 面板")
     model.receivedInvites.firstOrNull()?.takeUnless { it.id == hiddenInvite }?.let { first ->
         val prompt = "${first.inviter.displayName}邀请你协作「${first.title}」"
         val count = model.receivedInvites.size
@@ -268,15 +271,29 @@ private fun Board(model: TodoListViewModel) {
             IconButton({ hiddenInvite = first.id }, Modifier.semantics { contentDescription = "收起邀请提示" }) { Text("×") }
         }
     }
-    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+    Layout(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), content = {
+        Row(Modifier.horizontalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
             Filter.entries.forEach { choice ->
-                Segment(choice.label, model.filter == choice, enabled = !model.busy) { model.filter = choice }
+                Segment(choice.label, model.filter == choice, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
+                    enabled = !model.busy) { model.filter = choice }
             }
         }
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
-            Segment("卡片", model.cards) { model.switchView(true) }
-            Segment("列表", !model.cards) { model.switchView(false) }
+        Row(Modifier.horizontalScroll(rememberScrollState())
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
+            Segment("卡片", model.cards, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { model.switchView(true) }
+            Segment("列表", !model.cards, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) { model.switchView(false) }
+        }
+    }) { groups, constraints ->
+        val available = constraints.copy(minWidth = 0, minHeight = 0)
+        val filters = groups[0].measure(available)
+        val modes = groups[1].measure(available)
+        val gap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+        val modesTop = if (filters.width + gap + modes.width <= width) 0 else filters.height + gap
+        layout(width, maxOf(filters.height, modesTop + modes.height)) {
+            filters.placeRelative(0, 0)
+            modes.placeRelative(width - modes.width, modesTop)
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -337,16 +354,23 @@ private fun Todo.itemsForDisplay() = items.sortedBy { it.done }
 private fun boardProgress(todo: Todo): String =
     if (todo.isComplete) "已完成 · " + progress(todo) else progress(todo)
 
+private enum class CreationFormat { LIST, CARD, DETAIL }
+
 @Composable
-private fun CreationTime(createdAt: Long?, withTime: Boolean = false) {
+private fun CreationTime(createdAt: Long?, format: CreationFormat = CreationFormat.LIST) {
     val context = LocalContext.current
     val text = if (createdAt == null) "创建时间未知" else {
         val date = Date(createdAt)
-        if (withTime) "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
-        else java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "MMMd"),
-            java.util.Locale.getDefault()).format(date)
+        when (format) {
+            CreationFormat.DETAIL -> "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+            CreationFormat.CARD -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+            CreationFormat.LIST -> SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
+                Locale.getDefault()).format(date)
+        }
     }
-    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (format == CreationFormat.CARD) FontWeight.Normal else null,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -357,21 +381,21 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, 
         .border(1.dp, if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
         .padding(12.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
-                TodoTile(todo.shared)
-                Text(todo.title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(todo.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                     lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${todo.completed}/${todo.items.size}", fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CreationTime(todo.createdAt, CreationFormat.CARD)
             }
             CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surface)
             if (todo.blocked) {
                 Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CreationTime(todo.createdAt)
+            Text("${todo.completed}/${todo.items.size}", Modifier.align(Alignment.End).padding(bottom = 2.dp),
+                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        HorizontalDivider(Modifier.padding(top = 8.dp))
+        HorizontalDivider()
         if (todo.items.isEmpty()) Text("暂无事项", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
         todo.itemsForDisplay().take(3).forEach { item ->
             key(item.id) {
@@ -494,7 +518,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
             TextButton({ model.setArchived(todo) }, enabled = !model.busy) { Text("取消归档") }
         }
     }
-    CreationTime(todo.createdAt, withTime = true)
+    CreationTime(todo.createdAt, CreationFormat.DETAIL)
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = todo.titleVersion != null && !todo.blocked &&
         !model.offline && !model.busy, onClickLabel = "编辑标题", onClick = model::editTitle),
         verticalAlignment = Alignment.CenterVertically) {

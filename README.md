@@ -8,6 +8,7 @@ TogetherKeep 是 Android、iOS 和 HarmonyOS 共用数据的协作 Todo 应用�
 - [三端界面与交互设计](docs/DESIGN.md)
 - [可交互设计稿（三端通用）](design/todo-ui-design.html)
 - [客户端与服务架构](docs/ARCHITECTURE.md)
+- [三端内测构建、上传与下载安装](docs/INTERNAL_DISTRIBUTION.md)
 
 ## 仓库目录与验证
 
@@ -48,6 +49,12 @@ PR、`main` 推送和合并队列事件都会提交同一个 **Repository CI** �
 - [Android 工程与构建](TogetherKeepAndroid/README.md)
 - [iOS 工程与构建](TogetherKeepiOS/README.md)
 - [HarmonyOS 工程与构建](TogetherKeepHarmony/README.md)
+
+### 内测安装包
+
+维护者通过 `Internal beta distribution` 工作流选择 Android、iOS、HarmonyOS 并输入版本号，所选端分别校验、签名并直传私有对象存储。内测人员登录同一服务的 `/beta` 页面获取安装包；每端保留最近 3 个成功产物。该链路不上传应用商店，也不需要测试人员申请审核。
+
+Android 可直接下载 APK；iOS 仅支持 UDID 已加入 Ad Hoc Profile 的设备；HarmonyOS 首版下载 HAP 后通过电脑 `hdc install` 安装。首次配置签名材料、对象存储和真机验收见[内测分发指南](docs/INTERNAL_DISTRIBUTION.md)。
 
 ## 创建项目
 

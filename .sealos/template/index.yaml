@@ -7,7 +7,7 @@ spec:
   url: ''
   gitRepo: ''
   author: ''
-  description: TogetherKeep 三端共用的协作服务（Python 标准库 + SQLite），提供 /health 及 Todo 协作接口。
+  description: TogetherKeep 三端共用的协作与内测分发服务（Python + SQLite + 私有 S3 兼容对象存储），提供 /health、Todo 协作接口和 /beta。
   readme: ''
   icon: ''
   templateType: inline
