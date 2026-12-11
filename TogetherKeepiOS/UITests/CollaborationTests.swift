@@ -34,6 +34,7 @@ final class CollaborationTests: XCTestCase {
 
         let app = launchApp()
         try login(app, username: guestName)
+        try ensureCardMode(app)
         XCTAssertFalse(app.navigationBars["Todo 面板"].exists)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
@@ -55,18 +56,24 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
         XCTAssertFalse(app.buttons["todo.deleteItem.Guest item"].exists)
-        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
-        XCTAssertFalse(app.buttons["删除 Todo"].exists)
         let ownerLock = try await request(path + "/lock", token: owner, body: [:])
         let ownerLease = try XCTUnwrap(ownerLock["lease"] as? String)
-        app.buttons["编辑标题"].tap()
-        let busyMessage = app.staticTexts[ownerName + "正在编辑"]
-        try require(busyMessage.waitForExistence(timeout: 8), "The competing lease should be reported")
+        // The competing lease is reported either by the read-only banner (the
+        // app's poll saw the lease first, which also disables the title action)
+        // or by the service's refusal (the request wins the race), so accept
+        // both visible outcomes instead of depending on the poll order.
+        let reported = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", ownerName + "正在编辑")
+        ).firstMatch
+        try require(reported.waitForExistence(timeout: 10), "The competing lease should be reported")
         XCTAssertFalse(app.textFields["Todo 标题"].exists)
+        let lockedTitle = app.buttons[title].firstMatch
+        try waitUntil({ lockedTitle.exists && !lockedTitle.isEnabled }, timeout: 10,
+                     "The detail should stop offering the title while another session holds the lease")
         screenshot("02-competing-title-lock")
 
         _ = try await request(path + "/unlock", token: owner, body: ["lease": ownerLease])
-        try editTitle(app)
+        try editTitle(app, assertingNoDeleteAction: true)
         app.buttons["取消"].tap()
         XCTAssertTrue(app.buttons["Todo 操作"].waitForExistence(timeout: 8))
         let afterCancel = try await request(path + "/lock", token: owner, body: [:])
@@ -74,13 +81,16 @@ final class CollaborationTests: XCTestCase {
         _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterCancel])
 
         try editTitle(app)
-        app.textFields["Todo 标题"].typeText(" updated")
+        try typeTitle(app, appending: " updated", expecting: title + " updated")
         // Keep the iOS editor in front past the original lease's expiry.
         try await Task.sleep(for: .seconds(65))
         _ = try await request(path + "/lock", token: owner, body: [:], status: 423)
         XCTAssertTrue(app.textFields["Todo 标题"].exists)
         screenshot("03-editor-held-after-initial-expiry")
-        app.buttons["完成"].tap()
+        let save = app.buttons["完成"]
+        try require(save.waitForExistence(timeout: 8), "The editor should offer saving")
+        try waitUntil({ save.isEnabled }, timeout: 10, "The editor should accept the save")
+        save.tap()
         try require(app.navigationBars[title + " updated"].waitForExistence(timeout: 10), "The saved title should appear")
         screenshot("03-saved-title")
         let afterSave = try await request(path + "/lock", token: owner, body: [:])
@@ -88,7 +98,7 @@ final class CollaborationTests: XCTestCase {
         _ = try await request(path + "/unlock", token: owner, body: ["lease": leaseAfterSave])
 
         try editTitle(app)
-        app.textFields["Todo 标题"].typeText(" unsaved")
+        try typeTitle(app, appending: " unsaved", expecting: title + " updated unsaved")
         app.terminate()
         try await Task.sleep(for: .seconds(65))
         let afterTermination = try await request(path + "/lock", token: owner, body: [:])
@@ -105,6 +115,11 @@ final class CollaborationTests: XCTestCase {
         app.buttons["放弃修改"].tap()
         let guestItem = app.buttons["todo.item.Guest item"]
         XCTAssertTrue(guestItem.waitForExistence(timeout: 8))
+        // The swipe action is offered only while the board is synced and no
+        // other session holds the lease; the item's check mark mirrors both.
+        let guestCheck = app.buttons["完成 Guest item"]
+        try waitUntil({ guestCheck.exists && guestCheck.isEnabled }, timeout: 10,
+                     "The item should be actionable before the swipe")
         guestItem.swipeLeft()
         XCTAssertTrue(app.buttons["todo.deleteItem.Guest item"].waitForExistence(timeout: 8))
         app.buttons["todo.deleteItem.Guest item"].tap()
@@ -163,6 +178,7 @@ final class CollaborationTests: XCTestCase {
 
         let app = launchApp()
         try login(app, username: guestName)
+        try ensureCardMode(app)
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         let banner = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "邀请你协作")).firstMatch
         try require(banner.waitForExistence(timeout: 10), "The guest should see the invitation banner")
@@ -418,6 +434,7 @@ final class CollaborationTests: XCTestCase {
 
         let app = launchApp()
         try login(app, username: ownerName)
+        try ensureCardMode(app)
         let card = app.descendants(matching: .any)["todo.card.Roster Board"].firstMatch
         try require(card.waitForExistence(timeout: 10), "The roster board should be visible")
 
@@ -461,11 +478,12 @@ final class CollaborationTests: XCTestCase {
 
         let app = launchApp()
         try login(app, username: guestName)
-        let initialCard = app.buttons["todo.card." + originalTitle]
+        try ensureCardMode(app)
+        let initialCard = app.descendants(matching: .any)["todo.card." + originalTitle].firstMatch
         try require(initialCard.waitForExistence(timeout: 10), "The original card should be visible")
         initialCard.tap()
         try editTitle(app)
-        app.textFields["Todo 标题"].typeText(" local draft")
+        try typeTitle(app, appending: " local draft", expecting: originalTitle + " local draft")
         app.terminate()
         try await Task.sleep(for: .seconds(65))
 
@@ -488,17 +506,25 @@ final class CollaborationTests: XCTestCase {
         _ = try await request(path + "/unlock", token: guest, body: ["lease": guestLease])
 
         app.launch()
-        let remoteCard = app.buttons["todo.card." + remoteTitle]
+        let remoteCard = app.descendants(matching: .any)["todo.card." + remoteTitle].firstMatch
         try require(remoteCard.waitForExistence(timeout: 10), "The newer server title should be visible")
         remoteCard.tap()
-        try editTitle(app)
-        try require(app.staticTexts["标题已有新版本"].waitForExistence(timeout: 8), "The stale draft should show a version conflict")
+        // A stale draft reopens straight into the conflict form, which replaces
+        // the title editor instead of disabling its save button.
+        try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
+        let titleAction = app.buttons["编辑标题"]
+        try require(titleAction.waitForExistence(timeout: 5), "The Todo menu should offer editing the title")
+        try waitUntil({ titleAction.isEnabled }, timeout: 10, "The title action should be enabled")
+        titleAction.tap()
+        try require(app.navigationBars["标题冲突"].waitForExistence(timeout: 8),
+                    "The stale draft should show a version conflict")
         XCTAssertTrue(app.staticTexts[remoteTitle].exists)
-        XCTAssertEqual(app.textFields["Todo 标题"].value as? String, originalTitle + " local draft")
-        XCTAssertFalse(app.buttons["完成"].isEnabled)
+        XCTAssertTrue(app.staticTexts[originalTitle + " local draft"].exists)
+        XCTAssertFalse(app.buttons["完成"].exists)
         screenshot("title-conflict-before-accepting-version")
-        app.buttons["确认按下方草稿保存"].tap()
-        app.buttons["完成"].tap()
+        let keepDraft = app.buttons["保存我的草稿"]
+        try require(keepDraft.waitForExistence(timeout: 8), "The conflict form should offer saving the local draft")
+        keepDraft.tap()
         try require(app.navigationBars[originalTitle + " local draft"].waitForExistence(timeout: 10),
                     "Saving after accepting the new version should update the detail title")
         screenshot("title-conflict-resolved")
@@ -685,9 +711,24 @@ final class CollaborationTests: XCTestCase {
     }
 
     @MainActor
-    private func editTitle(_ app: XCUIApplication) throws {
+    private func editTitle(_ app: XCUIApplication, assertingNoDeleteAction: Bool = false) throws {
+        // The action stays disabled while the app still reports another
+        // session's lease or an unsynced board, so wait for its next poll
+        // instead of tapping a control that silently ignores the tap.
+        try waitUntil({
+            !app.staticTexts.matching(NSPredicate(
+                format: "label CONTAINS %@ AND label != %@", "正在编辑", "你正在编辑"
+            )).firstMatch.exists
+                && !app.staticTexts["等待同步 · 正在重试"].exists
+        }, timeout: 12, "The app should stop reporting the competing lease")
         try tapToolbarMenu(app, button: app.buttons["Todo 操作"])
-        app.buttons["编辑标题"].tap()
+        let action = app.buttons["编辑标题"]
+        try require(action.waitForExistence(timeout: 5), "The Todo menu should offer editing the title")
+        if assertingNoDeleteAction {
+            XCTAssertFalse(app.buttons["删除 Todo"].exists, "A non-creator must not see the delete action")
+        }
+        try require(action.isEnabled, "The title action should be enabled once the lease is free")
+        action.tap()
         try require(app.textFields["Todo 标题"].waitForExistence(timeout: 8), "The title editor should open")
     }
 
@@ -860,6 +901,40 @@ final class CollaborationTests: XCTestCase {
         try require(!frame.isEmpty && window.frame.contains(frame), "The control should be on screen")
         let center = CGVector(dx: frame.midX - window.frame.minX, dy: frame.midY - window.frame.minY)
         window.coordinate(withNormalizedOffset: .zero).withOffset(center).tap()
+    }
+
+    /// Typing races the app's draft persistence when the test kills or leaves
+    /// the editor right away: the last keystrokes may never reach the app, and
+    /// the draft comes back truncated. Make sure the editor holds the full text
+    /// before the test moves on.
+    @MainActor
+    private func typeTitle(_ app: XCUIApplication, appending suffix: String, expecting expected: String) throws {
+        let field = app.textFields["Todo 标题"]
+        try require(field.waitForExistence(timeout: 8), "The title editor should be open")
+        field.typeText(suffix)
+        try waitUntil({ (field.value as? String) == expected }, timeout: 5,
+                     "The title editor should hold \"\(expected)\"")
+    }
+
+    /// The board remembers the last display mode on the device through a global
+    /// AppStorage key, so it survives accounts, launches and earlier tests.
+    /// A test that asserts cards has to ask for them instead of assuming the
+    /// default; the switch is idempotent.
+    @MainActor
+    private func ensureCardMode(_ app: XCUIApplication) throws {
+        let cards = app.buttons["卡片"]
+        try require(cards.waitForExistence(timeout: 8), "The board should offer the card mode")
+        cards.tap()
+    }
+
+    @MainActor
+    private func waitUntil(_ condition: () -> Bool, timeout: TimeInterval, _ message: String) throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        try require(condition(), message)
     }
 
     private func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {
