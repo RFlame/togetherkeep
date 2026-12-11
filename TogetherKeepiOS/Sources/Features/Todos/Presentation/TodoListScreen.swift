@@ -301,10 +301,11 @@ private struct ErrorStrip: View {
 
 private struct CheckMark: View {
     let done: Bool
-    var size: CGFloat = 17
+    var size: CGFloat?
     var body: some View {
         Image(systemName: done ? "checkmark.circle.fill" : "circle")
-            .foregroundStyle(done ? TodoPalette.done : TodoPalette.muted).font(.system(size: size))
+            .foregroundStyle(done ? TodoPalette.done : TodoPalette.muted)
+            .font(size.map { Font.system(size: $0) } ?? .body)
     }
 }
 
@@ -334,7 +335,7 @@ private struct BoardRow: View {
                 }
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(BoardButtonStyle(press: press))
         .listRowBackground(press.highlighted ? TodoPalette.subtle : surface)
         .overlay {
             if press.highlighted {
@@ -370,7 +371,7 @@ private struct BoardCard: View {
                         .foregroundStyle(TodoPalette.muted)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("todo.card." + todo.title)
+            }.buttonStyle(BoardButtonStyle(press: press)).accessibilityIdentifier("todo.card." + todo.title)
                 .accessibilityHint("长按打开菜单").padding(.bottom, 2)
             Divider()
             if todo.items.isEmpty {
@@ -379,10 +380,16 @@ private struct BoardCard: View {
             ForEach(todo.previewItems) { entry in
                 HStack(spacing: 0) {
                     Button {
-                        press.tap { Task { await model.toggle(todo, entry) } }
+                        // Gated inside the action (not .disabled) so the touch-up
+                        // still reports the finger lift to BoardPressState.
+                        press.tap {
+                            guard !(todo.readOnly || model.busy || model.syncMessage != nil) else { return }
+                            Task { await model.toggle(todo, entry) }
+                        }
                     } label: {
                         CheckMark(done: entry.done).frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.disabled(todo.readOnly || model.busy || model.syncMessage != nil)
+                    }
+                    .accessibilityRespondsToUserInteraction(!(todo.readOnly || model.busy || model.syncMessage != nil))
                         .accessibilityLabel((entry.done ? "取消完成 " : "完成 ") + entry.title)
                     Button { press.tap { model.path.append(todo.id) } } label: {
                         Text(entry.title).lineLimit(1).strikethrough(entry.done)
@@ -398,7 +405,7 @@ private struct BoardCard: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(BoardButtonStyle(press: press))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: todo.previewItems.map(\.id))
         .padding(12).frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
@@ -407,7 +414,7 @@ private struct BoardCard: View {
             Button { press.tap { model.path.append(todo.id) } } label: {
                 RoundedRectangle(cornerRadius: 14).fill(press.highlighted ? TodoPalette.subtle : surface)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHidden(true)
+            }.buttonStyle(BoardButtonStyle(press: press)).accessibilityHidden(true)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 14)

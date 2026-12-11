@@ -512,6 +512,25 @@ final class CollaborationTests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         app.navigationBars[title].buttons.firstMatch.tap()
+
+        // List-mode rows carry the same long-press highlight and panel.
+        app.buttons["列表"].tap()
+        let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
+        try require(row.waitForExistence(timeout: 8), "The board should appear in list mode")
+        row.press(forDuration: 1.2)
+        try require(app.sheets[title].waitForExistence(timeout: 5),
+                    "Long-pressing the row should open the action panel")
+        XCTAssertTrue(app.sheets[title].buttons["归档"].firstMatch.exists)
+        XCTAssertFalse(app.navigationBars[title].exists, "The row long press must not navigate")
+        screenshot("row-longpress-action-panel")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        let rowPanelGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                     object: app.sheets[title])
+        await fulfillment(of: [rowPanelGone], timeout: 5)
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5),
+                      "A normal row tap should still open the detail")
+        app.navigationBars[title].buttons.firstMatch.tap()
         try logout(app)
     }
 
