@@ -71,7 +71,7 @@ internal fun InviteScanButton(onCode: (String) -> Unit) {
         val code = contents?.let(InviteQr::read)
         feedback = when {
             contents == null -> "扫描已结束，可重试或手动输入邀请码。"
-            code == null -> "未识别为 TogetherKeep 邀请，请重扫或手动输入邀请码。"
+            code == null -> "未识别为相互记邀请，请重扫或手动输入邀请码。"
             else -> {
                 onCode(code)
                 "已识别邀请码，点击「确认加入」接受邀请。"
@@ -80,7 +80,7 @@ internal fun InviteScanButton(onCode: (String) -> Unit) {
     }
     val scan = {
         scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("将 TogetherKeep 邀请二维码放入取景框").setBeepEnabled(false))
+            .setPrompt("将相互记邀请二维码放入取景框").setBeepEnabled(false))
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scan() else feedback = "未获得相机权限，可手动输入邀请码。"

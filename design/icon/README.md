@@ -54,7 +54,7 @@ Android 的前景和单色层会按 66dp 安全区圆缩放（当前主方案是
 
 HarmonyOS 启动窗图标按密度分档，是因为简易启动页的 `startWindowIcon` 按实际像素显示、不随窗口缩放。
 
-## 落地清单（待执行）
+## 落地位置（已执行）
 
 ### 显示名
 
@@ -82,10 +82,12 @@ HarmonyOS 启动窗图标按密度分档，是因为简易启动页的 `startWin
 | --- | --- |
 | Android | `app/src/main/res/drawable/ic_launcher_{foreground,background,monochrome}.xml`、`app/src/main/res/mipmap-anydpi-v26/ic_launcher{,_round}.xml`；`AndroidManifest.xml` 补 `android:icon` 与 `android:roundIcon` |
 | iOS | `Sources/Assets.xcassets/AppIcon.appiconset/`（工程用 Xcode 16 同步文件夹，放在 `Sources/` 下会自动进 target）；`project.pbxproj` 补 `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon` |
-| HarmonyOS | `AppScope/resources/base/media/` 放前景、背景与分层 json；`app.json5` 与 `module.json5` 的 `icon` 都指向 `$media:app_layered_image`；`entry/src/main/resources/<密度>/media/icon_startwindow.png` 配 `startWindowIcon` |
+| HarmonyOS | `AppScope/resources/base/media/` 放前景、背景与分层 json；`app.json5` 与 `module.json5` 的 `icon` 都指向 `$media:app_layered_image`；`entry/src/main/resources/<密度>/media/icon_startwindow.png` 配 `startWindowIcon`，`base/media/` 里另有一份最大档兜底 |
+
+原来的 `AppScope/resources/base/media/app_icon.svg`（蓝色对勾占位图）已删除，三处引用都换成了新图标。
 
 ## 待验证
 
-- iOS 的同步文件夹能否自动把 `Assets.xcassets` 和 `.lproj` 纳入 target，落地时用 `xcodebuild` 确认；不行就手改 `project.pbxproj`。
-- HarmonyOS 启动窗图标的 6 档密度尺寸（36 / 48 / 72 / 96 / 144 / 216）按 DevEco 惯例推断，落地时用 DevEco 的 Image Asset 核对。
+- iOS 的同步文件夹能否自动把 `Assets.xcassets` 和 `.lproj` 纳入 target：**已验证**，`xcodebuild` 构建成功，产物里有 `Assets.car`、`en.lproj` 与 `zh-Hans.lproj`，模拟器主屏显示新图标与「相互记」。
+- HarmonyOS 启动窗图标的 6 档密度尺寸（36 / 48 / 72 / 96 / 144 / 216）按 DevEco 惯例推断，落地时用 DevEco 的 Image Asset 核对；密度限定目录没被识别时由 `base/media` 兜底。
 - HarmonyOS 的 `AppScope` 下能否用 `zh_CN` / `en_US` 限定目录做应用名多语言，本机没有 DevEco 无法构建验证。

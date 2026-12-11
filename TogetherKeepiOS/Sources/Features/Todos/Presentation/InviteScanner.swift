@@ -24,7 +24,7 @@ struct InviteScanner: View {
                                 .allowsHitTesting(false).accessibilityHidden(true)
                         }
                         .safeAreaInset(edge: .bottom) {
-                            Text(invalidCode ? "未识别为 TogetherKeep 邀请，请扫描创建者出示的二维码。"
+                            Text(invalidCode ? "未识别为相互记邀请，请扫描创建者出示的二维码。"
                                              : "将创建者出示的邀请二维码对准相机")
                                 .multilineTextAlignment(.center).padding()
                                 .frame(maxWidth: .infinity).background(.regularMaterial)
@@ -57,7 +57,7 @@ struct InviteScanner: View {
                 if allowed {
                     device = camera
                 } else {
-                    cameraError = "请返回输入邀请码，或在系统设置中允许 TogetherKeep 访问相机。"
+                    cameraError = "请返回输入邀请码，或在系统设置中允许相互记访问相机。"
                 }
             }
         }

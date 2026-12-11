@@ -189,7 +189,7 @@ export struct TodoListScreen {
       if (code) {
         this.input = code
       } else {
-        this.model.error = '请扫描 TogetherKeep 邀请二维码，或手动输入邀请码。'
+        this.model.error = '请扫描相互记邀请二维码，或手动输入邀请码。'
       }
     } catch (error) {
       if (this.model.page === 'join' && (error as BusinessError).code !== 1000500002) {
@@ -238,7 +238,7 @@ export struct TodoListScreen {
 
   @Builder
   auth() {
-    this.heading('TogetherKeep')
+    this.heading('相互记')
     Row({ space: 4 }) {
       this.action('登录', () => { this.register = false; this.model.error = '' }, !this.register)
       this.action('注册', () => { this.register = true; this.model.error = '' }, this.register)

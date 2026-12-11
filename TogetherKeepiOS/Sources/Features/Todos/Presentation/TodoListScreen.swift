@@ -584,7 +584,7 @@ private struct LoginScreen: View {
                 .disabled(model.busy || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty ||
                           (register && (password.count < 6 || password.count > 128 || username.count > 40)))
             }
-            .navigationTitle("TogetherKeep")
+            .navigationTitle("相互记")
             .scrollContentBackground(.hidden).background(paper)
             .safeAreaInset(edge: .bottom) { ErrorStrip(model: model) }
         }
@@ -731,7 +731,7 @@ private struct MembersScreen: View {
                             InviteBadge(code: code).equatable()
                             Text(code).font(.title3.monospaced()).textSelection(.enabled)
                             Button("复制邀请码", systemImage: "doc.on.doc") { UIPasteboard.general.string = code }
-                            ShareLink(item: "在 TogetherKeep 的「用邀请码加入」中输入 " + code) { Label("分享邀请码", systemImage: "square.and.arrow.up") }
+                            ShareLink(item: "在相互记的「用邀请码加入」中输入 " + code) { Label("分享邀请码", systemImage: "square.and.arrow.up") }
                             Text("邀请码可使用一次，24 小时内有效。").font(.caption).foregroundStyle(.secondary)
                         }
                         Button(model.invitation == nil ? "生成邀请码" : "生成新的邀请码") { Task { await model.generateCode(id) } }
