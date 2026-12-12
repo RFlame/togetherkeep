@@ -42,61 +42,78 @@ struct MemberAvatar: View {
     }
 }
 
-struct CollaborationLine: View {
+/// 创建者行：由 [头像] 名字 在 YYYY-MM-DD 创建；创建时间缺失时省略「在 …」。
+struct CreatorLine: View {
+    let model: TodoListModel
+    let todo: Todo
+    @Environment(\.timeZone) private var timeZone
+
+    private var name: String { model.creatorName(todo) }
+    private var style: Date.ISO8601FormatStyle {
+        Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let owner = todo.owner { MemberAvatar(model: model, member: owner, size: 15) }
+            if let createdAt = todo.createdAt {
+                let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
+                (Text("由 ") + Text(name).fontWeight(.semibold) + Text(" 在 ")
+                    + Text(date, format: style) + Text(" 创建")).lineLimit(1)
+            } else {
+                (Text("由 ") + Text(name).fontWeight(.semibold) + Text(" 创建")).lineLimit(1)
+            }
+        }
+        .font(.caption2).foregroundStyle(TodoPalette.muted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityIdentifier("todo.creator." + todo.title)
+    }
+
+    private var spoken: String {
+        guard let createdAt = todo.createdAt else { return "由 \(name) 创建" }
+        let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
+        return "由 \(name) 在 \(date.formatted(style)) 创建"
+    }
+}
+
+/// 协作者头像组：最多 3 个 +「+N」，相邻叠压约 30%，每个带 2 单位纸色描边。
+/// 窄列按 3→2→1→0 收起；人数始终由朗读标签承担。
+struct CollaboratorStack: View {
     let model: TodoListModel
     let todo: Todo
     let avatarSize: CGFloat
 
+    private var people: [Member] { todo.collaborators }
     private var count: String { "共 \(todo.members.count) 人" }
 
     var body: some View {
-        if todo.shared {
-            ViewThatFits(in: .horizontal) {
-                row(avatars: 3, nameWidth: 30)
-                row(avatars: 2, nameWidth: 24)
-                row(avatars: 1, nameWidth: 20)
-                row(avatars: 0, nameWidth: 16)
-            }
+        if people.isEmpty {
+            EmptyView()
         } else {
-            HStack(spacing: 4) {
-                creator(maxWidth: nil)
-                Text("仅自己").fixedSize()
-            }.font(.caption2).foregroundStyle(.secondary)
-        }
-    }
-
-    private func creator(maxWidth: CGFloat?) -> some View {
-        HStack(spacing: 3) {
-            if let owner = todo.owner { MemberAvatar(model: model, member: owner, size: avatarSize) }
-            Text(todo.owner?.readableName ?? "创建者").lineLimit(1).frame(maxWidth: maxWidth)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("创建者 " + (todo.owner?.readableName ?? "未知"))
-    }
-
-    private func row(avatars: Int, nameWidth: CGFloat) -> some View {
-        let people = todo.collaborators
-        let shown = min(avatars, people.count)
-        return HStack(spacing: 4) {
-            creator(maxWidth: nameWidth)
-            HStack(spacing: 4) {
-                if shown > 0 {
-                    avatarStack(Array(people.prefix(shown)))
-                }
-                if people.count > shown {
-                    Text("+\(people.count - shown)").fontWeight(.semibold).fixedSize()
-                }
-                Text(count).fixedSize()
+            ViewThatFits(in: .horizontal) {
+                row(avatars: 3)
+                row(avatars: 2)
+                row(avatars: 1)
+                row(avatars: 0)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("协作成员：" + people.map(\.readableName).joined(separator: "、") + "，" + count)
         }
-        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
     }
 
-    // v1.3: collaborator avatars overlap by ~30% of their diameter, each ringed
-    // with a 2px paper-coloured border; the creator avatar + name stay in front.
-    private func avatarStack(_ people: [Member]) -> some View {
+    private func row(avatars: Int) -> some View {
+        let shown = min(avatars, people.count)
+        return HStack(spacing: 3) {
+            if shown > 0 { stack(Array(people.prefix(shown))) }
+            if people.count > shown {
+                Text("+\(people.count - shown)").fontWeight(.semibold).fixedSize()
+            }
+        }
+        .font(.caption2).foregroundStyle(.secondary).fixedSize()
+    }
+
+    private func stack(_ people: [Member]) -> some View {
         let overlap = avatarSize * 0.3
         let step = avatarSize - overlap
         return ZStack(alignment: .leading) {
@@ -166,12 +183,18 @@ struct BoardButtonStyle: ButtonStyle {
     }
 }
 
+/// 一次长按要打开的操作面板请求：清单 id 与触发它的按压状态。
+struct BoardActionRequest {
+    let todoId: String
+    let press: BoardPressState
+}
+
 struct BoardActions: ViewModifier {
     let model: TodoListModel
     let todo: Todo
     let press: BoardPressState
+    @Binding var request: BoardActionRequest?
     var allowsSwipe = false
-    @State private var presenting = false
 
     func body(content: Content) -> some View {
         content
@@ -183,30 +206,53 @@ struct BoardActions: ViewModifier {
                 LongPressGesture(minimumDuration: 0.5, maximumDistance: 10)
                     .onEnded { _ in press.arm() }
             )
-            .onAppear { press.onSuppressedTap = { presenting = true } }
+            .onAppear { press.onSuppressedTap = { request = BoardActionRequest(todoId: todo.id, press: press) } }
             .sensoryFeedback(.impact(weight: .light), trigger: press.highlighted) { _, highlighted in highlighted }
-            .confirmationDialog(todo.title, isPresented: $presenting, titleVisibility: .visible) {
-                Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
-                    .accessibilityIdentifier("todo.menu.members")
-                Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
-                    Task { await model.toggleArchive(todo) }
-                }.disabled(model.busy)
-                if model.canDelete(todo.ownerId) {
-                    Button(role: .destructive) { model.deletingTodo = todo } label: { Label("删除", systemImage: "trash") }
-                        .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
-                }
-                Button("取消", role: .cancel) {}
-            }
-            .onChange(of: presenting) { _, shown in
-                // The highlight stays while the panel is up and clears on dismiss.
-                if !shown { press.clear() }
-            }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if allowsSwipe, model.canDelete(todo.ownerId), !todo.readOnly, model.syncMessage == nil {
                     Button("删除", systemImage: "trash", role: .destructive) { model.deletingTodo = todo }
                         .disabled(model.busy)
                 }
             }
+    }
+}
+
+/// 整个面板只有一个操作面板节点：标题、动作与被归档的清单都来自同一个 id，
+/// 卡片各自挂对话框时「标题取被按的那张、动作取最先注册的那张」这类错位不再可能。
+struct BoardActionsDialog: ViewModifier {
+    let model: TodoListModel
+    @Binding var request: BoardActionRequest?
+
+    private var todo: Todo? { request.flatMap { model.todo($0.todoId) } }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(todo?.title ?? "", isPresented: Binding(
+            get: { request != nil },
+            set: { shown in
+                if !shown {
+                    // The highlight stays while the panel is up and clears on dismiss.
+                    request?.press.clear()
+                    request = nil
+                }
+            }
+        ), titleVisibility: .visible) {
+            if let todo {
+                Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
+                    .accessibilityIdentifier("todo.menu.members")
+                Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
+                    // Resolve again at action time: the panel must never act on
+                    // anything but the list it was opened for.
+                    guard let current = model.todo(todo.id) else { return }
+                    Task { await model.toggleArchive(current) }
+                }.disabled(model.busy).accessibilityIdentifier("todo.menu.archive")
+                if model.canDelete(todo.ownerId) {
+                    Button(role: .destructive) { model.deletingTodo = todo } label: { Label("删除", systemImage: "trash") }
+                        .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
+                        .accessibilityIdentifier("todo.menu.delete")
+                }
+            }
+            Button("取消", role: .cancel) {}
+        }
     }
 }
 
