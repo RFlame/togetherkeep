@@ -54,15 +54,19 @@ struct CreatorLine: View {
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            if let owner = todo.owner { MemberAvatar(model: model, member: owner, size: 15) }
-            if let createdAt = todo.createdAt {
-                let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
-                (Text("由 ") + Text(name).fontWeight(.semibold) + Text(" 在 ")
-                    + Text(date, format: style) + Text(" 创建")).lineLimit(1)
-            } else {
-                (Text("由 ") + Text(name).fontWeight(.semibold) + Text(" 创建")).lineLimit(1)
+        HStack(spacing: 0) {
+            if let owner = todo.owner {
+                MemberAvatar(model: model, member: owner, size: 15).padding(.trailing, 3)
             }
+            Text("由 ").fixedSize()
+            // The name is the only part allowed to shrink: a long name must never
+            // push the creation date out of a narrow column.
+            Text(name).fontWeight(.semibold).lineLimit(1)
+            if let createdAt = todo.createdAt {
+                Text(" 在 ").fixedSize()
+                Text(Date(timeIntervalSince1970: Double(createdAt) / 1_000), format: style).fixedSize()
+            }
+            Text(" 创建").fixedSize()
         }
         .font(.caption2).foregroundStyle(TodoPalette.muted)
         .accessibilityElement(children: .ignore)
