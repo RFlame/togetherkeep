@@ -205,15 +205,21 @@ def exercise(device, service, emulator_url, database):
     partner_item = item("PartnerItem", partner)
     legacy_item = item("LegacyItem", owner)
     card_timestamp = 1706961600  # 2024-02-03 at 12:00 UTC; assert using the emulator's time zone.
-    card_date = device.run("shell", "date", "-d", f"@{card_timestamp}", "+%Y-%m-%d").decode().strip()
+
+    def emulated_date(timestamp):
+        return device.run("shell", "date", "-d", f"@{timestamp}", "+%Y-%m-%d").decode().strip()
+
+    card_date = emulated_date(card_timestamp)
+    seeded = {"LongCard": card_timestamp}
     with sqlite3.connect(database) as connection:
         connection.execute("UPDATE items SET creator=NULL WHERE id=?", (legacy_item,))
         connection.execute("UPDATE todos SET created_at=? WHERE id=?", (card_timestamp * 1000, todo))
         connection.execute("UPDATE todos SET created_at=NULL WHERE id=?", (empty_cards["ShortCard"],))
         for label, date in (("NextCard", (2023, 2, 3)), ("LastCard", (2024, 3, 3)),
                             ("DifferentDayCard", (2024, 2, 5))):
-            timestamp = calendar.timegm((*date, 12, 0, 0)) * 1000
-            connection.execute("UPDATE todos SET created_at=? WHERE id=?", (timestamp, empty_cards[label]))
+            timestamp = calendar.timegm((*date, 12, 0, 0))
+            seeded[label] = timestamp
+            connection.execute("UPDATE todos SET created_at=? WHERE id=?", (timestamp * 1000, empty_cards[label]))
 
     device.launch()
     device.tap("用户名")
@@ -233,21 +239,31 @@ def exercise(device, service, emulator_url, database):
     labels = {node.get("text"): node for node in nodes}
     assert "Todo 面板" not in labels
     card = Device.todo_row(nodes, title)
-    creator = next((node for node in card.iter("node") if node.get("content-desc") == f"创建者 {owner_name}"), None)
-    assert creator is not None, "Creator is missing from the card"
+    # The device signs in as the owner, so own lists name the creator 「我」.
+    me = "我"
+    # The creator line is one accessibility node carrying the whole sentence.
+    creator = next((node for node in card.iter("node")
+                    if node.get("content-desc") == f"由 {me} 在 {card_date} 创建"), None)
+    assert creator is not None, "Creator line is missing from the card"
     members = next((node for node in card.iter("node") if partner_name in node.get("content-desc", "")
                     and "共 2 人" in node.get("content-desc", "")), None)
     assert members is not None, "Collaborator count is missing"
+    card_texts = {node.get("text", "") for node in card.iter("node")}
+    assert "仅自己" not in card_texts and "共 2 人" not in card_texts, "The card must not show the member count"
+    assert not any(node.get("content-desc") in ("个人清单", "协作清单") for node in card.iter("node")), \
+        "A card must not carry the personal/collaboration icon"
+    short_card = Device.todo_row(nodes, "ShortCard")
+    assert any(node.get("content-desc") == f"由 {me} 创建" for node in short_card.iter("node")), \
+        "A card without a creation time must omit the date from the creator line"
     for label in (title, "ShortCard", "NextCard", "LastCard", "更多", "全部", "归档", "卡片", "列表",
-                  card_date, "创建时间未知", "0/3", "0/0"):
+                  "0/3", "0/0"):
         assert label in labels, label
     assert Device.bounds(labels["全部"])[0] < Device.bounds(labels["卡片"])[0]
-    assert Device.bounds(labels[title])[3] <= Device.bounds(labels[card_date])[1]
-    assert Device.bounds(labels[card_date])[3] <= Device.bounds(labels["0/3"])[1]
-    assert Device.bounds(labels[card_date])[0] < Device.bounds(labels["0/3"])[0]
+    assert Device.bounds(labels[title])[3] <= Device.bounds(creator)[1]
     progress = Device.bounds(labels["0/3"])
     assert Device.bounds(creator)[3] <= progress[1], "Progress overlaps the creator"
-    assert Device.bounds(members)[3] <= progress[1], "Progress overlaps the member line"
+    assert Device.bounds(creator)[0] < progress[0], "The creator line must start left of the progress"
+    assert Device.bounds(members)[3] <= progress[1], "Progress overlaps the collaborator stack"
     device.assert_card_divider(Device.bounds(labels[title])[0], progress, Device.bounds(labels["OwnerItem"])[1])
     assert Device.bounds(labels["NextCard"])[1] < Device.bounds(labels["LastCard"])[1], "Cards aligned in rows"
     device.screenshot("01-waterfall")
@@ -267,20 +283,23 @@ def exercise(device, service, emulator_url, database):
     device.find(title)
     list_nodes = device.nodes()
 
-    def row_date(label, icon):
-        nodes = tuple(Device.todo_row(list_nodes, label).iter("node"))
-        assert any(node.get("content-desc") == icon for node in nodes), f"{label} is missing its list icon"
-        dates = [text for node in nodes if (text := node.get("text", "")) not in {label, owner_name}
-                 and "›" not in text and re.search(r"\d", text)]
-        assert len(dates) == 1 and not re.search(r"\d{4}", dates[0]), f"{label} is missing a month/day date: {dates}"
-        return dates[0]
+    def row_creator(label, icon):
+        row_nodes = tuple(Device.todo_row(list_nodes, label).iter("node"))
+        assert any(node.get("content-desc") == icon for node in row_nodes), f"{label} is missing its list icon"
+        spoken = [node.get("content-desc") for node in row_nodes
+                  if node.get("content-desc", "").startswith("由 ")]
+        assert len(spoken) == 1, f"{label} is missing a creator line: {spoken}"
+        return spoken[0]
 
-    # Compare localized UI text for fixtures rather than assuming the host's month abbreviations.
-    date = row_date(title, "协作清单")
-    assert date == row_date("NextCard", "个人清单"), "List date retains the year"
-    assert date != row_date("LastCard", "个人清单"), "List date does not reflect the creation month"
-    assert date != row_date("DifferentDayCard", "个人清单"), "List date does not reflect the creation day"
+    # Compare the creator line against the emulator's own time zone, not the host's.
+    assert row_creator(title, "协作清单") == f"由 {me} 在 {emulated_date(seeded['LongCard'])} 创建"
+    for label in ("NextCard", "LastCard", "DifferentDayCard"):
+        assert row_creator(label, "个人清单") == f"由 {me} 在 {emulated_date(seeded[label])} 创建"
     device.tap("卡片")
+    device.tap("ShortCard")
+    device.find("创建时间未知")
+    device.tap("‹  面板")
+    device.find(title)
     device.tap(title)
     nodes = device.nodes()
     assert not any(node.get("text") == "删除" for node in nodes)

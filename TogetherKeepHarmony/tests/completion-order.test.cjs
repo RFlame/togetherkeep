@@ -26,10 +26,11 @@ function loadModelModule(file, imports = {}) {
 
 const repository = loadModelModule('domain/TodoRepository.ets')
 const { ServiceError } = repository
-const { TodoListModel } = loadModelModule('presentation/TodoListModel.ets', {
+const modelModule = loadModelModule('presentation/TodoListModel.ets', {
   '@kit.ArkTS': { util: { generateRandomUUID: randomUUID } },
   '../domain/TodoRepository': repository
 })
+const { TodoListModel, PREVIEW_LIMIT } = modelModule
 
 const owner = { id: 'owner', name: 'Owner' }
 const collaborator = { id: 'collaborator', name: 'Collaborator' }
@@ -51,6 +52,8 @@ function setup(todos, incoming = []) {
     storeCache: (snapshot) => writes.push(structuredClone(snapshot)),
     draft: () => undefined,
     storeDraft: () => {},
+    discardDraft: () => {},
+    forgetSession: () => { repo.session = undefined },
     post: async (url, body) => {
       posts.push({ url, body })
       const [, , todoId, action] = url.split('/')
@@ -86,7 +89,7 @@ test('creator and accepted collaborators follow the snapshot order and exclude p
     invites: [{ invitee: { id: 'pending', name: '待确认' }, status: 'pending' }]
   }
   const { model } = setup([entry])
-  assert.equal(model.creator(entry).name, '创建者资料')
+  assert.equal(model.ownerMember(entry)?.name, '创建者资料')
   assert.deepEqual(ids(model.collaborators(entry)), [collaborator.id, third.id])
   assert.equal(model.collaboratorLabel(entry), '协作成员：Collaborator、第三人，共 3 人')
 })
@@ -346,7 +349,7 @@ test('empty Todos stay pending, both groups are stable, and filters keep their m
   assert.deepEqual(ids(model.todos), ['shared-done', 'empty', 'personal-done', 'shared-pending', 'personal-pending'])
 })
 
-test('details and the three-item preview group in source order, and actions follow item IDs across groups', async () => {
+test('details and the five-item preview group in source order, and actions follow item IDs across groups', async () => {
   const { model, server, posts, writes } = setup([
     todo('target', [item('a', true), item('b', true), item('c', true), item('d', true), item('e', false)]),
     todo('complete', [item('f', true)]),
@@ -355,10 +358,10 @@ test('details and the three-item preview group in source order, and actions foll
   model.open('target')
   assert.deepEqual(ids(model.rows()), ['target', 'empty', 'complete'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['e', 'a', 'b'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
   await model.check(model.current(), model.previewItems(model.current())[0])
   assert.deepEqual(ids(model.rows()), ['empty', 'target', 'complete'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c', 'd', 'e'])
   await model.check(model.current(), model.orderedItems(model.current())[4])
   assert.deepEqual(ids(model.rows()), ['target', 'empty', 'complete'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
@@ -386,7 +389,7 @@ test('a simulated collaborator snapshot updates the foreground board, detail, an
   model.open('shared')
   assert.deepEqual(ids(model.rows()), ['shared', 'pending'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['b', 'c', 'a', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['b', 'c', 'a'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['b', 'c', 'a', 'd'])
   server[0].items[1].done = true
   server[0].items[2].done = true
   model.foreground(true)
@@ -395,6 +398,137 @@ test('a simulated collaborator snapshot updates the foreground board, detail, an
   assert.equal(model.online, true)
   assert.deepEqual(ids(model.rows()), ['pending', 'shared'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['a', 'b', 'c', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c', 'd'])
   assert.deepEqual(posts, [])
+})
+
+test('cards preview the first five ordered items and only then ask for 查看全部', () => {
+  assert.equal(PREVIEW_LIMIT, 5)
+  const { model } = setup([
+    todo('long', [item('a', false), item('b', true), item('c', false), item('d', true),
+      item('e', false), item('f', false), item('g', true)]),
+    todo('five', [item('h', false), item('i', false), item('j', false), item('k', false), item('l', false)])
+  ])
+  const long = model.todos.find((entry) => entry.id === 'long')
+  const five = model.todos.find((entry) => entry.id === 'five')
+  assert.deepEqual(ids(model.orderedItems(long)), ['a', 'c', 'e', 'f', 'b', 'd', 'g'])
+  assert.deepEqual(ids(model.previewItems(long)), ['a', 'c', 'e', 'f', 'b'])
+  assert.ok(model.previewItems(long).length < long.items.length)
+  assert.deepEqual(ids(model.previewItems(five)), ['h', 'i', 'j', 'k', 'l'])
+})
+
+test('the creator line names me, the other person, or a missing creator', () => {
+  const mine = { ...todo('mine', []), ownerId: owner.id }
+  const theirs = { ...todo('theirs', [], [owner, collaborator]), ownerId: collaborator.id,
+    creator: { id: collaborator.id, name: '对方' } }
+  const unknown = { ...todo('unknown', [], [owner, collaborator]), ownerId: null }
+  const fromCreator = { ...todo('from-creator', [], [owner, collaborator]), ownerId: undefined,
+    creator: { id: owner.id, name: '我的资料' } }
+  const fromMembers = { ...todo('from-members', [], [owner, collaborator]), ownerId: collaborator.id }
+  const { model } = setup([mine, theirs, unknown, fromCreator, fromMembers])
+  assert.equal(model.creatorId(mine), owner.id)
+  assert.equal(model.isMine(mine), true)
+  assert.equal(model.creatorName(mine), '我')
+  assert.equal(model.isMine(theirs), false)
+  assert.equal(model.creatorName(theirs), '对方')
+  assert.equal(model.creatorId(unknown), undefined)
+  assert.equal(model.isMine(unknown), false)
+  assert.equal(model.creatorName(unknown), '创建者')
+  // ownerId 缺失时回落到契约里的 creator。
+  assert.equal(model.creatorId(fromCreator), owner.id)
+  assert.equal(model.isMine(fromCreator), true)
+  assert.equal(model.creatorName(fromCreator), '我')
+  assert.equal(model.ownerMember(fromMembers).id, collaborator.id)
+  assert.equal(model.creatorName(fromMembers), 'Collaborator')
+})
+
+test('a legacy list without owner information follows the iOS rule on every surface', () => {
+  const solo = { ...todo('solo', []), ownerId: undefined }
+  const { model } = setup([solo])
+  assert.equal(model.ownerMember(solo), undefined)
+  assert.equal(model.isMine(solo), false)
+  assert.equal(model.creatorName(solo), '创建者')
+  // iOS excludes the creator by `ownerId ?? creator?.id`, so a list that carries
+  // neither counts its only member as a collaborator. The label keeps the total.
+  assert.deepEqual(ids(model.collaborators(solo)), [owner.id])
+  assert.equal(model.collaboratorLabel(solo), '协作成员：Owner，共 1 人')
+})
+
+test('archiving a list that is gone locally still records the origin and reports the notice', async () => {
+  const { model, repo, server } = setup([{ ...todo('gone', [], [owner, collaborator]) }])
+  const origins = new Map()
+  repo.archiveOrigin = (id) => origins.get(id) ?? ''
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+  let requests = 0
+  repo.setArchived = async (id, archived) => { requests++; return { archivedByMe: archived } }
+  const target = model.todos[0]
+  // The list vanished from the local board before the long-press panel acted.
+  server.length = 0
+  model.todos = []
+  model.filter = '协作'
+  await model.archive(target)
+  assert.equal(requests, 1)
+  assert.equal(origins.get('gone'), '协作')
+  assert.equal(model.notice, '已归档')
+  assert.deepEqual(model.todos, [])
+})
+
+test('unarchiving a list that is gone locally falls back to 全部 and clears the origin', async () => {
+  const { model, repo, server } = setup([{ ...todo('gone', [], [owner, collaborator]), archivedByMe: true }])
+  const origins = new Map([['gone', '协作']])
+  repo.archiveOrigin = (id) => origins.get(id) ?? ''
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+  repo.setArchived = async (id, archived) => ({ archivedByMe: archived })
+  const target = model.todos[0]
+  server.length = 0
+  model.todos = []
+  model.filter = '归档'
+  model.open('gone')
+  await model.archive(target)
+  assert.equal(model.filter, '全部')
+  assert.equal(origins.get('gone'), '')
+  assert.equal(model.notice, '已取消归档')
+  assert.equal(model.selected, '')
+  assert.equal(model.page, 'board')
+})
+
+test('a 401 on a collaboration request ends the session', async () => {
+  const { model, repo } = setup([todo('shared', [], [owner, collaborator])])
+  repo.setArchived = async () => { throw new ServiceError(401, 'unauthorized') }
+  await model.archive(model.rows()[0])
+  assert.equal(model.page, 'auth')
+  assert.equal(repo.session, undefined)
+  assert.deepEqual(model.todos, [])
+  assert.equal(model.error, '操作失败，请重试')
+})
+
+test('deleting a list clears its archive origin', async () => {
+  const { model, repo, server, posts } = setup([todo('personal', [])])
+  const origins = new Map([['personal', '个人']])
+  repo.archiveOrigin = (id) => origins.get(id) ?? ''
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+  repo.post = async (url, body) => { posts.push({ url, body }); return {} }
+  server.length = 0
+  await model.delete(model.rows()[0])
+  assert.deepEqual(posts.map((post) => post.url), ['/todos/personal/delete'])
+  assert.equal(origins.get('personal'), '')
+  assert.deepEqual(ids(model.rows()), [])
+  assert.equal(model.page, 'board')
+})
+
+test('removing a member clears the archive origin only for my own removal', async () => {
+  const { model, repo, posts } = setup([todo('shared', [], [owner, collaborator])])
+  const origins = new Map([['shared', '协作']])
+  repo.archiveOrigin = (id) => origins.get(id) ?? ''
+  repo.setArchiveOrigin = (id, tab) => origins.set(id, tab)
+  repo.post = async (url, body) => { posts.push({ url, body }); return {} }
+  model.open('shared')
+  await model.removeMember(collaborator.id)
+  assert.equal(origins.get('shared'), '协作')
+  await model.removeMember(owner.id)
+  assert.equal(origins.get('shared'), '')
+  assert.deepEqual(posts.map((post) => [post.url, post.body.userId]), [
+    ['/todos/shared/remove-member', collaborator.id],
+    ['/todos/shared/remove-member', owner.id]
+  ])
 })

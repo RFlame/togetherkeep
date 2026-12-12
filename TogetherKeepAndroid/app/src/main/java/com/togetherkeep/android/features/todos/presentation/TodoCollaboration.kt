@@ -1,10 +1,13 @@
 package com.togetherkeep.android.features.todos.presentation
 
-import androidx.compose.foundation.Image
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -19,15 +22,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -35,11 +43,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.togetherkeep.android.features.todos.domain.Member
 import com.togetherkeep.android.features.todos.domain.Todo
+import kotlinx.coroutines.withTimeoutOrNull
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val avatarColors = listOf(
     Color(0xff754f36), Color(0xff415a75), Color(0xff42654c),
     Color(0xff784b65), Color(0xff69537b), Color(0xff755b28)
 )
+
+// The title keeps this much of its row before collaborator faces are dropped.
+internal val TITLE_RESERVE = 64.dp
 
 @Composable
 internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp, ring: Color? = null, ringWidth: Dp = 2.dp) {
@@ -64,59 +79,76 @@ internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp, ri
     }
 }
 
+/**
+ * 创建者行：由 [头像] 名字 在 YYYY-MM-DD 创建；创建时间缺失时省略「在 …」。
+ * 只有名字允许截断，其余片段固定不截断，读屏标签始终是完整文案。
+ */
 @Composable
-internal fun CollaborationInfo(model: TodoListViewModel, todo: Todo, avatarSize: Dp, ring: Color) {
-    val creator = todo.creator ?: todo.members.firstOrNull { it.id == todo.ownerId }
-        ?: Member(todo.ownerId ?: todo.id, "")
-    val collaborators = todo.members.filter { it.id != creator.id }
-    val count = if (collaborators.isEmpty()) "仅自己" else "共 ${1 + collaborators.size} 人"
+internal fun CreatorLine(model: TodoListViewModel, todo: Todo) {
+    val name = model.creatorName(todo)
+    val owner = todo.owner
+    val created = todo.createdAt?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) }
+    val style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics {
+        contentDescription = if (created == null) "由 $name 创建" else "由 $name 在 $created 创建"
+    }) {
+        if (owner != null) {
+            MemberAvatar(model, owner, 15.dp)
+            Spacer(Modifier.width(3.dp))
+        }
+        Text("由 ", style = style, color = color, maxLines = 1, softWrap = false)
+        // The name is the only part allowed to shrink: a long name must never
+        // push the creation date out of a narrow column.
+        Text(name, style = style, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (created != null) {
+            Text(" 在 ", style = style, color = color, maxLines = 1, softWrap = false)
+            Text(created, style = style, color = color, maxLines = 1, softWrap = false)
+        }
+        Text(" 创建", style = style, color = color, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * 协作者头像组：最多 3 个 +「+N」，相邻叠压约 30%，每个带 2dp 纸色描边。
+ * 窄列按 3→2→1→0 收起；人数始终由朗读标签承担，单人清单不渲染任何内容。
+ *
+ * [available] is the width the header leaves for the stack. It has to be passed
+ * in: a non-weighted child inside a Row measures against the whole row, so the
+ * stack would never see the title's room and would squeeze it instead.
+ */
+@Composable
+internal fun CollaboratorStack(model: TodoListViewModel, todo: Todo, avatarSize: Dp, ring: Color, available: Dp) {
+    val people = todo.collaborators
+    if (people.isEmpty()) return
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // v1.3: collaborator avatars overlap by ~30% of their diameter.
     val overlap = avatarSize * 0.3f
-    // Text measurement is relatively expensive and the metadata line is composed for
-    // every card; cache the few widths this row can need instead of measuring each time.
-    val countWidth = remember(count, style, density) {
-        with(density) { measurer.measure(count, style).size.width.toDp() }
-    }
-    val overflowWidths = remember(collaborators.size, style, density) {
-        (maxOf(0, collaborators.size - 3)..collaborators.size).associateWith { remaining ->
-            with(density) { measurer.measure("+$remaining", style).size.width.toDp() }
+    val step = avatarSize - overlap
+    // Text measurement is relatively expensive and the header is composed for every
+    // card; cache the few widths this stack can need instead of measuring each time.
+    val widths = remember(people.size, avatarSize, density, style) {
+        (0..minOf(3, people.size)).associateWith { shown ->
+            val cluster = if (shown == 0) 0.dp else avatarSize + step * (shown - 1)
+            val hidden = people.size - shown
+            val overflow = if (hidden == 0) 0.dp else
+                with(density) { measurer.measure("+$hidden", style).size.width.toDp() } + 3.dp
+            cluster + overflow
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val spaceForFaces = maxWidth - countWidth - avatarSize - 27.dp
-        val visible = (minOf(3, collaborators.size) downTo 0).first { faces ->
-            if (faces == 0) true else {
-                val remaining = collaborators.size - faces
-                val overflowWidth = if (remaining == 0) 0.dp else (overflowWidths[remaining] ?: 0.dp) + 2.dp
-                val cluster = avatarSize + (avatarSize - overlap) * (faces - 1)
-                cluster + overflowWidth <= spaceForFaces
-            }
-        }
-        val hidden = collaborators.size - visible
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.weight(1f, fill = false).clearAndSetSemantics {
-                contentDescription = "创建者 ${creator.displayName}"
-            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                MemberAvatar(model, creator, avatarSize)
-                Text(creator.displayName, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (collaborators.isEmpty()) {
-                Text(count, style = style, color = color, maxLines = 1, softWrap = false)
-            } else {
-                Row(Modifier.clearAndSetSemantics {
-                    contentDescription = "协作成员：${collaborators.joinToString("、") { it.displayName }}，$count"
-                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (visible > 0) {
-                        AvatarStack(model, collaborators.take(visible), avatarSize, overlap, ring)
-                    }
-                    if (hidden > 0) Text("+$hidden", style = style, color = color, maxLines = 1, softWrap = false)
-                    Text(count, style = style, color = color, maxLines = 1, softWrap = false)
-                }
-            }
+    val shown = (minOf(3, people.size) downTo 0).first { widths.getValue(it) <= available }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = "协作成员：${people.joinToString("、") { it.displayName }}，共 ${todo.members.size} 人"
+        }) {
+        if (shown > 0) AvatarStack(model, people.take(shown), avatarSize, overlap, ring)
+        if (people.size > shown) {
+            Text("+${people.size - shown}", style = style, color = color, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false)
         }
     }
 }
@@ -133,62 +165,147 @@ private fun AvatarStack(model: TodoListViewModel, people: List<Member>, size: Dp
     }
 }
 
+/**
+ * Press state shared between a board card/row and the board-level action panel:
+ * [highlighted] drives the in-place long-press highlight, and the suppressed tap
+ * stops the underlying click from firing when a long press ends.
+ * Every interactive area routes its action through [tap], which doubles as the
+ * finger-lift signal: a suppressed tap consumes the arm and opens the panel.
+ */
+@Stable
+internal class BoardPressState {
+    /** A recognised press stays armed only until this long after the threshold;
+     *  older arms are treated as leftovers of a cancelled touch. */
+    private val armExpiry = 5_000L
+
+    var highlighted by mutableStateOf(false)
+        private set
+    private var suppressTap = false
+    private var armedAt = 0L
+    var onSuppressedTap: (() -> Unit)? = null
+
+    fun arm() {
+        highlighted = true
+        suppressTap = true
+        armedAt = SystemClock.elapsedRealtime()
+    }
+
+    fun clear() {
+        highlighted = false
+        suppressTap = false
+    }
+
+    fun tap(action: () -> Unit) {
+        if (suppressTap) {
+            suppressTap = false
+            if (SystemClock.elapsedRealtime() - armedAt < armExpiry) onSuppressedTap?.invoke()
+            // Stale arm from a cancelled touch: heal instead of acting.
+            else highlighted = false
+            return
+        }
+        action()
+    }
+}
+
+/** 一次长按要打开的操作面板请求：清单 id 与触发它的按压状态。 */
+internal class BoardActionRequest(val todoId: String, val press: BoardPressState)
+
+/**
+ * Arms [press] after a 0.5 s hold that never leaves the touch slop. A new touch
+ * heals leftovers of a cancelled press before the long press can arm again, so a
+ * stale arm can never turn a later ordinary tap into a panel presentation.
+ * Nothing is consumed here: the card's own clickable still reports the finger lift
+ * through [BoardPressState.tap], and scrolling or a swipe keeps cancelling it.
+ */
+private fun Modifier.longPressArm(press: BoardPressState, onArmed: () -> Unit): Modifier =
+    pointerInput(press) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            press.clear()
+            val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var interrupted = false
+                while (!interrupted) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed || change.isConsumed ||
+                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop) interrupted = true
+                }
+                true
+            }
+            if (interrupted == null) {
+                press.arm()
+                onArmed()
+            }
+        }
+    }
+
 @Composable
 internal fun TodoActions(
     model: TodoListViewModel,
     todo: Todo,
     allowSwipe: Boolean = false,
-    content: @Composable (Modifier, highlighted: Boolean) -> Unit
+    onRequest: (BoardActionRequest) -> Unit,
+    onDelete: (String) -> Unit,
+    content: @Composable (Modifier, BoardPressState) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxWidth()) {
-        val target = Modifier.fillMaxWidth()
-            .offset(y = if (expanded) (-4).dp else 0.dp)
-            .then(if (expanded) Modifier.shadow(6.dp, shape) else Modifier)
-            .combinedClickable(
-                enabled = !model.busy,
-                onClick = { model.show(todo.id) },
-                onLongClickLabel = "长按打开菜单",
-                onLongClick = { expanded = true }
-            )
-        // The long-press container color and outline are drawn by the card/row itself:
-        // a background applied here would sit behind an opaque card surface.
-        SwipeDelete(allowSwipe && model.canDelete(todo.ownerId) && todo.titleVersion != null &&
-            !todo.blocked && !model.busy && !model.offline, { deleting = true }) { content(target, expanded) }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("协作") }, onClick = {
-                expanded = false
-                model.show(todo.id, members = true)
-            })
-            DropdownMenuItem(
-                text = { Text(if (todo.archivedByMe) "取消归档" else "归档") },
-                enabled = !model.busy,
-                trailingIcon = if (model.busy) {
-                    { Text("处理中", style = MaterialTheme.typography.labelSmall) }
-                } else null,
-                onClick = {
-                    expanded = false
-                    model.setArchived(todo)
+    val press = remember { BoardPressState() }
+    val haptics = LocalHapticFeedback.current
+    val currentRequest by rememberUpdatedState(onRequest)
+    SideEffect { press.onSuppressedTap = { currentRequest(BoardActionRequest(todo.id, press)) } }
+    val target = Modifier
+        .fillMaxWidth()
+        // TextHandleMove would be a no-op below API 27, so use the platform long-press tick.
+        .longPressArm(press) { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        // Gated inside the action (not `enabled`) so the touch-up still reports the
+        // finger lift to BoardPressState after the long press recognises.
+        .clickable { press.tap { if (!model.busy) model.show(todo.id) } }
+        .semantics { onLongClick("长按打开菜单") { press.arm(); press.onSuppressedTap?.invoke(); true } }
+    SwipeDelete(allowSwipe && model.canDelete(todo.ownerId) && todo.titleVersion != null &&
+        !todo.blocked && !model.busy && !model.offline, { onDelete(todo.id) }) { content(target, press) }
+}
+
+/**
+ * 整个看板只有一个操作面板节点：标题、动作与被归档的清单都来自同一个 id，
+ * 卡片各自挂菜单时「标题取被按的那张、动作取最先注册的那张」这类错位不再可能。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BoardActionPanel(
+    model: TodoListViewModel,
+    request: BoardActionRequest?,
+    dismiss: () -> Unit,
+    delete: (String) -> Unit
+) {
+    if (request == null) return
+    val todo = model.todoById(request.todoId)
+    ModalBottomSheet(onDismissRequest = dismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Text(todo?.title.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            HorizontalDivider()
+            if (todo != null) {
+                PanelAction("协作") { dismiss(); model.show(request.todoId, members = true) }
+                PanelAction(
+                    if (todo.archivedByMe) "取消归档" else "归档",
+                    // The 「归档」 filter segment and this action must not share a label.
+                    spoken = if (todo.archivedByMe) "取消归档这张清单" else "归档这张清单",
+                    enabled = !model.busy
+                ) { dismiss(); model.archiveById(request.todoId) }
+                if (model.canDelete(todo.ownerId) && todo.titleVersion != null) {
+                    PanelAction("删除", danger = true,
+                        enabled = !todo.blocked && !model.busy && !model.offline) { delete(request.todoId) }
                 }
-            )
-            if (model.canDelete(todo.ownerId) && todo.titleVersion != null) {
-                DropdownMenuItem(text = { Text("删除", color = MaterialTheme.colorScheme.error) },
-                    enabled = !todo.blocked && !model.offline, onClick = {
-                        expanded = false
-                        deleting = true
-                    })
             }
+            PanelAction("取消") { dismiss() }
         }
     }
-    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text("删除此 Todo？") },
-        text = { Text(DELETE_TODO_WARNING) },
-        confirmButton = { TextButton({
-            deleting = false
-            model.delete(todo, null, fromBoard = true)
-        }, enabled = !model.busy) { Text("删除", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ deleting = false }) { Text("取消") } })
+}
+
+@Composable
+private fun PanelAction(label: String, spoken: String = label, danger: Boolean = false, enabled: Boolean = true, action: () -> Unit) {
+    TextButton(action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .semantics { contentDescription = spoken }) {
+        Text(label, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

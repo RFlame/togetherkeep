@@ -222,26 +222,40 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         // Capture the tab the archive started from before the request: the user may
         // switch tabs while it is in flight, and unarchive must return to the origin.
         val origin = filter.name
-        action(refreshAfter = false, failureMessage = "操作失败，请重试") {
+        action(failureMessage = "操作失败，请重试") {
             val archived = repository.archive(todo.id, !todo.archivedByMe)
-            val updated = todo.copy(archivedByMe = archived)
             snapshot = snapshot?.let { state ->
                 state.copy(todos = state.todos.map { if (it.id == todo.id) it.copy(archivedByMe = archived) else it })
             }
+            // The service already holds the new state, so a list that is gone locally
+            // must not skip the origin bookkeeping, the filter restore or the notice.
             if (archived) {
                 repository.setArchiveOrigin(todo.id, origin)
             } else {
                 val recorded = repository.archiveOrigin(todo.id)
                 repository.setArchiveOrigin(todo.id, null)
-                // Prefer the tab the archive started from; if that tab no longer holds
-                // this Todo (for example it became shared while archived) fall back to 全部.
-                val restored = Filter.entries.firstOrNull { it.name == recorded && it.includes(updated) }
-                filter = restored ?: Filter.ALL
-                board()
+                // Prefer the tab the archive started from; when that tab no longer holds
+                // this Todo — or the Todo is gone locally — fall back to 全部.
+                val current = todoById(todo.id)
+                filter = Filter.entries.firstOrNull { it.name == recorded && current != null && it.includes(current) }
+                    ?: Filter.ALL
+                if (selected == todo.id) board()
             }
             notice = if (archived) "已归档" else "已取消归档"
         }
     }
+    /** 面板动作按清单 id 重新解析：面板只能作用于打开它的那张清单。 */
+    fun archiveById(id: String) { todoById(id)?.let { setArchived(it) } }
+    fun deleteFromBoard(id: String) { todoById(id)?.let { delete(it, null, fromBoard = true) } }
+    fun todoById(id: String): Todo? = snapshot?.todos?.find { it.id == id }
+    /** 清单是否由当前登录账号创建；创建者缺失时按他人处理。 */
+    fun isMine(todo: Todo): Boolean {
+        val accountId = snapshot?.user?.id ?: return false
+        val creator = todo.creatorId ?: return false
+        return creator == accountId
+    }
+    /** 创建者行显示的名字：本人显示「我」，创建者缺失时显示「创建者」。 */
+    fun creatorName(todo: Todo): String = if (isMine(todo)) "我" else (todo.owner?.displayName ?: "创建者")
     fun openProfile() = action(false) {
         profile = repository.profile()
         profileDraft = profile
@@ -303,7 +317,12 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         }
     }
     fun clearInvitation() { invitation = "" }
-    fun remove(user: String) = action { repository.remove(selected, user) }
+    fun remove(user: String) = action {
+        val todoId = selected
+        repository.remove(todoId, user)
+        // Losing my own membership ends my archive origin for that list.
+        if (user == snapshot?.user?.id) repository.setArchiveOrigin(todoId, null)
+    }
     fun canDelete(creator: String?) = !creator.isNullOrBlank() && creator == snapshot?.user?.id
     fun delete(todo: Todo, item: TodoItem?, fromBoard: Boolean = false) = action(
         failureMessage = if (fromBoard) "操作失败，请重试" else null
@@ -325,6 +344,8 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         }
         if (item == null) {
             board()
+            // A deleted list can never come back, so its local archive origin goes too.
+            repository.setArchiveOrigin(todo.id, null)
             repository.discard(todo.id, null)
             repository.discard(todo.id, Draft.TITLE_KEY)
             current.items.forEach { repository.discard(todo.id, it.id) }

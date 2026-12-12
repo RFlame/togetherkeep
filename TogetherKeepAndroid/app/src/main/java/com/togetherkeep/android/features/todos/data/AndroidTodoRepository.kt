@@ -49,7 +49,8 @@ private fun todo(o: JSONObject) = Todo(
     },
     o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
     o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt(), o.optBoolean("archivedByMe"),
-    o.optJSONObject("creator")?.let(::member), o.optJSONArray("invites")?.mapObjects(::sentInvite)?.filterNotNull().orEmpty()
+    o.optJSONObject("creator")?.let(::member), o.optJSONArray("invites")?.mapObjects(::sentInvite)?.filterNotNull().orEmpty(),
+    (o.opt("archivedAt") as? Number)?.toLong()
 )
 private fun snapshot(o: JSONObject) = Snapshot(member(o.getJSONObject("user")), o.getJSONArray("todos").mapObjects(::todo))
 

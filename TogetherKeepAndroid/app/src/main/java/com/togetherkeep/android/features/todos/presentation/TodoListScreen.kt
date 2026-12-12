@@ -15,6 +15,9 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -38,11 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -59,6 +65,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.togetherkeep.android.features.todos.domain.Todo
@@ -66,8 +73,6 @@ import com.togetherkeep.android.features.todos.domain.InviteStatus
 import com.togetherkeep.android.features.todos.domain.TodoItem
 import kotlinx.coroutines.delay
 import java.util.Date
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 private val light = lightColorScheme(
     primary = Color(0xff765014), primaryContainer = Color(0xfff6ead0), onPrimaryContainer = Color(0xff765014),
@@ -214,6 +219,11 @@ private fun Board(model: TodoListViewModel) {
     var menu by remember { mutableStateOf(false) }
     var accountMenu by remember { mutableStateOf(false) }
     var hiddenInvite by rememberSaveable { mutableStateOf<String?>(null) }
+    // One panel node for the whole board: the title and every action are read back
+    // from the pressed list's id, so no card can act on another card's Todo.
+    var actionRequest by remember { mutableStateOf<BoardActionRequest?>(null) }
+    var deletingId by remember { mutableStateOf<String?>(null) }
+    val closePanel = { actionRequest?.press?.clear(); actionRequest = null }
     if (model.createOpen) {
         CreateTodoScreen(model, close = model::closeCreate)
         return
@@ -276,7 +286,7 @@ private fun Board(model: TodoListViewModel) {
             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
             Filter.entries.forEach { choice ->
                 Segment(choice.label, model.filter == choice, Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
-                    enabled = !model.busy) { model.filter = choice }
+                    enabled = !model.busy, spoken = "筛选 " + choice.label) { model.filter = choice }
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState())
@@ -318,16 +328,30 @@ private fun Board(model: TodoListViewModel) {
                 contentPadding = PaddingValues(bottom = 16.dp), verticalItemSpacing = 8.dp,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(lists, key = { it.id }) { todo ->
-                    Box(Modifier.animateItem(placementSpec = tween(200))) { TodoCard(model, todo) }
+                    Box(Modifier.animateItem(placementSpec = tween(200))) {
+                        TodoCard(model, todo, { actionRequest = it }, { deletingId = it })
+                    }
                 }
             }
         }
     } else {
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(lists, key = { it.id }) { todo ->
-                Box(Modifier.animateItem(placementSpec = tween(200))) { ListRow(model, todo) }
+                Box(Modifier.animateItem(placementSpec = tween(200))) {
+                    ListRow(model, todo, { actionRequest = it }, { deletingId = it })
+                }
             }
         }
+    }
+    BoardActionPanel(model, actionRequest, closePanel) { id -> closePanel(); deletingId = id }
+    deletingId?.let { id ->
+        AlertDialog(onDismissRequest = { deletingId = null }, title = { Text("删除此 Todo？") },
+            text = { Text(DELETE_TODO_WARNING) },
+            confirmButton = { TextButton({
+                deletingId = null
+                model.deleteFromBoard(id)
+            }, enabled = !model.busy) { Text("删除", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deletingId = null }) { Text("取消") } })
     }
     if (dialog == "logout") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("退出当前账号？") },
         confirmButton = { TextButton({ dialog = ""; model.signOut() }) { Text("退出") } },
@@ -335,81 +359,101 @@ private fun Board(model: TodoListViewModel) {
 }
 
 @Composable
-private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, select: () -> Unit) {
+private fun Segment(label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true,
+                    spoken: String? = null, select: () -> Unit) {
     TextButton(select, enabled = enabled, colors = ButtonDefaults.textButtonColors(
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     ), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 6.dp),
         modifier = modifier.defaultMinSize(minWidth = 42.dp).semantics {
             selected = active
             role = Role.Tab
+            // The 「归档」 filter and the 「归档」 panel action must not share a label.
+            if (spoken != null) contentDescription = spoken
         }) {
         Text(label, fontSize = 13.sp, maxLines = 1)
     }
 }
 
 internal const val DELETE_TODO_WARNING = "删除后协作成员会同时失去这张 Todo，不可恢复"
+// Row padding, the 32dp icon and the two 8dp gaps come out of the row before the avatar stack.
+private val ROW_CHROME = 72.dp
 private fun progress(todo: Todo) = if (todo.items.isEmpty()) "暂无事项" else "" + todo.completed + "/" + todo.items.size
-private fun Todo.itemsForDisplay() = items.sortedBy { it.done }
 
 private fun boardProgress(todo: Todo): String =
     if (todo.isComplete) "已完成 · " + progress(todo) else progress(todo)
 
-private enum class CreationFormat { LIST, CARD, DETAIL }
-
+/** 详情页的创建时间：到分钟；缺失时显示「创建时间未知」。 */
 @Composable
-private fun CreationTime(createdAt: Long?, format: CreationFormat = CreationFormat.LIST) {
+private fun CreationTime(createdAt: Long?) {
     val context = LocalContext.current
     val text = if (createdAt == null) "创建时间未知" else {
         val date = Date(createdAt)
-        when (format) {
-            CreationFormat.DETAIL -> "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
-            CreationFormat.CARD -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
-            CreationFormat.LIST -> SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
-                Locale.getDefault()).format(date)
-        }
+        "创建于 ${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
     }
-    Text(text, style = MaterialTheme.typography.labelSmall,
-        fontWeight = if (format == CreationFormat.CARD) FontWeight.Normal else null,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun TodoCard(model: TodoListViewModel, todo: Todo) = TodoActions(model, todo) { target, highlighted ->
-    val shape = RoundedCornerShape(14.dp)
-    Column(target.clip(shape)
-        .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-        .border(1.dp, if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-        .padding(12.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(todo.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
-                    lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                CreationTime(todo.createdAt, CreationFormat.CARD)
-            }
-            CollaborationInfo(model, todo, avatarSize = 15.dp, ring = MaterialTheme.colorScheme.surface)
-            if (todo.blocked) {
-                Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
+private fun TodoCard(model: TodoListViewModel, todo: Todo, onRequest: (BoardActionRequest) -> Unit,
+                     onDelete: (String) -> Unit) =
+    TodoActions(model, todo, onRequest = onRequest, onDelete = onDelete) { target, press ->
+        val shape = RoundedCornerShape(14.dp)
+        val highlighted = press.highlighted
+        // 本人创建的清单用强调色描边区分；颜色之外还有创建者行的「我」。
+        val mine = model.isMine(todo)
+        Column(target.clip(shape)
+            .background(if (highlighted) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)
+            .border(if (highlighted) 2.dp else if (mine) 1.5.dp else 1.dp,
+                if (highlighted || mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(10.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stackWidth = maxWidth - TITLE_RESERVE
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(todo.title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                            lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        CollaboratorStack(model, todo, avatarSize = 18.dp, ring = MaterialTheme.colorScheme.surface,
+                            available = stackWidth)
+                    }
+                }
+                CreatorLine(model, todo)
+                if (todo.blocked) {
+                    Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("${todo.completed}/${todo.items.size}", Modifier.align(Alignment.End),
+                    fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("${todo.completed}/${todo.items.size}", Modifier.align(Alignment.End).padding(bottom = 2.dp),
-                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        HorizontalDivider()
-        if (todo.items.isEmpty()) Text("暂无事项", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
-        todo.itemsForDisplay().take(3).forEach { item ->
-            key(item.id) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ItemCheck(model, todo, item)
-                    ItemLabel(item, 15, lines = 1)
+            HorizontalDivider()
+            if (todo.items.isEmpty()) Text("暂无事项", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+            // iOS animates the preview rows when checking an item reorders them.
+            // Compose reads the system animation scale, so "remove animations"
+            // updates in place without extra code.
+            LookaheadScope {
+                todo.previewItems.forEach { item ->
+                    key(item.id) {
+                        // The row itself carries no pointer input, so its 44dp checkbox may
+                        // overflow the 34dp row and the lower row wins the overlapping strip.
+                        Row(Modifier.fillMaxWidth().height(34.dp)
+                            .animateBounds(this@LookaheadScope,
+                                boundsTransform = BoundsTransform { _, _ -> tween(200, easing = FastOutSlowInEasing) }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            ItemCheck(model, todo, item, press)
+                            ItemLabel(item, 15, lines = 1, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            if (todo.items.size > Todo.PREVIEW_LIMIT) {
+                TextButton({ press.tap { if (!model.busy) model.show(todo.id) } }, enabled = !model.busy,
+                    contentPadding = PaddingValues(2.dp), modifier = Modifier.height(34.dp)) {
+                    Text("查看全部 " + todo.items.size + " 项", fontSize = 12.sp)
                 }
             }
         }
-        if (todo.items.size > 3) TextButton({ model.show(todo.id) }, enabled = !model.busy, contentPadding = PaddingValues(2.dp)) {
-            Text("查看全部 " + todo.items.size + " 项", fontSize = 12.sp)
-        }
     }
-}
 
 @Composable
 private fun TodoTile(shared: Boolean) {
@@ -421,24 +465,30 @@ private fun TodoTile(shared: Boolean) {
 }
 
 @Composable
-private fun CircleCheck(done: Boolean) {
+private fun CircleCheck(done: Boolean, size: Dp = 19.dp) {
     val shade = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-    Box(Modifier.size(19.dp).border(1.dp, shade, CircleShape)
+    Box(Modifier.size(size).border(1.dp, shade, CircleShape)
         .background(if (done) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-        if (done) Text("✓", fontSize = 12.sp, lineHeight = 14.sp, color = shade)
+        if (done) Text("✓", fontSize = with(LocalDensity.current) { (size * 0.63f).toSp() },
+            lineHeight = with(LocalDensity.current) { (size * 0.74f).toSp() }, color = shade)
     }
 }
 
 @Composable
-private fun ItemLabel(item: TodoItem, size: Int, lines: Int = 2) = Text(item.title, fontSize = size.sp, lineHeight = (size + 4).sp,
+private fun ItemLabel(item: TodoItem, size: Int, lines: Int = 2, modifier: Modifier = Modifier,
+                      weight: FontWeight? = null) = Text(item.title,
+    modifier = modifier, fontSize = size.sp, lineHeight = (size + 4).sp, fontWeight = weight,
     maxLines = lines, overflow = TextOverflow.Ellipsis, textDecoration = if (item.done) TextDecoration.LineThrough else null,
     color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
 
 @Composable
-private fun ItemCheck(model: TodoListViewModel, todo: Todo, item: TodoItem) {
-    Box(Modifier.size(44.dp).semantics { contentDescription = (if (item.done) "取消完成：" else "完成：") + item.title }
+private fun ItemCheck(model: TodoListViewModel, todo: Todo, item: TodoItem, press: BoardPressState? = null,
+                      hit: Dp = 44.dp, visual: Dp = 19.dp) {
+    // requiredSize keeps the hit area at its full size even inside a shorter row.
+    Box(Modifier.requiredSize(hit).semantics { contentDescription = (if (item.done) "取消完成：" else "完成：") + item.title }
         .toggleable(item.done, enabled = !todo.blocked && !model.busy && !model.offline, role = Role.Checkbox,
-            onValueChange = { model.check(todo, item) }), contentAlignment = Alignment.Center) { CircleCheck(item.done) }
+            onValueChange = { press?.tap { model.check(todo, item) } ?: model.check(todo, item) }),
+        contentAlignment = Alignment.Center) { CircleCheck(item.done, visual) }
 }
 
 /** A drag only reveals the action. Both tapping it and the accessibility action open the same confirmation. */
@@ -462,21 +512,35 @@ internal fun SwipeDelete(enabled: Boolean, requestDelete: () -> Unit, content: @
 }
 
 @Composable
-private fun ListRow(model: TodoListViewModel, todo: Todo) {
-    TodoActions(model, todo, allowSwipe = true) { target, highlighted ->
+private fun ListRow(model: TodoListViewModel, todo: Todo, onRequest: (BoardActionRequest) -> Unit,
+                    onDelete: (String) -> Unit) {
+    TodoActions(model, todo, allowSwipe = true, onRequest = onRequest, onDelete = onDelete) { target, press ->
         val shape = RoundedCornerShape(16.dp)
-        Row(target.then(
-            if (highlighted) Modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer)
-                .border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
-        ).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TodoTile(todo.shared)
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(todo.title, style = MaterialTheme.typography.titleMedium)
-                CollaborationInfo(model, todo, avatarSize = 14.dp, ring = MaterialTheme.colorScheme.surface)
-                CreationTime(todo.createdAt)
+        val highlighted = press.highlighted
+        val mine = model.isMine(todo)
+        val accent = MaterialTheme.colorScheme.primary
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stackWidth = maxWidth - ROW_CHROME - TITLE_RESERVE
+            Row(target.then(
+                if (highlighted) Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.5.dp, accent, shape) else Modifier
+            ).drawBehind {
+                // 本人创建的清单用左侧竖条区分；颜色之外还有创建者行的「我」。
+                if (mine) drawRect(accent, size = Size(3.dp.toPx(), size.height))
+            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TodoTile(todo.shared)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(todo.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    CreatorLine(model, todo)
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CollaboratorStack(model, todo, avatarSize = 18.dp, ring = MaterialTheme.colorScheme.surface,
+                        available = stackWidth)
+                    Text(boardProgress(todo) + "  ›", color = accent)
+                }
             }
-            Text(boardProgress(todo) + "  ›", color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -518,7 +582,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
             TextButton({ model.setArchived(todo) }, enabled = !model.busy) { Text("取消归档") }
         }
     }
-    CreationTime(todo.createdAt, CreationFormat.DETAIL)
+    CreationTime(todo.createdAt)
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = todo.titleVersion != null && !todo.blocked &&
         !model.offline && !model.busy, onClickLabel = "编辑标题", onClick = model::editTitle),
         verticalAlignment = Alignment.CenterVertically) {
@@ -528,20 +592,20 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
     }
     Text(if (todo.items.isEmpty()) "暂无事项" else "已完成 " + progress(todo), Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (todo.items.isNotEmpty()) LinearProgressIndicator(progress = { todo.completed.toFloat() / todo.items.size },
-        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), color = MaterialTheme.colorScheme.secondary,
         trackColor = MaterialTheme.colorScheme.secondaryContainer)
     LockNote(todo)
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f)) {
-            items(todo.itemsForDisplay(), key = { it.id }) { item ->
+            items(todo.displayItems, key = { it.id }) { item ->
                 Column(Modifier.animateItem(placementSpec = tween(200))) {
                     SwipeDelete(model.canDelete(item.creatorId) && !todo.blocked && !model.busy && !model.offline,
                         { deletingItem = item.id }) {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
-                            ItemCheck(model, todo, item)
-                            Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !model.busy) { model.open(item) }
-                                .padding(vertical = 12.dp)) {
-                                ItemLabel(item, 15)
+                            ItemCheck(model, todo, item, hit = 38.dp, visual = 22.dp)
+                            Column(Modifier.weight(1f).heightIn(min = 38.dp).clickable(enabled = !model.busy) { model.open(item) }
+                                .padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                ItemLabel(item, 15, lines = 1, Modifier.fillMaxWidth(), FontWeight.Medium)
                                 item.text.lineSequence().drop(1).firstOrNull()?.let {
                                     Text(it, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)

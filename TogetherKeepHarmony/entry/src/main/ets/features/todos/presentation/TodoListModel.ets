@@ -5,6 +5,9 @@ import { CreatedWithInvitations, DirectedInvitation, IncomingInvitation, RecentC
 
 interface TodoCreation { title: string; requestId: string; recipients: string }
 
+// Cards preview at most this many items; 「查看全部」 appears beyond it.
+export const PREVIEW_LIMIT: number = 5
+
 @ObservedV2
 export class TodoListModel {
   @Trace page: string = 'auth'
@@ -64,7 +67,6 @@ export class TodoListModel {
   }
   private path(id: string, action: string): string { return '/todos/' + encodeURIComponent(id) + '/' + action }
   current(): Todo | undefined { return this.todos.find((t: Todo) => t.id === this.selected) }
-  owner(t: Todo): boolean { return this.canDelete(t.creator?.id ?? t.ownerId) }
   isSelf(user: User): boolean { return user.id === this.repo.session?.user.id }
   blocked(t: Todo): boolean { return t.lock !== null && !t.lock.mine }
   rows(): Todo[] {
@@ -73,21 +75,39 @@ export class TodoListModel {
     return completedLast(visible, (t: Todo) => t.items.length > 0 && t.items.every((i: Item) => i.done))
   }
   orderedItems(todo: Todo): Item[] { return completedLast(todo.items, (item: Item) => item.done) }
-  previewItems(todo: Todo): Item[] { return this.orderedItems(todo).slice(0, 3) }
+  previewItems(todo: Todo): Item[] { return this.orderedItems(todo).slice(0, PREVIEW_LIMIT) }
   progress(t: Todo): string { return t.items.length ? t.items.filter((i: Item) => i.done).length + '/' + t.items.length : '暂无事项' }
   canDelete(creator?: string | null): boolean { return !!creator && creator === this.repo.session?.user.id }
   memberName(user: User): string { return user.name?.trim() || '未命名成员' }
   private category(todo: Todo): string { return todo.members.length > 1 ? '协作' : '个人' }
-  creator(todo: Todo): User {
-    return todo.creator ?? todo.members.find((user: User) => user.id === todo.ownerId) ??
-      (todo.members.length === 1 ? todo.members[0] : { id: todo.ownerId ?? '', name: '未知创建者' })
+  find(id: string): Todo | undefined { return this.todos.find((t: Todo) => t.id === id) }
+  /** 清单创建者的账号 id；`ownerId` 缺失或为空时回落到契约里的 `creator`。 */
+  creatorId(todo: Todo): string | undefined {
+    if (todo.ownerId) return todo.ownerId
+    return todo.creator?.id
+  }
+  /** 创建者成员；两者都缺失时没有头像与名字。 */
+  ownerMember(todo: Todo): User | undefined {
+    return todo.creator ?? todo.members.find((user: User) => user.id === todo.ownerId)
+  }
+  /** 清单是否由当前登录账号创建；创建者缺失时按他人处理。 */
+  isMine(todo: Todo): boolean {
+    const account = this.repo.session?.user.id
+    const creator = this.creatorId(todo)
+    return !!account && !!creator && creator === account
+  }
+  /** 创建者行显示的名字：本人显示「我」，创建者缺失时显示「创建者」。 */
+  creatorName(todo: Todo): string {
+    if (this.isMine(todo)) return '我'
+    const owner = this.ownerMember(todo)
+    return owner ? this.memberName(owner) : '创建者'
   }
   avatarFile(user: User): Promise<string> {
     return this.repo.avatarFile ? this.repo.avatarFile(user) : Promise.resolve('')
   }
+  /** 协作者：除清单创建者以外的成员；与 iOS 一致按 `ownerId` 判定，缺失时用契约里的 `creator`。 */
   collaborators(todo: Todo): User[] {
-    const creator = this.creator(todo)
-    return todo.members.filter((member: User) => member.id !== creator.id)
+    return todo.members.filter((member: User) => member.id !== (todo.ownerId ?? todo.creator?.id))
   }
   collaboratorLabel(todo: Todo): string {
     return '协作成员：' + this.collaborators(todo).map((member: User) => this.memberName(member)).join('、') +
@@ -151,7 +171,7 @@ export class TodoListModel {
   async manageInvitation(invitation: DirectedInvitation, resend: boolean): Promise<void> {
     await this.run(async () => {
       const todo = this.current()
-      if (!todo || (resend && !this.owner(todo))) return
+      if (!todo || (resend && !this.canDelete(todo.ownerId))) return
       if (resend && todo.members.length >= 50) throw new Error('成员已满')
       if (!this.repo.manageInvitation) throw new Error('操作失败，请重试')
       try { await this.repo.manageInvitation(this.selected, invitation, resend) }
@@ -162,7 +182,7 @@ export class TodoListModel {
   async sendInvitation(user: User | string): Promise<void> {
     await this.run(async () => {
       const todo = this.current()
-      if (!todo || !this.owner(todo)) return
+      if (!todo || !this.canDelete(todo.ownerId)) return
       if (todo.members.length >= 50) throw new Error('成员已满')
       if (!this.repo.sendInvitation) throw new Error('操作失败，请重试')
       try { await this.repo.sendInvitation(todo.id, typeof user === 'string' ? user.trim() : user.id, typeof user === 'string') }
@@ -187,32 +207,34 @@ export class TodoListModel {
   }
   async archive(todo: Todo): Promise<void> {
     await this.run(async () => {
-      const archived = !todo.archivedByMe
+      const origin = this.filter
+      let archived = false
       try {
         if (!this.repo.setArchived) throw new Error()
-        const reply = await this.repo.setArchived(todo.id, archived)
-        if (reply.archivedByMe !== archived) throw new Error()
-      } catch (e) {
-        if ((e as ServiceError).status === 401) this.report(e as Error)
-        throw new Error('操作失败，请重试')
-      }
-      if (!archived) {
+        archived = (await this.repo.setArchived(todo.id, !todo.archivedByMe)).archivedByMe === true
+      } catch (e) { throw this.collaborationError(e as Error) }
+      // The service already holds the new state, so a list that is gone locally
+      // must not skip the origin, the filter restore, the notice or the refresh.
+      this.todos = this.todos.map((current: Todo) => current.id === todo.id ?
+        this.copyTodo(current, current.items, archived, archived ? Date.now() : null) : current)
+      this.cacheJSON = ''
+      if (archived) {
+        try { this.repo.setArchiveOrigin?.(todo.id, origin) } catch (_) {}
+      } else {
         // Unarchive from a card/list long-press or the detail page must leave the archive tab.
-        let origin = ''
-        try { origin = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
-        const validOrigin = origin === '全部' || origin === '个人' || origin === '协作'
+        let previous = ''
+        try { previous = this.repo.archiveOrigin?.(todo.id) ?? '' } catch (_) {}
+        const current = this.find(todo.id)
+        const known = previous === '全部' || previous === '个人' || previous === '协作'
         // Never treat 归档 itself (or an unknown/empty origin) as a destination tab.
-        this.filter = validOrigin && origin === this.category(todo) ? origin : '全部'
-        if (this.page === 'detail') {
+        this.filter = known && current && (previous === '全部' || previous === this.category(current)) ? previous : '全部'
+        try { this.repo.setArchiveOrigin?.(todo.id, '') } catch (_) {}
+        if (this.selected === todo.id) {
           this.selected = ''
           this.draft = undefined
           this.page = 'board'
         }
       }
-      try { this.repo.setArchiveOrigin?.(todo.id, archived ? this.filter : '') } catch (_) {}
-      this.todos = this.todos.map((current: Todo) => current.id === todo.id ?
-        this.copyTodo(current, current.items, archived, archived ? Date.now() : null) : current)
-      this.cacheJSON = ''
       this.notice = archived ? '已归档' : '已取消归档'
       await this.refresh()
     })
@@ -505,11 +527,15 @@ export class TodoListModel {
   async removeMember(id: string): Promise<void> {
     await this.run(async () => {
       await this.repo.post<Object>(this.path(this.selected, 'remove-member'), { userId: id })
+      // Losing my own membership ends my archive origin for that list.
+      if (id === this.repo.session?.user.id) {
+        try { this.repo.setArchiveOrigin?.(this.selected, '') } catch (_) {}
+      }
       await this.refresh()
     })
   }
   async delete(todo: Todo, item?: Item): Promise<void> {
-    if (item ? !this.canDelete(item.creatorId) : !this.owner(todo)) return
+    if (!this.canDelete(item ? item.creatorId : todo.ownerId)) return
     await this.run(async () => {
       const action = item ? 'delete-item' : 'delete'
       const body: Payload = { requestId: action + ':' + todo.id + ':' + (item?.id ?? ''), itemId: item?.id }
