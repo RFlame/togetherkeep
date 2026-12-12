@@ -19,11 +19,25 @@ data class TodoItem(val id: String, val text: String, val done: Boolean, val ver
 data class Todo(val id: String, val title: String, val ownerId: String?, val members: List<Member>,
                 val items: List<TodoItem>, val lock: EditLock?, val createdAt: Long?, val titleVersion: Int? = null,
                 val archivedByMe: Boolean = false, val creator: Member? = null,
-                val invites: List<SentInvite> = emptyList()) {
+                val invites: List<SentInvite> = emptyList(), val archivedAt: Long? = null) {
     val shared get() = members.size > 1
     val completed get() = items.count { it.done }
     val blocked get() = lock?.mine == false
     val isComplete get() = items.isNotEmpty() && items.all { it.done }
+    /** 清单创建者的账号 id；`ownerId` 缺失或为空时回落到契约里的 `creator`。 */
+    val creatorId: String? get() = ownerId?.takeIf { it.isNotEmpty() } ?: creator?.id
+    /** 创建者成员；旧数据可能既没有 `creator` 也匹配不到 `ownerId`，此时为空。 */
+    val owner: Member? get() = creator ?: members.firstOrNull { it.id == ownerId }
+    val collaborators: List<Member> get() = members.filter { it.id != (ownerId ?: creator?.id) }
+    /** 已完成事项后置；稳定排序让两组各自保持服务端返回的相对顺序。 */
+    val displayItems: List<TodoItem> get() = items.sortedBy { it.done }
+    /** 卡片预览：按展示顺序取前 PREVIEW_LIMIT 条。 */
+    val previewItems: List<TodoItem> get() = displayItems.take(PREVIEW_LIMIT)
+
+    companion object {
+        /** Cards preview at most this many items; 「查看全部」 appears beyond it. */
+        const val PREVIEW_LIMIT = 5
+    }
 }
 data class Snapshot(val user: Member, val todos: List<Todo>)
 data class Lease(val token: String, val todo: Todo)

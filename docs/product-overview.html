@@ -167,7 +167,7 @@
       <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
       <div class="row"><span class="id">04</span><span class="name">新建清单</span><span class="rule">输入标题即可创建，<b>requestId 幂等</b>；创建后默认仅创建者可见。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">05</span><span class="name">面板展示</span><span class="rule">首次用卡片，可切换列表并记住偏好；两种模式共享 <b>全部 / 个人 / 协作</b> 筛选。</span><span class="chip ok">已交付</span></div>
-      <div class="row"><span class="id">06</span><span class="name">卡片预览</span><span class="rule">标题、个人/协作标识、整体进度、按保存顺序的前 3 条事项；点圆圈直接勾选，位置稳定；点标题或「查看全部」进详情。</span><span class="chip ok">已交付</span></div>
+      <div class="row"><span class="id">06</span><span class="name">卡片预览</span><span class="rule">标题行（标题 + 协作者头像）与创建者行、整体进度、按显示顺序的前 5 条事项；点圆圈直接勾选，位置稳定；点标题或「查看全部」进详情。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">07</span><span class="name">详情页</span><span class="rule">标题、成员入口、完成进度、全部事项与底部添加入口。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">08</span><span class="name">完成进度</span><span class="rule">已勾选数 ÷ 事项总数；空清单显示「暂无事项」，勾选与撤销实时反映在面板、详情与在线成员。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">09</span><span class="name">标题协作</span><span class="rule">获锁后编辑标题，以 <b>titleVersion</b> 校验并发，成功保存释放锁。</span><span class="chip ok">已交付</span></div>
@@ -251,7 +251,7 @@
         <h4>12 条核心验收场景 <span>docs/PRD.md v1.2</span></h4>
         <ol class="tight">
           <li><b>多行正文</b>只生成一条事项，重开后能读到两行内容。</li>
-          <li><b>4 项清单</b>卡片预览前 3、详情显示全部；勾选后切换列表再切回，进度一致。</li>
+          <li><b>6 项清单</b>卡片预览前 5、详情显示全部；勾选后切换列表再切回，进度一致。</li>
           <li><b>权限</b>未受邀看不到对方个人清单；输入有效邀请码后双方看到同一张清单。</li>
           <li><b>抢锁</b>两端同时编辑，只有一个会话成功，另一端显示编辑者；保存或取消后可接手。</li>
           <li><b>断网冲突</b>草稿期间锁到期、对方修改同一事项；恢复网络后能查看并处理草稿与最新正文。</li>

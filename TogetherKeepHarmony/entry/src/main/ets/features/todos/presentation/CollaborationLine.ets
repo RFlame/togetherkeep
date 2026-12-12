@@ -2,8 +2,8 @@ import { Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
 const AVATAR_COLORS: string[] = ['#426950', '#6b526b', '#3b6476', '#81583d', '#765242', '#476682']
-// v1.3: collaborator faces overlap by ~30% with a 2vp paper-coloured ring; the
-// creator avatar + name stay in front. (v1.1 side-by-side rule is retired.)
+// v1.3: collaborator faces overlap by ~30% with a 2vp paper-coloured ring so
+// neighbouring faces stay visually separated.
 const AVATAR_GAP = 2
 
 function avatarColor(id: string): string {
@@ -66,74 +66,99 @@ export struct MemberAvatar {
   }
 }
 
+/// 创建者行：由 [头像] 名字 在 YYYY-MM-DD 创建；创建时间缺失时省略「在 …」。
+/// `date` is already formatted by the screen so both surfaces read the same text.
 @ComponentV2
-export struct CollaborationLine {
+export struct CreatorLine {
   @Require @Param todo: Todo
   @Require @Param model: TodoListModel
-  // v1.3: keep up to three overlapping faces, the +N badge, the count and the creator name.
-  @Param diameter: number = 14
-  @Local lineWidth: number = 0
+  @Param date: string = ''
 
-  private avatars(): number {
-    const count = Math.min(3, this.model.collaborators(this.todo).length)
-    const available = this.lineWidth - 75
-    // Reserve space for the creator, the +N badge and the count; drop faces first on narrow cards.
-    for (let visible = count; visible > 0; visible--) {
-      if (this.groupWidth(visible) <= available) return visible
+  private spoken(): string {
+    return this.date ? '由 ' + this.model.creatorName(this.todo) + ' 在 ' + this.date + ' 创建' :
+      '由 ' + this.model.creatorName(this.todo) + ' 创建'
+  }
+
+  build() {
+    Row() {
+      if (this.model.ownerMember(this.todo)) {
+        Row() {
+          MemberAvatar({ user: this.model.ownerMember(this.todo)!, model: this.model, diameter: 15 })
+        }.margin({ right: 3 }).flexShrink(0)
+      }
+      Text('由 ').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
+      // The name is the only part allowed to shrink: a long name must never
+      // push the creation date out of a narrow column.
+      Text(this.model.creatorName(this.todo)).fontSize(11).fontWeight(600)
+        .fontColor($r('app.color.secondary_ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        .flexShrink(1).constraintSize({ minWidth: 0 })
+      if (this.date) {
+        Text(' 在 ').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
+        Text(this.date).fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
+      }
+      Text(' 创建').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
     }
-    return 0
+    .width('100%')
+    .accessibilityGroup(true).accessibilityText(this.spoken())
   }
+}
 
-  private overlap(): number {
-    return Math.round(this.diameter * 0.3)
-  }
+/// 协作者头像组：最多 3 个 +「+N」，相邻叠压约 30%，每个带 2 单位纸色描边。
+/// 窄列按 3→2→1→0 收起；人数始终由朗读标签承担。
+@ComponentV2
+export struct CollaboratorStack {
+  @Require @Param todo: Todo
+  @Require @Param model: TodoListModel
+  @Param diameter: number = 18
+  // Width the stack may use; 0 (not measured yet) keeps every face.
+  @Param available: number = 0
+
+  private people(): User[] { return this.model.collaborators(this.todo) }
+
+  private overlap(): number { return Math.round(this.diameter * 0.3) }
 
   private facesWidth(visible: number): number {
-    // v1.3: visible faces overlap by ~30% of the diameter.
     if (visible <= 0) return 0
     return visible * this.diameter - (visible - 1) * this.overlap()
   }
 
-  private plusWidth(hidden: number): number {
-    return hidden > 9 ? 18 : 12
-  }
+  private plusWidth(hidden: number): number { return hidden > 9 ? 18 : 12 }
 
   private groupWidth(visible: number): number {
-    const hidden = this.todo.members.length - 1 - visible
+    const hidden = this.people().length - visible
     if (hidden <= 0) return this.facesWidth(visible)
     return this.facesWidth(visible) + (visible > 0 ? AVATAR_GAP : 0) + this.plusWidth(hidden)
   }
 
+  private faces(): number {
+    const count = Math.min(3, this.people().length)
+    if (this.available <= 0) return count
+    // Drop faces first on narrow columns so the title keeps its room.
+    for (let visible = count; visible > 0; visible--) {
+      if (this.groupWidth(visible) <= this.available) return visible
+    }
+    return 0
+  }
+
   build() {
-    Row({ space: 3 }) {
-      Row({ space: 2 }) {
-        MemberAvatar({ user: this.model.creator(this.todo), model: this.model, diameter: this.diameter })
-        Text(this.model.memberName(this.model.creator(this.todo)))
-          .fontSize(10).fontColor($r('app.color.collaboration_ink'))
-          .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-      }.layoutWeight(1).constraintSize({ minWidth: 0 })
-      .accessibilityGroup(true).accessibilityText('创建者 ' + this.model.memberName(this.model.creator(this.todo)))
-      if (this.todo.members.length > 1) {
-        // v1.3: overlapping faces with a 2vp ring; the +N badge follows the cluster.
+    // The wrapper keeps a root node when there is nobody to show; a single-member
+    // list has no collaborators, so its corner stays empty.
+    Row() {
+      if (this.people().length > 0) {
         Row({ space: AVATAR_GAP }) {
           Row({ space: -this.overlap() }) {
-            ForEach(this.model.collaborators(this.todo).slice(0, this.avatars()), (user: User) => {
+            ForEach(this.people().slice(0, this.faces()), (user: User) => {
               MemberAvatar({ user: user, model: this.model, diameter: this.diameter, ring: true })
             }, (user: User) => user.id)
-          }.width(this.facesWidth(this.avatars())).height(this.diameter).flexShrink(0)
-          if (this.todo.members.length - 1 > this.avatars()) {
-            Text('+' + (this.todo.members.length - 1 - this.avatars()))
-              .fontSize(9).fontColor($r('app.color.collaboration_accent')).height(this.diameter)
+          }.width(this.facesWidth(this.faces())).height(this.diameter).flexShrink(0)
+          if (this.people().length > this.faces()) {
+            Text('+' + (this.people().length - this.faces()))
+              .fontSize(11).fontWeight(600).fontColor($r('app.color.secondary_ink'))
+              .height(this.diameter).flexShrink(0)
           }
-        }.width(this.groupWidth(this.avatars())).height(this.diameter).flexShrink(0)
-        .accessibilityLevel('no-hide-descendants')
-        Text('共 ' + this.todo.members.length + ' 人').fontSize(10).fontColor($r('app.color.collaboration_ink'))
-          .maxLines(1).flexShrink(0).accessibilityText(this.model.collaboratorLabel(this.todo))
-      } else {
-        Text('仅自己').fontSize(10).fontColor($r('app.color.collaboration_ink')).maxLines(1).flexShrink(0)
+        }.height(this.diameter).flexShrink(0)
+        .accessibilityGroup(true).accessibilityText(this.model.collaboratorLabel(this.todo))
       }
-    }.width('100%').onSizeChange((_before: SizeOptions, after: SizeOptions) => {
-      if (typeof after.width === 'number') this.lineWidth = after.width
-    })
+    }.flexShrink(0)
   }
 }

@@ -25,9 +25,15 @@ class CollaborationTest {
         id: String = "t1",
         archived: Boolean = false,
         shared: Boolean = true,
-        invites: List<SentInvite> = emptyList()
-    ) = Todo(id, "Todo", me.id, if (shared) listOf(me, peer) else listOf(me), emptyList(), null, null,
-        titleVersion = 1, archivedByMe = archived, creator = me, invites = invites)
+        invites: List<SentInvite> = emptyList(),
+        ownerId: String? = me.id,
+        creator: Member? = me,
+        members: List<Member> = if (shared) listOf(me, peer) else listOf(me),
+        items: List<TodoItem> = emptyList()
+    ) = Todo(id, "Todo", ownerId, members, items, null, null,
+        titleVersion = 1, archivedByMe = archived, creator = creator, invites = invites)
+
+    private fun item(id: String, done: Boolean = false) = TodoItem(id, id, done, 1, null)
 
     @Test fun filterIncludesSplitsArchivedSharedAndPersonal() {
         val personal = todo("personal", shared = false)
@@ -42,8 +48,48 @@ class CollaborationTest {
         assertFalse(Filter.ALL.includes(archived))
     }
 
+    @Test fun cardPreviewsFiveItemsInDisplayOrder() {
+        assertEquals(5, Todo.PREVIEW_LIMIT)
+        val six = todo("six", items = listOf(item("a"), item("b", done = true), item("c"),
+            item("d", done = true), item("e"), item("f")))
+        assertEquals(listOf("a", "c", "e", "f", "b", "d"), six.displayItems.map { it.id })
+        assertEquals(listOf("a", "c", "e", "f", "b"), six.previewItems.map { it.id })
+        // 「查看全部」 appears beyond the limit, so a list of exactly five needs none.
+        val exact = todo("exact", items = (1..5).map { item("i$it") })
+        assertEquals(5, exact.previewItems.size)
+        assertFalse(exact.items.size > Todo.PREVIEW_LIMIT)
+    }
+
+    @Test fun creatorLineNamesTheSignedInCreatorAndFallsBackToACreatorLabel() {
+        val model = TodoListViewModel(Fake(listOf(todo())))
+        val mine = model.todoById("t1")!!
+        assertEquals(me.id, mine.creatorId)
+        assertTrue(model.isMine(mine))
+        assertEquals("我", model.creatorName(mine))
+
+        val foreign = todo("foreign", ownerId = peer.id, creator = peer, members = listOf(peer))
+        assertFalse(model.isMine(foreign))
+        assertEquals("Ben", model.creatorName(foreign))
+
+        // A legacy list without `creator` still resolves the owner from its members.
+        val legacy = todo("legacy", ownerId = peer.id, creator = null, members = listOf(peer))
+        assertEquals(peer.id, legacy.owner?.id)
+        assertFalse(model.isMine(legacy))
+        assertEquals("Ben", model.creatorName(legacy))
+
+        // An empty ownerId falls back to the contract's `creator`.
+        assertEquals(peer.id, todo("blank", ownerId = "", creator = peer, members = listOf(peer)).creatorId)
+
+        // Both missing: treated as someone else's list with a generic label.
+        val orphan = todo("orphan", ownerId = null, creator = null)
+        assertNull(orphan.creatorId)
+        assertNull(orphan.owner)
+        assertFalse(model.isMine(orphan))
+        assertEquals("创建者", model.creatorName(orphan))
+    }
+
     @Test fun unarchiveReturnsToTheTabRecordedWhenArchiveStarted() {
-        val repository = Fake(todo())
+        val repository = Fake(listOf(todo()))
         val model = TodoListViewModel(repository)
         model.filter = Filter.SHARED
 
@@ -63,8 +109,140 @@ class CollaborationTest {
         assertNull(origins["t1"])
     }
 
+    @Test fun unarchiveFallsBackToAllWhenTheOriginNoLongerHoldsTheTodo() {
+        val repository = Fake(listOf(todo(shared = true)))
+        val model = TodoListViewModel(repository)
+        model.filter = Filter.SHARED
+        model.setArchived(model.todoById("t1")!!)
+        assertEquals("SHARED", origins["t1"])
+
+        // The Todo is no longer shared when the user unarchives it.
+        repository.todos = repository.todos.map { it.copy(members = listOf(me)) }
+        model.foreground()
+        model.background()
+        model.setArchived(model.todoById("t1")!!)
+
+        assertEquals(Filter.ALL, model.filter)
+        assertNull(origins["t1"])
+    }
+
+    @Test fun unarchiveFallsBackToAllWhenTheListIsGoneLocally() {
+        val repository = Fake(listOf(todo()))
+        val model = TodoListViewModel(repository)
+        model.filter = Filter.SHARED
+        model.setArchived(model.todoById("t1")!!)
+        val pressed = model.todoById("t1")!!
+        assertEquals("SHARED", origins["t1"])
+
+        repository.todos = emptyList()
+        model.foreground()
+        model.background()
+        assertNull(model.todoById("t1"))
+
+        model.setArchived(pressed)
+
+        assertEquals(Filter.ALL, model.filter)
+        assertEquals("已取消归档", model.notice)
+        assertNull(origins["t1"])
+    }
+
+    @Test fun archiveStillNoticesWhenTheListIsGoneLocally() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.filter = Filter.SHARED
+        val refreshesBefore = repository.refreshes
+
+        // The service still archives a list the board no longer holds.
+        model.setArchived(todo())
+
+        assertEquals("已归档", model.notice)
+        assertTrue(model.message.isEmpty())
+        assertEquals("SHARED", origins["t1"])
+        assertTrue("A list that vanished locally must still be refreshed", repository.refreshes > refreshesBefore)
+    }
+
+    @Test fun failedUnarchiveKeepsTheOriginForARetry() {
+        val repository = Fake(listOf(todo()))
+        val model = TodoListViewModel(repository)
+        model.filter = Filter.SHARED
+        model.setArchived(model.todoById("t1")!!)
+        assertEquals("SHARED", origins["t1"])
+
+        repository.archiveFailure = ApiFailure(503, "Unavailable")
+        model.setArchived(model.todoById("t1")!!)
+        assertEquals("操作失败，请重试", model.message)
+        assertTrue(model.todoById("t1")!!.archivedByMe)
+        assertEquals("SHARED", origins["t1"])
+
+        repository.archiveFailure = null
+        model.setArchived(model.todoById("t1")!!)
+        assertEquals(Filter.SHARED, model.filter)
+        assertFalse(model.todoById("t1")!!.archivedByMe)
+        assertNull(origins["t1"])
+    }
+
+    @Test fun expiredSessionDuringArchiveEndsTheSession() {
+        val repository = Fake(listOf(todo()))
+        repository.archiveFailure = ApiFailure(401, "请重新登录")
+        val model = TodoListViewModel(repository)
+
+        model.setArchived(model.snapshot!!.todos.single())
+
+        assertEquals(Page.LOGIN, model.page)
+        assertNull(model.snapshot)
+        assertFalse(repository.signedIn)
+    }
+
+    @Test fun deletingAListClearsItsArchiveOrigin() {
+        val repository = Fake(listOf(todo()))
+        val model = TodoListViewModel(repository)
+        origins["t1"] = "SHARED"
+
+        model.deleteFromBoard("t1")
+
+        assertNull(model.todoById("t1"))
+        assertNull(origins["t1"])
+    }
+
+    @Test fun onlyLosingMyOwnMembershipClearsMyArchiveOrigin() {
+        val repository = Fake(listOf(todo()))
+        val model = TodoListViewModel(repository)
+        model.show("t1")
+        origins["t1"] = "SHARED"
+
+        model.remove(peer.id)
+        assertEquals("SHARED", origins["t1"])
+
+        model.remove(me.id)
+        assertNull(origins["t1"])
+    }
+
+    @Test fun panelActionsResolveThePressedListById() {
+        val repository = Fake(listOf(todo("alpha"), todo("bravo"), todo("charlie")))
+        val model = TodoListViewModel(repository)
+
+        // The panel was opened for the third card; a stale Todo object must not
+        // let it act on the first one registered on the board.
+        model.archiveById("charlie")
+        assertTrue(model.todoById("charlie")!!.archivedByMe)
+        assertFalse(model.todoById("alpha")!!.archivedByMe)
+        assertFalse(model.todoById("bravo")!!.archivedByMe)
+        assertEquals("ALL", origins["charlie"])
+        assertNull(origins["alpha"])
+
+        model.deleteFromBoard("bravo")
+        assertNull(model.todoById("bravo"))
+        assertNotNull(model.todoById("alpha"))
+        assertNotNull(model.todoById("charlie"))
+
+        // An id the board no longer holds must not touch any other list.
+        model.archiveById("gone")
+        model.deleteFromBoard("gone")
+        assertEquals(listOf("alpha", "charlie"), model.snapshot!!.todos.map { it.id })
+    }
+
     @Test fun invalidInviteeResponseMarksChipsAndKeepsCreateForm() {
-        val repository = Fake(todo())
+        val repository = Fake(listOf(todo()))
         repository.createFailure = ApiFailure(400, "部分协作人不可用", "invalid_invitee", setOf("gone"))
         val model = TodoListViewModel(repository)
         model.openCreate()
@@ -78,7 +256,7 @@ class CollaborationTest {
     }
 
     @Test fun removingAnInvalidInviteeClearsItsMark() {
-        val repository = Fake(todo())
+        val repository = Fake(listOf(todo()))
         repository.createFailure = ApiFailure(400, "部分协作人不可用", "invalid_invitee", setOf("gone"))
         val model = TodoListViewModel(repository)
         model.openCreate()
@@ -91,7 +269,7 @@ class CollaborationTest {
     }
 
     @Test fun successfulCreateClosesTheCreateDialogState() {
-        val repository = Fake(todo())
+        val repository = Fake(listOf(todo()))
         val model = TodoListViewModel(repository)
         model.openCreate()
         assertTrue(model.createOpen)
@@ -103,7 +281,7 @@ class CollaborationTest {
     }
 
     @Test fun laterActionsDoNotClearAnExistingNotice() {
-        val repository = Fake(todo())
+        val repository = Fake(listOf(todo()))
         val model = TodoListViewModel(repository)
         model.openCreate()
         model.create("Trip", listOf("peer"))
@@ -116,24 +294,9 @@ class CollaborationTest {
         assertEquals(notice, model.notice)
     }
 
-    @Test fun unarchiveFallsBackToAllWhenOriginNoLongerHoldsTheTodo() {
-        val repository = Fake(todo(shared = true))
-        val model = TodoListViewModel(repository)
-        model.filter = Filter.SHARED
-        model.setArchived(model.snapshot!!.todos.single())
-        assertEquals("SHARED", origins["t1"])
-
-        // The Todo is no longer shared when the user unarchives it.
-        val nowPersonal = model.snapshot!!.todos.single().copy(members = listOf(me), archivedByMe = true)
-        model.setArchived(nowPersonal)
-
-        assertEquals(Filter.ALL, model.filter)
-        assertNull(origins["t1"])
-    }
-
     @Test fun acceptingAnInviteSwitchesToSharedAndDropsItFromPending() {
         val repository = Fake(
-            todo(shared = false, invites = listOf(SentInvite("i1", peer, InviteStatus.PENDING))),
+            listOf(todo(shared = false, invites = listOf(SentInvite("i1", peer, InviteStatus.PENDING)))),
             pending = listOf(ReceivedInvite("i1", "Todo", me, "t1"))
         )
         val model = TodoListViewModel(repository)
@@ -154,14 +317,19 @@ class CollaborationTest {
         }
     }
 
-    private inner class Fake(var current: Todo, var pending: List<ReceivedInvite> = emptyList()) : TodoRepository {
+    private inner class Fake(var todos: List<Todo>, var pending: List<ReceivedInvite> = emptyList()) : TodoRepository {
         var createFailure: Exception? = null
+        var archiveFailure: Exception? = null
+        var refreshes = 0
 
         override val endpoint = "http://localhost"
         override var signedIn = true
         override var cards = true
-        override fun cached(): Snapshot = Snapshot(me, listOf(current))
-        override suspend fun refresh(): Snapshot = cached()
+        override fun cached(): Snapshot = Snapshot(me, todos)
+        override suspend fun refresh(): Snapshot {
+            refreshes++
+            return cached()
+        }
         override suspend fun authenticate(endpoint: String, name: String, password: String, register: Boolean) = Unit
         override suspend fun logout() = clearSession()
         override fun clearSession() { signedIn = false }
@@ -176,9 +344,18 @@ class CollaborationTest {
         override suspend fun withdrawInvite(id: String, inviteId: String) = Unit
         override suspend fun respondToInvite(id: String, accept: Boolean) {
             pending = pending.filterNot { it.id == id }
-            if (accept) current = current.copy(members = (current.members + peer).distinctBy { it.id })
+            if (accept) {
+                todos = todos.map { entry ->
+                    if (entry.id == "t1") entry.copy(members = (entry.members + peer).distinctBy { it.id }) else entry
+                }
+            }
         }
-        override suspend fun archive(id: String, archived: Boolean): Boolean = archived
+        // A list the board no longer holds is still archived by the service.
+        override suspend fun archive(id: String, archived: Boolean): Boolean {
+            archiveFailure?.let { throw it }
+            todos = todos.map { if (it.id == id) it.copy(archivedByMe = archived) else it }
+            return archived
+        }
         override fun archiveOrigin(id: String): String? = origins[id]
         override fun setArchiveOrigin(id: String, origin: String?) { origins[id] = origin }
         override suspend fun avatar(path: String): android.graphics.Bitmap? = null
@@ -188,7 +365,11 @@ class CollaborationTest {
         override suspend fun join(code: String): String = error("Unexpected join")
         override suspend fun invite(id: String): String = error("Unexpected invite")
         override suspend fun remove(id: String, userId: String) = Unit
-        override suspend fun delete(id: String, itemId: String?) = Unit
+        override suspend fun delete(id: String, itemId: String?) {
+            todos = if (itemId == null) todos.filterNot { it.id == id } else todos.map { entry ->
+                if (entry.id != id) entry else entry.copy(items = entry.items.filterNot { it.id == itemId })
+            }
+        }
         override suspend fun acquire(id: String): Lease = error("Unexpected acquire")
         override suspend fun renew(id: String, lease: String) = Unit
         override suspend fun release(id: String, lease: String) = Unit
