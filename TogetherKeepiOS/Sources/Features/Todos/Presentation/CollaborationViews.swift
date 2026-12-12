@@ -110,14 +110,82 @@ struct CollaborationLine: View {
     }
 }
 
+// Press state shared between a board card/row and its BoardActions modifier:
+// `highlighted` drives the in-place long-press highlight, `suppressTap` stops
+// the underlying buttons from firing their tap action when a long press ends.
+// Every interactive area routes its action through `tap`, which doubles as the
+// finger-lift signal: a suppressed tap consumes the arm and opens the panel.
+@MainActor @Observable
+final class BoardPressState {
+    /// A recognised press stays armed only until this long after the threshold;
+    /// older arms are treated as leftovers of a cancelled touch.
+    private static let armExpiry: TimeInterval = 5
+
+    var highlighted = false
+    var suppressTap = false
+    var armedAt: Date?
+    var onSuppressedTap: (() -> Void)?
+
+    func arm() {
+        highlighted = true
+        suppressTap = true
+        armedAt = .now
+    }
+
+    func clear() {
+        highlighted = false
+        suppressTap = false
+    }
+
+    func tap(_ action: () -> Void) {
+        if suppressTap {
+            suppressTap = false
+            if let armedAt, Date.now.timeIntervalSince(armedAt) < Self.armExpiry {
+                onSuppressedTap?()
+            } else {
+                // Stale arm from a cancelled touch: heal instead of acting.
+                highlighted = false
+            }
+            return
+        }
+        action()
+    }
+}
+
+// Plain-looking button style that also reports touch-down: a new touch heals
+// leftovers of a cancelled press before the long press can arm again, so a
+// stale arm can never turn a later ordinary tap into a panel presentation.
+struct BoardButtonStyle: ButtonStyle {
+    let press: BoardPressState
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { press.clear() }
+            }
+    }
+}
+
 struct BoardActions: ViewModifier {
     let model: TodoListModel
     let todo: Todo
+    let press: BoardPressState
     var allowsSwipe = false
+    @State private var presenting = false
 
     func body(content: Content) -> some View {
         content
-            .contextMenu {
+            // Simultaneous so the card's inner buttons keep their taps and the
+            // List keeps scrolling/swiping. No drag or tap gesture of our own:
+            // they swallow row taps or break swipe actions. The buttons' own
+            // touch-up action (via BoardPressState.tap) reports the lift.
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.5, maximumDistance: 10)
+                    .onEnded { _ in press.arm() }
+            )
+            .onAppear { press.onSuppressedTap = { presenting = true } }
+            .sensoryFeedback(.impact(weight: .light), trigger: press.highlighted) { _, highlighted in highlighted }
+            .confirmationDialog(todo.title, isPresented: $presenting, titleVisibility: .visible) {
                 Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
                     .accessibilityIdentifier("todo.menu.members")
                 Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
@@ -127,6 +195,11 @@ struct BoardActions: ViewModifier {
                     Button(role: .destructive) { model.deletingTodo = todo } label: { Label("删除", systemImage: "trash") }
                         .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
                 }
+                Button("取消", role: .cancel) {}
+            }
+            .onChange(of: presenting) { _, shown in
+                // The highlight stays while the panel is up and clears on dismiss.
+                if !shown { press.clear() }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if allowsSwipe, model.canDelete(todo.ownerId), !todo.readOnly, model.syncMessage == nil {

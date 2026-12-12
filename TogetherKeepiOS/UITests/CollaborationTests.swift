@@ -455,6 +455,129 @@ final class CollaborationTests: XCTestCase {
         try logout(app)
     }
 
+    @MainActor
+    func testCardLongPressActions() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "PressOwner-\(suffix)"
+        let owner = try await register(ownerName)
+        let title = "Press Board"
+        let board = try await request("/todos", token: owner, body: ["title": title])
+        let id = try XCTUnwrap(board["id"] as? String)
+        _ = try await request("/todos/\(id)/items", token: owner,
+                              body: ["text": "First item", "requestId": UUID().uuidString])
+
+        let app = launchApp()
+        try login(app, username: ownerName)
+        try ensureCardMode(app)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The board card should be visible")
+
+        // Long-pressing the card highlights it in place and opens a bottom
+        // action panel titled by the Todo, instead of the system context menu.
+        card.press(forDuration: 1.2)
+        let panel = app.sheets[title]
+        try require(panel.waitForExistence(timeout: 5),
+                    "Long-pressing the card should open the action panel titled by the Todo")
+        XCTAssertTrue(panel.buttons["协作"].exists)
+        XCTAssertTrue(panel.buttons["归档"].exists)
+        XCTAssertTrue(panel.buttons["删除"].exists)
+        XCTAssertFalse(app.navigationBars[title].exists, "The long press must not navigate into the detail")
+        screenshot("card-longpress-action-panel")
+        // The dialog exposes each action as nested accessibility nodes, and
+        // the presentation settles a moment after the sheet itself appears.
+        let collaborate = panel.buttons["协作"].firstMatch
+        try require(collaborate.waitForExistence(timeout: 5), "The panel should offer the collaboration action")
+        collaborate.tap()
+        try require(app.navigationBars["协作成员"].waitForExistence(timeout: 8),
+                    "The collaboration action should open the member list")
+        app.buttons["完成"].tap()
+        try require(card.waitForExistence(timeout: 8), "Closing the member list should return to the board")
+
+        // Long-pressing the preview checkbox opens the same panel and must not
+        // toggle the item when the finger lifts.
+        let check = app.buttons["完成 First item"]
+        try require(check.waitForExistence(timeout: 5), "The preview item should offer completion")
+        check.press(forDuration: 1.2)
+        try require(app.sheets[title].waitForExistence(timeout: 5),
+                    "Long-pressing the checkbox should open the card action panel")
+        // The anchored panel dismisses by tapping outside it, not via a cancel row.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        let panelGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                  object: app.sheets[title])
+        await fulfillment(of: [panelGone], timeout: 5)
+        XCTAssertTrue(app.buttons["完成 First item"].exists, "Releasing a long press must not toggle the item")
+
+        // A normal tap still opens the detail.
+        card.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+        app.navigationBars[title].buttons.firstMatch.tap()
+
+        // List-mode rows carry the same long-press highlight and panel.
+        app.buttons["列表"].tap()
+        let row = app.descendants(matching: .any)["todo.row." + title].firstMatch
+        try require(row.waitForExistence(timeout: 8), "The board should appear in list mode")
+        row.press(forDuration: 1.2)
+        try require(app.sheets[title].waitForExistence(timeout: 5),
+                    "Long-pressing the row should open the action panel")
+        XCTAssertTrue(app.sheets[title].buttons["归档"].firstMatch.exists)
+        XCTAssertFalse(app.navigationBars[title].exists, "The row long press must not navigate")
+        screenshot("row-longpress-action-panel")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        let rowPanelGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                     object: app.sheets[title])
+        await fulfillment(of: [rowPanelGone], timeout: 5)
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5),
+                      "A normal row tap should still open the detail")
+        app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testDetailCompactRows() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "CompactOwner-\(suffix)"
+        let owner = try await register(ownerName)
+        let title = "Compact Board"
+        let board = try await request("/todos", token: owner, body: ["title": title])
+        let id = try XCTUnwrap(board["id"] as? String)
+        var itemTitles: [String] = []
+        for index in 1...12 {
+            let itemTitle = String(format: "Compact item %02d", index)
+            itemTitles.append(itemTitle)
+            let text = itemTitle + "\n" +
+                "A summary line that previously wrapped onto two caption lines and made every row much taller than needed"
+            _ = try await request("/todos/\(id)/items", token: owner,
+                                  body: ["text": text, "requestId": UUID().uuidString])
+        }
+
+        let app = launchApp()
+        try login(app, username: ownerName)
+        try ensureCardMode(app)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The board card should be visible")
+        card.tap()
+        try require(app.navigationBars[title].waitForExistence(timeout: 5), "The detail should open")
+        let first = app.buttons["todo.item." + itemTitles[0]]
+        try require(first.waitForExistence(timeout: 8), "The first item should be visible")
+        screenshot("detail-compact-rows")
+
+        // A single-line title plus a single-line summary keeps the row compact.
+        try waitUntil({ first.frame.height > 0 && first.frame.height <= 46 }, timeout: 5,
+                      "A compact item row should be at most 46pt tall, got \(first.frame.height)")
+        let window = app.windows.firstMatch.frame
+        let visible = itemTitles.filter { itemTitle in
+            let row = app.buttons["todo.item." + itemTitle]
+            return row.exists && row.frame.height > 0 && window.contains(row.frame)
+        }
+        XCTAssertGreaterThanOrEqual(visible.count, 10,
+                                    "At least 10 of 12 compact rows should fit on one screen, got \(visible.count)")
+        app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+    }
+
     private func memberSnapshot(id: String, token: String) async throws -> [[String: Any]] {
         let state = try await request("/state", token: token, method: "GET", body: nil)
         let todos = try XCTUnwrap(state["todos"] as? [[String: Any]])
@@ -871,10 +994,15 @@ final class CollaborationTests: XCTestCase {
 
     @MainActor
     private func tapMenuItem(_ app: XCUIApplication, _ label: String) throws {
-        let scoped = app.collectionViews.buttons[label].firstMatch
+        // The board's own filter segment lives in the List's collection view,
+        // so an anchored action panel must be searched in sheets first.
+        let inSheet = app.sheets.buttons[label].firstMatch
+        let inMenu = app.collectionViews.buttons[label].firstMatch
         let item: XCUIElement
-        if scoped.waitForExistence(timeout: 3) {
-            item = scoped
+        if inSheet.waitForExistence(timeout: 2) {
+            item = inSheet
+        } else if inMenu.exists {
+            item = inMenu
         } else {
             let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
             try require(matches.firstMatch.waitForExistence(timeout: 3), "The menu should contain \(label)")
@@ -883,7 +1011,7 @@ final class CollaborationTests: XCTestCase {
         }
         // SwiftUI menus accept the action tap only after their presentation settles.
         Thread.sleep(forTimeInterval: 0.6)
-        try require(item.isHittable, "The menu item \(label) should be tappable")
+        try waitUntil({ item.isHittable }, timeout: 5, "The menu item \(label) should be tappable")
         item.tap()
     }
 
