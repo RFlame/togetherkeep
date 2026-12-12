@@ -46,12 +46,12 @@ final class CollaborationTests: XCTestCase {
         let accessibleCount = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
         XCTAssertTrue(accessibleCount.exists || card.label.contains(countLabel))
         XCTAssertFalse(app.staticTexts["协作人 · " + ownerName].exists)
-        XCTAssertTrue(app.buttons["归档"].exists)
+        XCTAssertTrue(app.buttons["board.filter.归档"].exists)
         screenshot("01-board-collaborators")
-        app.buttons["归档"].tap()
+        try tapFilter(app, "归档")
         XCTAssertTrue(app.staticTexts["暂无归档的 Todo"].exists)
         screenshot("01-archive-empty")
-        app.buttons["全部"].tap()
+        try tapFilter(app, "全部")
         card.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["todo.deleteItem.Owner item"].exists)
@@ -230,9 +230,9 @@ final class CollaborationTests: XCTestCase {
         let guestCount = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
         try require(guestCount.waitForExistence(timeout: 8), "The accepted board should show both members")
-        let guestCreator = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "创建者 " + ownerName)).firstMatch
-        XCTAssertTrue(guestCreator.exists)
+        let guestCreator = app.descendants(matching: .any)["todo.creator." + title].firstMatch
+        try require(guestCreator.waitForExistence(timeout: 8), "The accepted board should show a creator line")
+        XCTAssertTrue(guestCreator.label.contains("由 " + ownerName), "The creator line should name the owner")
         screenshot("v1-r2-guest-accepted")
         let guestMembers = try await memberSnapshot(id: id, token: guest)
         XCTAssertEqual(guestMembers.count, 2)
@@ -243,9 +243,9 @@ final class CollaborationTests: XCTestCase {
         let ownerCount = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", countLabel)).firstMatch
         try require(ownerCount.waitForExistence(timeout: 8), "The owner should see the same member count")
-        let ownerCreator = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "创建者 " + ownerName)).firstMatch
-        XCTAssertTrue(ownerCreator.exists)
+        let ownerCreator = app.descendants(matching: .any)["todo.creator." + title].firstMatch
+        try require(ownerCreator.waitForExistence(timeout: 8), "The owner should see the same creator line")
+        XCTAssertTrue(ownerCreator.label.contains("由 我"), "The owner should read the creator line as 「我」")
         screenshot("v1-r2-owner-accepted")
         let ownerMembers = try await memberSnapshot(id: id, token: owner)
         XCTAssertEqual(ownerMembers.map { $0["id"] as? String },
@@ -270,7 +270,7 @@ final class CollaborationTests: XCTestCase {
         try tapMenuItem(app, "归档")
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         await fulfillment(of: [hidden], timeout: 8)
-        app.buttons["归档"].tap()
+        try tapFilter(app, "归档")
         try require(row.waitForExistence(timeout: 8), "The archived board should move to the archive tab")
         screenshot("v1-r3-owner-archived-tab")
         row.tap()
@@ -283,10 +283,10 @@ final class CollaborationTests: XCTestCase {
 
         try login(app, username: guestName)
         try require(row.waitForExistence(timeout: 8), "The owner's archive should leave the guest's board visible")
-        app.buttons["归档"].tap()
+        try tapFilter(app, "归档")
         XCTAssertTrue(app.staticTexts["暂无归档的 Todo"].waitForExistence(timeout: 8))
         screenshot("v1-r3-guest-archive-empty-personal")
-        app.buttons["全部"].tap()
+        try tapFilter(app, "全部")
         try require(row.waitForExistence(timeout: 8), "The guest should return to the shared board")
         let collaborate = app.buttons["todo.menu.members"].firstMatch
         try longPressMenu(app, on: row, menuItem: collaborate, title: title)
@@ -312,13 +312,13 @@ final class CollaborationTests: XCTestCase {
 
         try login(app, username: ownerName)
         app.buttons["卡片"].tap()
-        app.buttons["归档"].tap()
+        try tapFilter(app, "归档")
         try require(card.waitForExistence(timeout: 8), "The owner's archive should still hold the board")
         card.tap()
         try require(app.buttons["取消归档"].waitForExistence(timeout: 8), "The owner should be able to restore the board")
         app.buttons["取消归档"].tap()
         try require(card.waitForExistence(timeout: 10), "The restored board should return to the previous tab")
-        XCTAssertTrue(app.buttons["全部"].exists)
+        XCTAssertTrue(app.buttons["board.filter.全部"].exists)
         screenshot("v1-r3-owner-unarchived")
         try logout(app)
     }
@@ -531,6 +531,107 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5),
                       "A normal row tap should still open the detail")
         app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testArchiveTargetsPressedCard() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "TargetOwner-\(suffix)"
+        let owner = try await register(ownerName)
+        for title in ["Alpha Board", "Bravo Board", "Charlie Board"] {
+            _ = try await request("/todos", token: owner, body: ["title": title])
+        }
+
+        let app = launchApp()
+        try login(app, username: ownerName)
+        try ensureCardMode(app)
+
+        // Whichever card is pressed, the panel, the action and the archived list
+        // must all be that card — never the first one on the board.
+        let target = app.descendants(matching: .any)["todo.card.Charlie Board"].firstMatch
+        try require(target.waitForExistence(timeout: 10), "The board should show every card")
+        let archiveItem = app.sheets["Charlie Board"].buttons["归档"].firstMatch
+        try longPressMenu(app, on: target, menuItem: archiveItem, title: "Charlie Board")
+        try tapMenuItem(app, "归档")
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: target)
+        await fulfillment(of: [hidden], timeout: 8)
+        XCTAssertTrue(app.descendants(matching: .any)["todo.card.Alpha Board"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["todo.card.Bravo Board"].firstMatch.exists)
+        let afterCard = try await archivedTitles(token: owner)
+        XCTAssertEqual(afterCard, ["Charlie Board"], "Only the pressed card may be archived")
+
+        // The same must hold for a list row that is not the first one.
+        app.buttons["列表"].tap()
+        let row = app.descendants(matching: .any)["todo.row.Bravo Board"].firstMatch
+        try require(row.waitForExistence(timeout: 8), "The board should appear in list mode")
+        let rowArchiveItem = app.sheets["Bravo Board"].buttons["归档"].firstMatch
+        try longPressMenu(app, on: row, menuItem: rowArchiveItem, title: "Bravo Board")
+        try tapMenuItem(app, "归档")
+        let rowHidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        await fulfillment(of: [rowHidden], timeout: 8)
+        let afterRow = try await archivedTitles(token: owner)
+        XCTAssertEqual(afterRow.sorted(), ["Bravo Board", "Charlie Board"], "The pressed row must archive itself")
+        try logout(app)
+    }
+
+    @MainActor
+    func testCardCompactLayout() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "CompactCard-\(suffix)"
+        let owner = try await register(ownerName)
+        let title = "Six Item Card"
+        let board = try await request("/todos", token: owner, body: ["title": title])
+        let id = try XCTUnwrap(board["id"] as? String)
+        var itemTitles: [String] = []
+        for index in 1...6 {
+            let itemTitle = String(format: "Card item %02d", index)
+            itemTitles.append(itemTitle)
+            _ = try await request("/todos/\(id)/items", token: owner,
+                                  body: ["text": itemTitle, "requestId": UUID().uuidString])
+        }
+        let exactTitle = "Exact Five Card"
+        let exact = try await request("/todos", token: owner, body: ["title": exactTitle])
+        let exactId = try XCTUnwrap(exact["id"] as? String)
+        for index in 1...5 {
+            _ = try await request("/todos/\(exactId)/items", token: owner,
+                                  body: ["text": "Exact item \(index)", "requestId": UUID().uuidString])
+        }
+
+        let app = launchApp()
+        try login(app, username: ownerName)
+        try ensureCardMode(app)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The board card should be visible")
+
+        // Five previews, and 「查看全部」 only beyond them.
+        for itemTitle in itemTitles.prefix(5) {
+            XCTAssertTrue(app.buttons["完成 " + itemTitle].exists, "The card should preview \(itemTitle)")
+        }
+        XCTAssertFalse(app.buttons["完成 " + itemTitles[5]].exists, "The sixth item belongs to the detail")
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "查看全部 6 项")).firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "查看全部 5 项")).firstMatch.exists,
+                       "A list of exactly five items needs no 「查看全部」")
+
+        // The creator line reads 「由 我 … 创建」 for the signed-in creator.
+        let creator = app.descendants(matching: .any)["todo.creator." + title].firstMatch
+        try require(creator.waitForExistence(timeout: 5), "The card should show a creator line")
+        XCTAssertTrue(creator.label.contains("由 我"),
+                      "The creator line should read 「由 我 … 创建」, got \(creator.label)")
+
+        // Preview rows are compact: consecutive checkboxes sit 34pt apart while
+        // each keeps its own 44×44 hit area.
+        let first = app.buttons["完成 " + itemTitles[0]]
+        let second = app.buttons["完成 " + itemTitles[1]]
+        try require(first.waitForExistence(timeout: 5) && second.exists, "Two preview rows should be visible")
+        let pitch = second.frame.minY - first.frame.minY
+        XCTAssertEqual(pitch, 34, accuracy: 3, "Preview rows should be 34pt apart, got \(pitch)")
+        XCTAssertEqual(first.frame.height, 44, accuracy: 1, "The checkbox hit area must stay 44pt tall")
+        screenshot("card-compact-layout")
         try logout(app)
     }
 
@@ -1053,6 +1154,21 @@ final class CollaborationTests: XCTestCase {
         let cards = app.buttons["卡片"]
         try require(cards.waitForExistence(timeout: 8), "The board should offer the card mode")
         cards.tap()
+    }
+
+    /// The filter segments carry their own identifiers so the 「归档」 filter and
+    /// the 「归档」 panel action can never be confused.
+    @MainActor
+    private func tapFilter(_ app: XCUIApplication, _ name: String) throws {
+        let filter = app.buttons["board.filter." + name]
+        try require(filter.waitForExistence(timeout: 8), "The board should offer the \(name) filter")
+        filter.tap()
+    }
+
+    private func archivedTitles(token: String) async throws -> [String] {
+        let state = try await request("/state", token: token, method: "GET", body: nil)
+        let todos = try XCTUnwrap(state["todos"] as? [[String: Any]])
+        return todos.filter { ($0["archivedByMe"] as? Bool) == true }.compactMap { $0["title"] as? String }
     }
 
     @MainActor

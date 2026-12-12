@@ -49,14 +49,20 @@ struct Todo: Codable, Identifiable, Equatable {
     let createdAt: Int64?
     let titleVersion: Int?
     var archivedByMe: Bool? = nil
+    var archivedAt: Int64? = nil
     var creator: Member? = nil
     var invites: [SentInvitation] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, title, ownerId, members, items, lock, createdAt, titleVersion, archivedByMe, creator, invites
+        case id, title, ownerId, members, items, lock, createdAt, titleVersion, archivedByMe, archivedAt, creator, invites
     }
 
     var isArchived: Bool { archivedByMe == true }
+    /// 清单创建者的账号 id；`ownerId` 缺失或为空时回落到契约里的 `creator`。
+    var creatorId: String? {
+        if let ownerId, !ownerId.isEmpty { return ownerId }
+        return creator?.id
+    }
     var owner: Member? { creator ?? members.first { $0.id == ownerId } }
     var collaborators: [Member] {
         members.filter { $0.id != (ownerId ?? creator?.id) }
@@ -81,6 +87,7 @@ extension Todo {
         createdAt = try container.decodeIfPresent(Int64.self, forKey: .createdAt)
         titleVersion = try container.decodeIfPresent(Int.self, forKey: .titleVersion)
         archivedByMe = try container.decodeIfPresent(Bool.self, forKey: .archivedByMe)
+        archivedAt = try container.decodeIfPresent(Int64.self, forKey: .archivedAt)
         creator = try container.decodeIfPresent(Member.self, forKey: .creator)
         invites = try container.decodeIfPresent([SentInvitation].self, forKey: .invites) ?? []
     }

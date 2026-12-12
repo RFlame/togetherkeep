@@ -32,6 +32,7 @@ struct TodoListScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingLogout = false
     @State private var hiddenInvite: String?
+    @State private var boardActions: BoardActionRequest?
     @AppStorage("todo.board.cards") private var cards = true
 
     var body: some View {
@@ -91,17 +92,18 @@ struct TodoListScreen: View {
                             }.padding(.top, 40).listRowSeparator(.hidden).listRowBackground(paper)
                         } else if cards {
                             TodoWaterfall {
-                                ForEach(model.visibleTodos) { BoardCard(model: model, todo: $0) }
+                                ForEach(model.visibleTodos) { BoardCard(model: model, todo: $0, request: $boardActions) }
                             }
                             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
                             .listRowSeparator(.hidden).listRowBackground(paper)
                         } else {
                             ForEach(model.visibleTodos) { todo in
-                                BoardRow(model: model, todo: todo)
+                                BoardRow(model: model, todo: todo, request: $boardActions)
                             }
                         }
                     }
                     .listStyle(.plain).scrollContentBackground(.hidden)
+                    .modifier(BoardActionsDialog(model: model, request: $boardActions))
                     .alert("删除此 Todo？", isPresented: Binding(
                         get: { model.deletingTodo != nil }, set: { if !$0 { model.deletingTodo = nil } }
                     )) {
@@ -191,7 +193,8 @@ struct TodoListScreen: View {
     private var filterPicker: some View {
         HStack(spacing: 0) {
             ForEach(BoardFilter.allCases, id: \.self) { filter in
-                boardSegment(selected: model.filter == filter, action: { model.filter = filter }) {
+                boardSegment(selected: model.filter == filter, action: { model.filter = filter },
+                             identifier: "board.filter." + filter.rawValue, spoken: "筛选 " + filter.rawValue) {
                     Text(filter.rawValue)
                 }
             }
@@ -201,10 +204,12 @@ struct TodoListScreen: View {
 
     private var layoutPicker: some View {
         HStack(spacing: 0) {
-            boardSegment(selected: cards, action: { cards = true }) {
+            boardSegment(selected: cards, action: { cards = true },
+                         identifier: "board.layout.cards", spoken: "卡片") {
                 Label("卡片", systemImage: "square.grid.2x2")
             }
-            boardSegment(selected: !cards, action: { cards = false }) {
+            boardSegment(selected: !cards, action: { cards = false },
+                         identifier: "board.layout.list", spoken: "列表") {
                 Label("列表", systemImage: "list.bullet")
             }
         }.background(TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 10))
@@ -212,7 +217,8 @@ struct TodoListScreen: View {
     }
 
     private func boardSegment<Label: View>(
-        selected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> Label
+        selected: Bool, action: @escaping () -> Void, identifier: String, spoken: String,
+        @ViewBuilder label: () -> Label
     ) -> some View {
         Button(action: action) {
             label()
@@ -223,6 +229,8 @@ struct TodoListScreen: View {
                 .background(selected ? surface : .clear, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            // The 「归档」 filter and the 「归档」 panel action must not share a label.
+            .accessibilityIdentifier(identifier).accessibilityLabel(spoken)
     }
 }
 
@@ -257,11 +265,10 @@ private struct TodoWaterfall: Layout {
     }
 }
 
+/// 详情页的创建时间：到分钟；缺失时显示「创建时间未知」。
+/// 卡片与列表改用创建者行，不再单独显示日期。
 private struct CreationTime: View {
-    enum Format { case list, card, detail }
-
     let createdAt: Int64?
-    var format: Format = .list
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
@@ -269,19 +276,12 @@ private struct CreationTime: View {
         Group {
             if let createdAt {
                 let date = Date(timeIntervalSince1970: Double(createdAt) / 1_000)
-                switch format {
-                case .detail:
-                    let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, timeZone: timeZone)
-                    Text("创建于 \(date, format: format)")
-                case .card:
-                    Text(date, format: Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
-                case .list:
-                    Text(date, format: Date.FormatStyle(locale: locale, timeZone: timeZone).month().day())
-                }
+                let format = Date.FormatStyle(date: .numeric, time: .shortened, locale: locale, timeZone: timeZone)
+                Text("创建于 \(date, format: format)")
             } else {
                 Text("创建时间未知")
             }
-        }.font(format == .card ? .caption2 : .caption).foregroundStyle(TodoPalette.muted)
+        }.font(.caption).foregroundStyle(TodoPalette.muted)
     }
 }
 
@@ -312,24 +312,29 @@ private struct CheckMark: View {
 private struct BoardRow: View {
     let model: TodoListModel
     let todo: Todo
+    @Binding var request: BoardActionRequest?
     @State private var press = BoardPressState()
 
     var body: some View {
         Button { press.tap { model.path.append(todo.id) } } label: {
-            HStack {
+            HStack(spacing: 8) {
+                // 本人创建的清单用左侧竖条区分；颜色之外还有创建者行的「我」。
+                if model.isMine(todo) {
+                    Rectangle().fill(TodoPalette.accent).frame(width: 3)
+                }
                 Image(systemName: todo.shared ? "person.2" : "checklist")
                     .foregroundStyle(ochre).frame(width: 32, height: 32)
                     .background(todo.shared ? TodoPalette.collaboration : TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(todo.title).lineLimit(2).foregroundStyle(TodoPalette.ink)
-                    CollaborationLine(model: model, todo: todo, avatarSize: 14)
+                    CreatorLine(model: model, todo: todo)
                     if let lock = todo.lock, !lock.mine {
                         Label(lock.name + "正在编辑", systemImage: "lock.fill").font(.caption).foregroundStyle(ochre)
                     }
-                    CreationTime(createdAt: todo.createdAt)
                 }
                 Spacer()
-                VStack(alignment: .trailing) {
+                VStack(alignment: .trailing, spacing: 4) {
+                    CollaboratorStack(model: model, todo: todo, avatarSize: 18)
                     Text(todo.progress).font(.caption.weight(.semibold).monospacedDigit())
                     if todo.isComplete { Text("已完成").font(.caption).foregroundStyle(TodoPalette.done) }
                 }
@@ -343,7 +348,7 @@ private struct BoardRow: View {
                     .padding(2).allowsHitTesting(false)
             }
         }
-        .modifier(BoardActions(model: model, todo: todo, press: press, allowsSwipe: true))
+        .modifier(BoardActions(model: model, todo: todo, press: press, request: $request, allowsSwipe: true))
         .accessibilityIdentifier("todo.row." + todo.title).accessibilityHint("长按打开菜单")
     }
 }
@@ -351,19 +356,20 @@ private struct BoardRow: View {
 private struct BoardCard: View {
     let model: TodoListModel
     let todo: Todo
+    @Binding var request: BoardActionRequest?
     @State private var press = BoardPressState()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { press.tap { model.path.append(todo.id) } } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: 6) {
                         Text(todo.title).font(.callout.weight(.semibold)).foregroundStyle(TodoPalette.ink)
                             .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                        CreationTime(createdAt: todo.createdAt, format: .card)
+                        CollaboratorStack(model: model, todo: todo, avatarSize: 18)
                     }
-                    CollaborationLine(model: model, todo: todo, avatarSize: 15)
+                    CreatorLine(model: model, todo: todo)
                     if let lock = todo.lock, !lock.mine {
                         Label(lock.name + "正在编辑", systemImage: "lock.fill").font(.caption).foregroundStyle(ochre)
                     }
@@ -387,6 +393,8 @@ private struct BoardCard: View {
                             Task { await model.toggle(todo, entry) }
                         }
                     } label: {
+                        // The hit area stays 44×44 and overflows the 34pt row;
+                        // where two rows overlap the lower one wins.
                         CheckMark(done: entry.done).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityRespondsToUserInteraction(!(todo.readOnly || model.busy || model.syncMessage != nil))
@@ -394,20 +402,21 @@ private struct BoardCard: View {
                     Button { press.tap { model.path.append(todo.id) } } label: {
                         Text(entry.title).lineLimit(1).strikethrough(entry.done)
                             .font(.subheadline).foregroundStyle(entry.done ? TodoPalette.muted : TodoPalette.ink)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle())
                     }.accessibilityHint("查看 Todo 详情")
                 }
+                .frame(height: 34)
             }
-            if todo.items.count > 3 {
+            if todo.items.count > Todo.previewLimit {
                 Button { press.tap { model.path.append(todo.id) } } label: {
                     Text("查看全部 \(todo.items.count) 项").font(.footnote.weight(.semibold))
-                        .frame(minHeight: 44)
+                        .frame(minHeight: 34)
                 }
             }
         }
         .buttonStyle(BoardButtonStyle(press: press))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: todo.previewItems.map(\.id))
-        .padding(12).frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(10).frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
             // A Button (not a tap gesture) so the whole card surface reports
             // the finger lift even after the long press recognises.
@@ -417,12 +426,16 @@ private struct BoardCard: View {
             }.buttonStyle(BoardButtonStyle(press: press)).accessibilityHidden(true)
         }
         .overlay {
+            // 本人创建的清单用强调色描边区分；颜色之外还有创建者行的「我」。
             RoundedRectangle(cornerRadius: 14)
-                .stroke(press.highlighted ? TodoPalette.accent : TodoPalette.line,
-                        lineWidth: press.highlighted ? 1.5 : 1)
+                .stroke(strokeColor, lineWidth: press.highlighted ? 2 : (model.isMine(todo) ? 1.5 : 1))
                 .allowsHitTesting(false)
         }
-        .modifier(BoardActions(model: model, todo: todo, press: press))
+        .modifier(BoardActions(model: model, todo: todo, press: press, request: $request))
+    }
+
+    private var strokeColor: Color {
+        press.highlighted || model.isMine(todo) ? TodoPalette.accent : TodoPalette.line
     }
 }
 
@@ -453,7 +466,7 @@ private struct DetailScreen: View {
                         Button("取消归档") { Task { await model.toggleArchive(todo) } }.disabled(model.busy)
                     }.font(.subheadline)
                 }
-                CreationTime(createdAt: todo.createdAt, format: .detail)
+                CreationTime(createdAt: todo.createdAt)
                 Button {
                     Task { await model.editTitle(todo) }
                 } label: {

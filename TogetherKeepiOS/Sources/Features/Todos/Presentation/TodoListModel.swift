@@ -255,6 +255,8 @@ final class TodoListModel {
 
     private func handleCollaborationError(_ failure: Error) {
         let service = failure as? ServiceError
+        // A dead session must end the session here too, not only on plain reads.
+        if service?.status == 401, account != nil { signOut() }
         switch service?.code {
         case "members_full": error = "成员已满"
         case "already_member": error = "对方已是成员"
@@ -329,14 +331,21 @@ final class TodoListModel {
             let origin = filter
             let archivedByMe = try await repository.setArchived(archived, todo: todo.id)
             lastAppliedRefresh = refreshSerial
-            guard let index = todos.firstIndex(where: { $0.id == todo.id }) else { return }
-            todos[index].archivedByMe = archivedByMe
+            // The service already holds the new state, so a list that is gone
+            // locally must not skip the notice, the filter restore or the refresh.
+            if let index = todos.firstIndex(where: { $0.id == todo.id }) {
+                todos[index].archivedByMe = archivedByMe
+            }
             repository.cache(todos)
             if archivedByMe {
                 repository.storeArchiveOrigin(origin.rawValue, for: todo.id)
             } else {
                 let previous = repository.archiveOrigin(for: todo.id).flatMap(BoardFilter.init(rawValue:))
-                filter = previous.flatMap { $0.includes(todos[index]) ? $0 : nil } ?? .all
+                let restored = previous.flatMap { candidate -> BoardFilter? in
+                    guard let current = todos.first(where: { $0.id == todo.id }) else { return nil }
+                    return candidate.includes(current) ? candidate : nil
+                }
+                filter = restored ?? .all
                 repository.storeArchiveOrigin(nil, for: todo.id)
                 if path.last == todo.id { path.removeLast() }
             }
@@ -359,7 +368,23 @@ final class TodoListModel {
     }
 
     func remove(_ member: String, from todo: String) async {
-        await perform { try await repository.remove(member, from: todo); await refresh() }
+        await perform {
+            try await repository.remove(member, from: todo)
+            // Losing my own membership ends my archive origin for that list.
+            if member == account?.id { repository.storeArchiveOrigin(nil, for: todo) }
+            await refresh()
+        }
+    }
+
+    /// 清单是否由当前登录账号创建；创建者缺失时按他人处理。
+    func isMine(_ todo: Todo) -> Bool {
+        guard let accountId = account?.id, let creator = todo.creatorId else { return false }
+        return creator == accountId
+    }
+
+    /// 创建者行显示的名字：本人显示「我」，创建者缺失时显示「创建者」。
+    func creatorName(_ todo: Todo) -> String {
+        isMine(todo) ? "我" : (todo.owner?.readableName ?? "创建者")
     }
 
     func canDelete(_ creator: String?) -> Bool {
@@ -382,6 +407,7 @@ final class TodoListModel {
             } else {
                 todos.removeAll { $0.id == todo.id }
                 draftMap = draftMap.filter { $0.value.todoId != todo.id }
+                repository.storeArchiveOrigin(nil, for: todo.id)
                 if path.last == todo.id { path.removeLast() }
             }
             repository.cache(todos)

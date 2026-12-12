@@ -25,7 +25,10 @@ struct TodoDisplayOrderTests {
         expectIDs(complete.displayItems, ["done"], "all-completed detail")
         expectIDs(empty.previewItems, [], "empty preview")
         expectIDs(mixed.displayItems, ["first-open", "second-open", "third-open", "first-done", "second-done"], "detail item order")
-        expectIDs(mixed.previewItems, ["first-open", "second-open", "third-open"], "preview groups before taking three")
+        expectIDs(mixed.previewItems, ["first-open", "second-open", "third-open", "first-done", "second-done"],
+                  "preview keeps the display order up to five")
+        let six = todo("six", [item("a"), item("b"), item("c"), item("d"), item("e"), item("f")])
+        expectIDs(six.previewItems, ["a", "b", "c", "d", "e"], "a card previews at most five items")
 
         model.filter = .personal
         expectIDs(model.visibleTodos, [mixed.id, personalComplete.id], "personal filter")
@@ -69,7 +72,7 @@ struct TodoDisplayOrderTests {
         expectIDs(model.visibleTodos, [complete.id, mixed.id, empty.id, sharedOpen.id, personalComplete.id], "remote board update")
         let updated = try unwrap(model.todo(mixed.id))
         expectIDs(updated.displayItems, ["second-open", "third-open", "first-done", "first-open", "second-done"], "remote detail update")
-        expectIDs(updated.previewItems, ["second-open", "third-open", "first-done"], "remote preview update")
+        expectIDs(updated.previewItems, ["second-open", "third-open", "first-done", "first-open", "second-done"], "remote preview update")
         precondition(model.todos == remote && repository.cachedBoard() == remote, "display order must preserve stored snapshots")
 
         precondition(!model.canDelete(nil) && !model.canDelete(collaborator.id) && model.canDelete(owner.id))
@@ -154,6 +157,82 @@ struct TodoDisplayOrderTests {
         await model.save()
         precondition(repository.submittedDraft?.text == "Draft title" && repository.submittedDraft?.submittedLease == "test-lease")
         precondition(model.draftMap.isEmpty && model.sheet == nil && model.lease == nil)
+        // 归档时间来自共享契约；老数据缺失时保持为空。
+        let stamped: Todo = decodeFixture([
+            "id": "stamped", "title": "Stamped", "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]], "items": [],
+            "archivedByMe": true, "archivedAt": 1_700_000_000_000
+        ])
+        precondition(stamped.isArchived && stamped.archivedAt == 1_700_000_000_000)
+        precondition(legacyRoster.archivedAt == nil)
+
+        // 创建者判定与创建者行文案：本人显示「我」，创建者缺失时显示「创建者」。
+        let archiveRepository = TestRepository(todos: [mixed, sharedOpen])
+        let archiveModel = TodoListModel(repository: archiveRepository)
+        precondition(archiveModel.isMine(mixed) && archiveModel.creatorName(mixed) == "我")
+        let foreign: Todo = decodeFixture([
+            "id": "foreign", "title": "Foreign", "ownerId": collaborator.id,
+            "members": [["id": collaborator.id, "name": collaborator.name]], "items": []
+        ])
+        precondition(!archiveModel.isMine(foreign) && archiveModel.creatorName(foreign) == "Collaborator")
+        let orphan: Todo = decodeFixture([
+            "id": "orphan", "title": "Orphan", "members": [["id": owner.id, "name": owner.name]], "items": []
+        ])
+        precondition(!archiveModel.isMine(orphan) && archiveModel.creatorName(orphan) == "创建者")
+
+        // 取消归档回到归档前的来源；来源已不包含该清单时回落到「全部」。
+        archiveModel.filter = .personal
+        await archiveModel.toggleArchive(sharedOpen)
+        precondition(archiveModel.todo(sharedOpen.id)?.isArchived == true)
+        await archiveModel.toggleArchive(try unwrap(archiveModel.todo(sharedOpen.id)))
+        precondition(archiveModel.filter == .all, "an origin that no longer holds the list falls back to 全部")
+
+        // 取消归档失败时保留来源，重试成功后回到来源。
+        archiveModel.filter = .shared
+        await archiveModel.toggleArchive(sharedOpen)
+        archiveRepository.rejectArchive = true
+        await archiveModel.toggleArchive(try unwrap(archiveModel.todo(sharedOpen.id)))
+        precondition(archiveModel.error == "操作失败，请重试" && archiveModel.todo(sharedOpen.id)?.isArchived == true
+                     && archiveRepository.archiveOrigin(for: sharedOpen.id) == BoardFilter.shared.rawValue,
+                     "a failed unarchive must keep the origin for a retry")
+        archiveRepository.rejectArchive = false
+        await archiveModel.toggleArchive(try unwrap(archiveModel.todo(sharedOpen.id)))
+        precondition(archiveModel.filter == .shared && archiveModel.todo(sharedOpen.id)?.isArchived == false)
+
+        // 归档成功但本地已没有这张清单：仍要提示、记录来源并刷新。
+        archiveRepository.serverTodos = []
+        await archiveModel.refresh()
+        precondition(archiveModel.todo(sharedOpen.id) == nil)
+        await archiveModel.toggleArchive(sharedOpen)
+        precondition(archiveModel.notice == "已归档" && archiveModel.error == nil,
+                     "a list that vanished locally must not swallow the notice")
+
+        // 归档请求返回 401 时结束会话。
+        archiveRepository.serverTodos = [mixed, sharedOpen]
+        await archiveModel.refresh()
+        archiveRepository.archiveError = ServiceError(status: 401, message: "请重新登录")
+        await archiveModel.toggleArchive(sharedOpen)
+        precondition(archiveModel.account == nil, "a 401 during archive must end the session")
+        archiveRepository.archiveError = nil
+
+        // 删除清单清理本地的归档来源。
+        let deleteRepository = TestRepository(todos: [mixed])
+        let deleteModel = TodoListModel(repository: deleteRepository)
+        deleteRepository.storeArchiveOrigin(BoardFilter.all.rawValue, for: mixed.id)
+        await deleteModel.delete(mixed, item: nil)
+        precondition(deleteModel.todo(mixed.id) == nil && deleteRepository.archiveOrigin(for: mixed.id) == nil,
+                     "deleting a list must clear its archive origin")
+
+        // 移除成员：只有移除本人时清理自己的归档来源。
+        let removeRepository = TestRepository(todos: [mixed])
+        let removeModel = TodoListModel(repository: removeRepository)
+        removeRepository.storeArchiveOrigin(BoardFilter.all.rawValue, for: mixed.id)
+        await removeModel.remove(collaborator.id, from: mixed.id)
+        precondition(removeRepository.archiveOrigin(for: mixed.id) == BoardFilter.all.rawValue)
+        await removeModel.remove(owner.id, from: mixed.id)
+        precondition(removeRepository.archiveOrigin(for: mixed.id) == nil,
+                     "losing my own membership must clear my archive origin")
+
         print("Todo display order, title lease and profile model tests passed")
     }
 
@@ -208,8 +287,11 @@ private final class TestRepository: TodoRepository {
     var rejectProfile = false
     var rejectLock = false
     var rejectArchive = false
+    var archiveError: ServiceError?
     var invitationError: ServiceError?
     var respondedInvitations: [String] = []
+    var removedMembers: [String] = []
+    var signedOut = false
     private var archiveOrigins: [String: String] = [:]
     var releasedLeases: [String] = []
     var submittedDraft: Draft?
@@ -240,7 +322,7 @@ private final class TestRepository: TodoRepository {
     func drafts() -> [String: Draft] { draftValues }
     func store(_ drafts: [String: Draft]) { draftValues = drafts }
     func signIn(username: String, password: String, registering: Bool) async throws { fatalError("Unexpected sign-in") }
-    func signOut() { fatalError("Unexpected sign-out") }
+    func signOut() { signedOut = true }
     func profile() async throws -> Member { storedProfile }
     func memberProfile(_ id: String) async throws -> Member {
         guard let member = serverTodos.flatMap(\.members).first(where: { $0.id == id }) else {
@@ -268,14 +350,19 @@ private final class TestRepository: TodoRepository {
     func storeArchiveOrigin(_ origin: String?, for todo: String) { archiveOrigins[todo] = origin }
     func setArchived(_ archived: Bool, todo: String) async throws -> Bool {
         if rejectArchive { throw ServiceError(status: 503, message: "Unavailable") }
-        let index = serverTodos.firstIndex { $0.id == todo }!
-        serverTodos[index].archivedByMe = archived
+        if let archiveError { throw archiveError }
+        // A list the board no longer holds is still archived by the service.
+        if let index = serverTodos.firstIndex(where: { $0.id == todo }) {
+            serverTodos[index].archivedByMe = archived
+        }
         return archived
     }
     func join(_ code: String) async throws -> String { fatalError("Unexpected join") }
     func invite(_ todo: String) async throws -> String { fatalError("Unexpected invite") }
-    func remove(_ member: String, from todo: String) async throws { fatalError("Unexpected member removal") }
-    func delete(_ todo: String, item: String?) async throws { fatalError("Unexpected deletion") }
+    func remove(_ member: String, from todo: String) async throws { removedMembers.append(member) }
+    func delete(_ todo: String, item: String?) async throws {
+        if item == nil { serverTodos.removeAll { $0.id == todo } }
+    }
     func acquire(_ todo: String) async throws -> Lease {
         if rejectLock { throw ServiceError(status: 423, message: "Todo locked") }
         return Lease(lease: "test-lease", todo: serverTodos.first { $0.id == todo }!)
