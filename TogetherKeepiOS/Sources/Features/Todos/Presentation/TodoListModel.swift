@@ -37,6 +37,13 @@ final class TodoListModel {
     private var lastAppliedRefresh = 0
     private var sessionGeneration = 0
     private var pendingCheck: (todo: String, item: String, done: Bool)?
+    /// 已展开操作记录的事项 id；全部记录只存在内存里，不进离线缓存。
+    private(set) var expandedRecords: Set<String> = []
+    private(set) var recordHistory: [String: [CheckRecord]] = [:]
+    private var recordLoading: Set<String> = []
+    private var recordFailures: Set<String> = []
+    /// 上次为某事项请求历史时的记录条数；只有条数相对它变了才重新请求。
+    private var recordAttempted: [String: Int] = [:]
     private var invitationRevision = 0
     private var inbox: [IncomingInvitation] = []
     var incomingInvitations: [IncomingInvitation] { inbox.filter { !$0.isExpired } }
@@ -130,6 +137,11 @@ final class TodoListModel {
         inbox = []
         notice = nil
         filter = .all
+        expandedRecords = []
+        recordHistory = [:]
+        recordLoading = []
+        recordFailures = []
+        recordAttempted = [:]
     }
 
     func observe() async {
@@ -176,6 +188,7 @@ final class TodoListModel {
             if latest.todos != todos {
                 todos = latest.todos
                 repository.cache(todos)
+                syncRecordHistory()
             }
             if let id = path.last, todo(id) == nil { path = []; sheet = nil; lease = nil; conflict = nil }
         } catch {
@@ -392,6 +405,11 @@ final class TodoListModel {
         return creator == account?.id
     }
 
+    /// 这条操作记录是不是当前登录账号做的。
+    func isMine(_ record: CheckRecord) -> Bool {
+        record.actorId == account?.id
+    }
+
     func delete(_ todo: Todo, item: TodoItem?) async {
         await perform(collaboration: item == nil) {
             guard let current = self.todo(todo.id), !current.readOnly,
@@ -437,6 +455,66 @@ final class TodoListModel {
             }
             pendingCheck = nil
             await refresh()
+        }
+    }
+
+    func isExpanded(_ item: String) -> Bool { expandedRecords.contains(item) }
+
+    func isLoadingRecords(_ item: String) -> Bool { recordLoading.contains(item) }
+
+    func recordsFailed(_ item: String) -> Bool { recordFailures.contains(item) }
+
+    /// 已加载的全部记录，最新在前；尚未加载时为空。
+    func records(for item: String) -> [CheckRecord] { recordHistory[item]?.newestFirst ?? [] }
+
+    func toggleRecords(_ todo: Todo, _ item: TodoItem) async {
+        if expandedRecords.contains(item.id) {
+            expandedRecords.remove(item.id)
+            return
+        }
+        expandedRecords.insert(item.id)
+        // 条数相对上次请求没变就直接复用结果（失败则保留「重试」入口）；变了才重新拉取。
+        guard recordAttempted[item.id] != item.recordCount else { return }
+        await loadRecords(todo.id, item.id, count: item.recordCount)
+    }
+
+    func retryRecords(_ todo: Todo, _ item: TodoItem) async {
+        guard expandedRecords.contains(item.id) else { return }
+        await loadRecords(todo.id, item.id, count: item.recordCount)
+    }
+
+    private func loadRecords(_ todo: String, _ item: String, count: Int) async {
+        guard !recordLoading.contains(item) else { return }
+        let generation = sessionGeneration
+        recordLoading.insert(item)
+        recordAttempted[item] = count
+        recordFailures.remove(item)
+        defer { recordLoading.remove(item) }
+        do {
+            let records = try await repository.records(todo, item: item)
+            guard generation == sessionGeneration, expandedRecords.contains(item) else { return }
+            recordHistory[item] = records
+        } catch {
+            guard generation == sessionGeneration, expandedRecords.contains(item) else { return }
+            if let failure = error as? ServiceError, failure.status == 401 { handle(error); return }
+            recordFailures.insert(item)
+        }
+    }
+
+    /// 轮询后同步已展开事项的历史：条数相对上次请求变了才重新拉取，事项不在了就连同展开状态一起清理。
+    /// 拉取在后台进行，不拖慢 2 秒一次的轮询。
+    private func syncRecordHistory() {
+        var owners: [String: (todo: String, count: Int)] = [:]
+        for todo in todos {
+            for item in todo.items { owners[item.id] = (todo.id, item.recordCount) }
+        }
+        expandedRecords.formIntersection(owners.keys)
+        recordHistory = recordHistory.filter { owners[$0.key] != nil }
+        recordAttempted = recordAttempted.filter { owners[$0.key] != nil }
+        recordFailures.formIntersection(owners.keys)
+        for id in expandedRecords.sorted() {
+            guard let owner = owners[id], recordAttempted[id] != owner.count else { continue }
+            Task { await loadRecords(owner.todo, id, count: owner.count) }
         }
     }
 

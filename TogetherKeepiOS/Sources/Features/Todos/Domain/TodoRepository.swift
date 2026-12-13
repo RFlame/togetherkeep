@@ -21,6 +21,25 @@ struct Member: Codable, Identifiable, Equatable {
     }
 }
 
+/// 事项的一次操作记录：谁在什么时候勾选或取消勾选。
+struct CheckRecord: Codable, Identifiable, Equatable {
+    let id: String
+    let actorId: String
+    let actorName: String
+    /// `check` 或 `uncheck`；服务端若增加新的动作，客户端按未知动作处理。
+    let action: String
+    let at: Int64
+
+    var checked: Bool { action == "check" }
+    var actionLabel: String {
+        switch action {
+        case "check": return "勾选"
+        case "uncheck": return "取消勾选"
+        default: return "操作"
+        }
+    }
+}
+
 struct TodoItem: Codable, Identifiable, Equatable {
     let id: String
     let text: String
@@ -28,6 +47,37 @@ struct TodoItem: Codable, Identifiable, Equatable {
     let version: Int
     let createdAt: Int64?
     let creatorId: String?
+    /// 最近一条操作记录；没有记录、或服务尚不支持记录时为空。
+    let lastRecord: CheckRecord?
+    /// 该事项的操作记录总条数；服务尚不支持记录时为 0。
+    let recordCount: Int
+
+    enum CodingKeys: String, CodingKey { case id, text, done, version, createdAt, creatorId, lastRecord, recordCount }
+
+    init(id: String, text: String, done: Bool, version: Int, createdAt: Int64? = nil, creatorId: String? = nil,
+         lastRecord: CheckRecord? = nil, recordCount: Int = 0) {
+        self.id = id
+        self.text = text
+        self.done = done
+        self.version = version
+        self.createdAt = createdAt
+        self.creatorId = creatorId
+        self.lastRecord = lastRecord
+        self.recordCount = recordCount
+    }
+
+    /// 旧服务和旧缓存没有记录字段：按「没有记录」处理，而不是让整张面板解码失败。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        text = try container.decode(String.self, forKey: .text)
+        done = try container.decode(Bool.self, forKey: .done)
+        version = try container.decode(Int.self, forKey: .version)
+        createdAt = try container.decodeIfPresent(Int64.self, forKey: .createdAt)
+        creatorId = try container.decodeIfPresent(String.self, forKey: .creatorId)
+        lastRecord = try container.decodeIfPresent(CheckRecord.self, forKey: .lastRecord)
+        recordCount = try container.decodeIfPresent(Int.self, forKey: .recordCount) ?? 0
+    }
 
     var title: String { text.components(separatedBy: .newlines).first ?? text }
     var summary: String { text.components(separatedBy: .newlines).dropFirst().first ?? "" }
@@ -211,6 +261,7 @@ protocol TodoRepository: AnyObject {
     func release(_ todo: String, lease: String) async throws
     func submit(_ draft: Draft) async throws
     func check(_ todo: String, item: String, done: Bool) async throws
+    func records(_ todo: String, item: String) async throws -> [CheckRecord]
     func cachedBoard() -> [Todo]
     func cache(_ todos: [Todo])
     func drafts() -> [String: Draft]

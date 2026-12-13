@@ -1,10 +1,10 @@
 # TogetherKeep 共享契约
 
-[服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。[v1.0 共享后端契约](collab-invite-archive-v1.md)定义定向邀请、归档、最近协作人和头像。跨端样例覆盖三端登录后同步清单的 `GET /state` 成功响应。
+[服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。[v1.0 共享后端契约](collab-invite-archive-v1.md)定义定向邀请、归档、最近协作人和头像；[事项操作记录契约](check-records-v1.md)定义事项快照新增的 `lastRecord`、`recordCount` 与 `GET /todos/{id}/records`。跨端样例覆盖三端登录后同步清单的 `GET /state` 成功响应。
 
-- [当前响应样例](state/example.json)包含一个用户、一个 Todo 和一条多行事项。ID 是不透明字符串。示例状态未持有编辑锁，`lock` 为 `null`。
-- [服务测试](../tests/test_collaboration.py)启动临时 HTTP 服务和 SQLite 数据库，创建样例数据并对照响应中的字段、JSON 类型和值。现有协作测试另行验证编辑锁及旧数据库迁移。
-- [iOS 解码测试](state/StateContractTests.swift)使用应用现有的 `BoardState` 模型读取同一份样例，也验证未知字段、`createdAt` 缺失和 `null`。Android 的 JSON 转换在 [AndroidTodoRepository.kt](../TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/data/AndroidTodoRepository.kt)，HarmonyOS 的响应类型与读取逻辑在 [TodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/TodoRepository.ets) 和 [LocalTodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/data/LocalTodoRepository.ets)。Android 的 CI 验证编译，HarmonyOS 需按端侧说明构建。当前样例没有 Android 或 HarmonyOS 运行时解码测试。
+- [当前响应样例](state/example.json)包含一个用户、一个 Todo 和一条多行事项，事项带一条操作记录。ID 是不透明字符串。示例状态未持有编辑锁，`lock` 为 `null`。
+- [服务测试](../tests/test_collaboration.py)启动临时 HTTP 服务和 SQLite 数据库，创建样例数据并对照响应中的字段、JSON 类型和值。现有协作测试另行验证编辑锁及旧数据库迁移；[操作记录测试](../tests/test_check_records.py)验证记录的写入、快照字段、历史端点、权限与删除。
+- [iOS 解码测试](state/StateContractTests.swift)使用应用现有的 `BoardState` 模型读取同一份样例，也验证未知字段、`createdAt` 缺失和 `null`，以及 `lastRecord`、`recordCount` 缺失时按没有记录处理。Android 的 JSON 转换在 [AndroidTodoRepository.kt](../TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/data/AndroidTodoRepository.kt)，HarmonyOS 的响应类型与读取逻辑在 [TodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/TodoRepository.ets) 和 [LocalTodoRepository.ets](../TogetherKeepHarmony/entry/src/main/ets/features/todos/data/LocalTodoRepository.ets)。Android 的 CI 验证编译，HarmonyOS 需按端侧说明构建。当前样例没有 Android 或 HarmonyOS 运行时解码测试。
 
 ## 兼容性与维护
 
@@ -15,7 +15,7 @@
 在仓库根目录运行服务测试。
 
 ```sh
-python3 -m unittest discover -s tests -p 'test_collaboration.py' -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 在 macOS 上用 Xcode 工具链验证共享样例的解码，无需启动模拟器。

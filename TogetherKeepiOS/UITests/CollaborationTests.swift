@@ -592,10 +592,10 @@ final class CollaborationTests: XCTestCase {
             _ = try await request("/todos/\(id)/items", token: owner,
                                   body: ["text": itemTitle, "requestId": UUID().uuidString])
         }
-        let exactTitle = "Exact Five Card"
+        let exactTitle = "Exact Three Card"
         let exact = try await request("/todos", token: owner, body: ["title": exactTitle])
         let exactId = try XCTUnwrap(exact["id"] as? String)
-        for index in 1...5 {
+        for index in 1...3 {
             _ = try await request("/todos/\(exactId)/items", token: owner,
                                   body: ["text": "Exact item \(index)", "requestId": UUID().uuidString])
         }
@@ -606,16 +606,20 @@ final class CollaborationTests: XCTestCase {
         let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
         try require(card.waitForExistence(timeout: 10), "The board card should be visible")
 
-        // Five previews, and 「查看全部」 only beyond them.
-        for itemTitle in itemTitles.prefix(5) {
+        // Three previews, and 「查看全部」 only beyond them.
+        for itemTitle in itemTitles.prefix(3) {
             XCTAssertTrue(app.buttons["完成 " + itemTitle].exists, "The card should preview \(itemTitle)")
         }
-        XCTAssertFalse(app.buttons["完成 " + itemTitles[5]].exists, "The sixth item belongs to the detail")
+        for itemTitle in itemTitles.dropFirst(3) {
+            XCTAssertFalse(app.buttons["完成 " + itemTitle].exists, "\(itemTitle) belongs to the detail")
+        }
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "查看全部 6 项")).firstMatch.exists)
+        let exactCard = app.descendants(matching: .any)["todo.card." + exactTitle].firstMatch
+        try require(exactCard.waitForExistence(timeout: 8), "The three-item card should be visible")
         XCTAssertFalse(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "查看全部 5 项")).firstMatch.exists,
-                       "A list of exactly five items needs no 「查看全部」")
+            .matching(NSPredicate(format: "label CONTAINS %@", "查看全部 3 项")).firstMatch.exists,
+                       "A list of exactly three items needs no 「查看全部」")
 
         // The creator line reads 「由 我 … 创建」 for the signed-in creator.
         let creator = app.descendants(matching: .any)["todo.creator." + title].firstMatch
@@ -675,6 +679,100 @@ final class CollaborationTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(visible.count, 10,
                                     "At least 10 of 12 compact rows should fit on one screen, got \(visible.count)")
+        app.navigationBars[title].buttons.firstMatch.tap()
+        try logout(app)
+    }
+
+    @MainActor
+    func testItemOperationRecords() async throws {
+        continueAfterFailure = false
+        let suffix = UUID().uuidString.prefix(8)
+        let ownerName = "RecordsOwner-\(suffix)"
+        let guestName = "RecordsGuest-\(suffix)"
+        let owner = try await register(ownerName)
+        let guest = try await register(guestName)
+        let title = "Records Board"
+        let board = try await request("/todos", token: owner, body: ["title": title])
+        let id = try XCTUnwrap(board["id"] as? String)
+        let path = "/todos/\(id)"
+        let invitation = try await request(path + "/invite", token: owner, body: [:])
+        _ = try await request("/join", token: guest, body: ["code": try XCTUnwrap(invitation["code"] as? String)])
+        let milkItem = try await request(path + "/items", token: owner,
+                                         body: ["text": "Milk", "requestId": UUID().uuidString])
+        let milk = try XCTUnwrap(milkItem["id"] as? String)
+        let eggsItem = try await request(path + "/items", token: guest,
+                                         body: ["text": "Eggs", "requestId": UUID().uuidString])
+        let eggs = try XCTUnwrap(eggsItem["id"] as? String)
+        // 牛奶由创建者勾选一次；鸡蛋由访客勾选后取消，共两条。重复同一状态不产生记录。
+        _ = try await request(path + "/check", token: owner, body: ["itemId": milk, "done": true])
+        _ = try await request(path + "/check", token: guest, body: ["itemId": eggs, "done": true])
+        _ = try await request(path + "/check", token: guest, body: ["itemId": eggs, "done": false])
+        _ = try await request(path + "/check", token: guest, body: ["itemId": eggs, "done": false])
+        let history = try await request(path + "/records?itemId=" + eggs, token: guest, method: "GET", body: nil)
+        let eggRecords = try XCTUnwrap(history["records"] as? [[String: Any]])
+        XCTAssertEqual(eggRecords.count, 2, "Repeating a state must not add a record")
+        let firstEgg = try XCTUnwrap(eggRecords.first?["id"] as? String)
+        let latestEgg = try XCTUnwrap(eggRecords.last?["id"] as? String)
+
+        let app = launchApp()
+        try login(app, username: guestName)
+        try ensureCardMode(app)
+        let card = app.descendants(matching: .any)["todo.card." + title].firstMatch
+        try require(card.waitForExistence(timeout: 10), "The board card should be visible")
+
+        // 卡片上，每条有记录的事项下方显示「谁做了什么」。
+        func labelled(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        try require(labelled(ownerName + " 勾选").waitForExistence(timeout: 8), "The card should show who checked Milk")
+        XCTAssertTrue(labelled(guestName + " 取消勾选").exists, "The card should show who unchecked Eggs")
+        // 带操作记录的事项行高 44：相邻两个勾选热区相距 44pt。
+        let eggsPreview = app.buttons["完成 Eggs"]
+        let milkPreview = app.buttons["取消完成 Milk"]
+        try require(eggsPreview.waitForExistence(timeout: 5) && milkPreview.exists, "Both preview rows should be visible")
+        XCTAssertEqual(milkPreview.frame.minY - eggsPreview.frame.minY, 44, accuracy: 2,
+                       "A preview row with a record should be 44pt tall")
+        screenshot("records-card")
+
+        card.tap()
+        try require(app.navigationBars[title].waitForExistence(timeout: 5), "The detail should open")
+        let latest = app.descendants(matching: .any)["todo.record.Eggs." + latestEgg].firstMatch
+        try require(latest.waitForExistence(timeout: 8), "The detail should show the latest record of Eggs")
+        XCTAssertTrue(latest.label.contains(guestName + "（我）") && latest.label.contains("取消勾选"),
+                      "My own latest record should read 「…（我） 取消勾选 …」, got \(latest.label)")
+        XCTAssertFalse(app.descendants(matching: .any)["todo.record.Eggs." + firstEgg].exists,
+                       "Older records stay hidden until expanded")
+        XCTAssertFalse(app.descendants(matching: .any)["todo.records.Milk"].exists,
+                       "A single record needs no expand control")
+        let toggle = app.descendants(matching: .any)["todo.records.Eggs"].firstMatch
+        try require(toggle.waitForExistence(timeout: 5), "Two records should offer an expand control")
+        XCTAssertTrue(toggle.label.contains("还有 1 条"), "The expand control should count hidden records, got \(toggle.label)")
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44, "The expand control needs a 44pt touch target")
+        toggle.tap()
+        let older = app.descendants(matching: .any)["todo.record.Eggs." + firstEgg].firstMatch
+        try require(older.waitForExistence(timeout: 8), "Expanding should load the full history")
+        XCTAssertTrue(older.label.contains(guestName + "（我）") && older.label.contains("勾选"))
+        XCTAssertTrue(app.descendants(matching: .any)["todo.records.Eggs"].firstMatch.label.contains("收起"))
+        screenshot("records-expanded")
+        app.descendants(matching: .any)["todo.records.Eggs"].firstMatch.tap()
+        try waitUntil({ !older.exists }, timeout: 8, "Collapsing should hide the older records")
+        XCTAssertTrue(latest.exists, "The latest record stays visible after collapsing")
+
+        // 在界面上取消勾选牛奶：牛奶的记录里出现访客的「取消勾选」，状态回到未完成。
+        let milkCheck = app.buttons["取消完成 Milk"]
+        try require(milkCheck.waitForExistence(timeout: 8) && milkCheck.isEnabled, "Milk should be actionable")
+        milkCheck.tap()
+        let milkRecord = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "todo.record.Milk.", guestName + "（我） 取消勾选"
+        )).firstMatch
+        try require(milkRecord.waitForExistence(timeout: 10), "Checking in the UI should record the actor")
+        let state = try await request("/state", token: guest, method: "GET", body: nil)
+        let todos = try XCTUnwrap(state["todos"] as? [[String: Any]])
+        let items = try XCTUnwrap(todos.first { $0["id"] as? String == id }?["items"] as? [[String: Any]])
+        let milkState = try XCTUnwrap(items.first { $0["id"] as? String == milk })
+        XCTAssertEqual(milkState["recordCount"] as? Int, 2)
+        XCTAssertEqual(milkState["done"] as? Bool, false)
+        screenshot("records-after-check")
         app.navigationBars[title].buttons.firstMatch.tap()
         try logout(app)
     }

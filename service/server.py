@@ -73,6 +73,15 @@ CREATE INDEX IF NOT EXISTS archives_by_user ON todo_archives(user_id);
 CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
 """
 
+# The foreign key cascades on item deletion, so a rolled-back service still cleans up.
+RECORDS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS item_records(
+ id TEXT PRIMARY KEY, item TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+ actor TEXT NOT NULL REFERENCES users(id), action TEXT NOT NULL CHECK(action IN ('check','uncheck')),
+ at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS item_records_by_item ON item_records(item);
+"""
+
 # Select avatar presence for JSON responses without reading the image into each snapshot.
 PERSON_COLUMNS = 'u.id,COALESCE(p.name,u.name) AS name,p.avatar IS NOT NULL AS has_avatar'
 PERSON_JOIN = 'JOIN users u ON u.id={key} LEFT JOIN user_profiles p ON p.user_id=u.id '
@@ -81,6 +90,11 @@ PERSON_JOIN = 'JOIN users u ON u.id={key} LEFT JOIN user_profiles p ON p.user_id
 def person(row):
     return {'id': row['id'], 'name': row['name'],
             'avatarUrl': '/users/' + row['id'] + '/avatar' if row['has_avatar'] else None}
+
+
+def check_record(row):
+    return {'id': row['id'], 'actorId': row['actor'], 'actorName': row['actor_name'],
+            'action': row['action'], 'at': row['at']}
 
 
 class Problem(Exception):
@@ -228,7 +242,7 @@ class Database:
         self.path = str(path)
         with contextlib.closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
-            db.executescript(SCHEMA + COLLAB_SCHEMA)
+            db.executescript(SCHEMA + COLLAB_SCHEMA + RECORDS_SCHEMA)
             with db:
                 db.execute('BEGIN IMMEDIATE')
                 for table, additions in (
@@ -332,6 +346,8 @@ class Database:
                 if path == '/invites':
                     return caller.incoming_invites()
                 parts = path.split('/')
+                if len(parts) == 4 and parts[1] == 'todos' and parts[2] and parts[3] == 'records':
+                    return caller.item_records(parts[2], parse_qs(query))
                 if len(parts) == 4 and parts[1] == 'users' and parts[2]:
                     if parts[3] == 'profile':
                         return caller.collaborator_profile(parts[2])
@@ -481,6 +497,31 @@ class AccountRequest:
         rows = self.db.execute(query + ' ORDER BY i.created_at DESC,i.rowid DESC', (tid,))
         return [self.invite_details(row) for row in rows]
 
+    def item_record_summaries(self, tid):
+        """Per item: how many records exist, and the most recently appended one."""
+        counts = {row['item']: row['total'] for row in self.db.execute(
+            'SELECT item,COUNT(*) AS total FROM item_records '
+            'WHERE item IN (SELECT id FROM items WHERE todo=?) GROUP BY item', (tid,))}
+        latest = {}
+        for row in self.db.execute(
+            'SELECT r.item,r.id,r.actor,r.action,r.at,COALESCE(p.name,u.name) AS actor_name '
+            'FROM item_records r JOIN items i ON i.id=r.item JOIN users u ON u.id=r.actor '
+            'LEFT JOIN user_profiles p ON p.user_id=u.id '
+            'WHERE i.todo=? AND r.rowid=(SELECT MAX(rowid) FROM item_records WHERE item=r.item)', (tid,)):
+            latest[row['item']] = check_record(row)
+        return counts, latest
+
+    def item_records(self, tid, query):
+        self.member_todo(tid)
+        iid = field({'itemId': query.get('itemId', [''])[0]}, 'itemId', 128, '事项 ID')
+        if not self.db.execute('SELECT 1 FROM items WHERE todo=? AND id=?', (tid, iid)).fetchone():
+            raise Problem(404, '事项不存在')
+        rows = self.db.execute(
+            'SELECT r.id,r.actor,r.action,r.at,COALESCE(p.name,u.name) AS actor_name '
+            'FROM item_records r JOIN users u ON u.id=r.actor LEFT JOIN user_profiles p ON p.user_id=u.id '
+            'WHERE r.item=? ORDER BY r.rowid', (iid,))
+        return {'records': [check_record(row) for row in rows]}
+
     def snapshot(self, todo):
         tid = todo['id']
         members = self.db.execute(
@@ -495,6 +536,7 @@ class AccountRequest:
                                   (tid, self.uid)).fetchone()
         items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt,creator AS creatorId FROM items '
                                 'WHERE todo=? ORDER BY rowid', (tid,))
+        counts, latest = self.item_record_summaries(tid)
         lease = self.active_lease(tid)
         lock = {'userId': lease['user_id'], 'name': lease['name'],
                 'mine': lease['session'] == self.session} if lease else None
@@ -504,7 +546,8 @@ class AccountRequest:
                 'members': [dict(person(row), joinedAt=row['joined_at']) for row in members],
                 'invites': self.todo_invites(tid),
                 'archivedByMe': archive is not None, 'archivedAt': archive['archived_at'] if archive else None,
-                'items': [dict(row, done=bool(row['done'])) for row in items], 'lock': lock}
+                'items': [dict(row, done=bool(row['done']), recordCount=counts.get(row['id'], 0),
+                               lastRecord=latest.get(row['id'])) for row in items], 'lock': lock}
 
     def state(self):
         todos = self.db.execute('SELECT t.* FROM todos t JOIN members m ON m.todo=t.id '
@@ -590,9 +633,14 @@ class AccountRequest:
             if type(done) is not bool:
                 raise Problem(400, '勾选值必须是布尔值')
             iid = field(body, 'itemId', 128, '事项 ID')
-            updated = self.db.execute('UPDATE items SET done=? WHERE todo=? AND id=?', (done, tid, iid))
+            updated = self.db.execute('UPDATE items SET done=? WHERE todo=? AND id=? AND done<>?',
+                                      (done, tid, iid, int(done)))
             if not updated.rowcount:
-                raise Problem(404, '事项不存在')
+                if not self.db.execute('SELECT 1 FROM items WHERE todo=? AND id=?', (tid, iid)).fetchone():
+                    raise Problem(404, '事项不存在')
+                return {}
+            self.db.execute('INSERT INTO item_records VALUES(?,?,?,?,?)',
+                            (new_id(), iid, self.uid, 'check' if done else 'uncheck', self.now_ms))
             return {}
         raise Problem(404, '接口不存在')
 

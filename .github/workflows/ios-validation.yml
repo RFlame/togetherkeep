@@ -35,7 +35,7 @@ jobs:
       matrix:
         include:
           - suite: todo
-            test: testTodoCollaboration testAvatarGroupLayout
+            test: testTodoCollaboration testAvatarGroupLayout testItemOperationRecords
           - suite: profile
             test: testAvatarUpload testOwnProfile
           - suite: combined

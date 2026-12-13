@@ -46,9 +46,12 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 | POST /todos/{id}/delete | requestId | 空对象 |
 | POST /todos/{id}/delete-item | itemId, requestId | 空对象 |
 | POST /todos/{id}/check | itemId, done（布尔值） | 空对象 |
+| GET /todos/{id}/records | itemId（查询参数） | records（该事项的全部操作记录，按追加顺序） |
 | POST /logout | 空对象 | 空对象 |
 
-每张 Todo 包含 `id,title,titleVersion,ownerId,members,items,lock,createdAt`，另有 `creator,invites,archivedByMe,archivedAt`。成员按加入顺序排列，创建者排第一。每个成员包括 `id,name,avatarUrl,joinedAt`。事项包含 `id,text,done,version,createdAt,creatorId`，按追加顺序排列。`titleVersion` 和事项的 `version` 分别记录标题和正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
+每张 Todo 包含 `id,title,titleVersion,ownerId,members,items,lock,createdAt`，另有 `creator,invites,archivedByMe,archivedAt`。成员按加入顺序排列，创建者排第一。每个成员包括 `id,name,avatarUrl,joinedAt`。事项包含 `id,text,done,version,createdAt,creatorId`，按追加顺序排列，另有 `recordCount` 和 `lastRecord`（最近一条操作记录或 `null`）。`titleVersion` 和事项的 `version` 分别记录标题和正文版本。锁为空或 `{userId,name,mine}`，其中 mine 对应当前登录会话。获取锁返回的 lease 仅持有者使用。邀请码 24 小时有效，一个新成员加入后即作废。
+
+勾选只在事项状态真正变化时追加一条操作记录（操作人、动作、服务端毫秒时间）；目标状态与当前状态相同时不写记录。快照只带每条事项的最新一条记录和总条数，`GET /todos/{id}/records?itemId=…` 返回该事项的全部记录，按追加顺序。操作人姓名在读取时解析，被移除成员的历史记录仍显示其姓名。删除事项或清单时，记录在同一事务内一并删除。规则见[事项操作记录契约](../contracts/check-records-v1.md)。
 
 成员编辑标题和正文时竞争同一张 Todo 的租约。成功保存会记录提交回执并释放锁。Todo 和事项的删除分别核对其创建者身份，其他会话持锁期间会暂停删除。删除 Todo 会在同一事务内移除其事项、成员、邀请和租约。服务保留提交回执，相同账号重试同一删除请求时可获得同样的结果。
 
@@ -60,7 +63,7 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 三端把 `/invite` 返回的 16 位大写十六进制邀请码编码为二维码，格式为 `togetherkeep://invite/<code>`。加入页识别此格式后回填邀请码，用户确认时向当前登录的服务发送 `POST /join`。扫码与手动输入共用同一份邀请。
 
-旧接口错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约、操作 ID 冲突或加入清单时成员已满，423 表示清单被占用。创建 Todo 时传入 `requestId`，以及新增和编辑事项时，服务均按账号和 `requestId` 记录提交回执。重试使用相同请求 ID 和业务内容。协作接口的错误体另带 `code`，见下文错误码表；旧接口（含 `PATCH /me` 的 413）维持只有 `error`。
+旧接口错误返回 `{"error":"可展示的中文提示"}`。401 要求重新登录，403 表示没有该清单权限，409 表示版本、租约、操作 ID 冲突或加入清单时成员已满，423 表示清单被占用。创建 Todo 时传入 `requestId`，以及新增和编辑事项时，服务均按账号和 `requestId` 记录提交回执。重试使用相同请求 ID 和业务内容。勾选不记录提交回执：重复同一目标状态不会改变事项，也就不会追加操作记录。协作接口的错误体另带 `code`，见下文错误码表；旧接口（含 `PATCH /me` 的 413）维持只有 `error`。
 
 ## 定向邀请与归档
 
@@ -93,9 +96,9 @@ python3 service/server.py --host 0.0.0.0 --port 8787
 
 ### SQLite 升级和旧客户端
 
-启动时幂等创建 `member_joined`、`todo_archives`、`targeted_invites` 及索引。已有成员的 `joinedAt` 为 `null`，已有清单初始无归档和定向邀请。新服务删除清单时清理三张表的关联行，移除成员时清理该成员对应的行。启动迁移还会幂等删除三张表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行，并把「已是成员」的定向邀请回填为 `accepted`、`responded_at=NULL`。两项清理都按每批 500 行、独立事务循环执行直到完成，避免大库/多实例启动时长时间持锁，并将实际处理数量记录到 stderr；修复后的历史邀请不再出现在快照与 `/invites` 中，再次邀请返回 409 `already_member`。
+启动时幂等创建 `member_joined`、`todo_archives`、`targeted_invites`、`item_records` 及索引。已有成员的 `joinedAt` 为 `null`，已有清单初始无归档和定向邀请。新服务删除清单时清理三张表的关联行，移除成员时清理该成员对应的行。启动迁移还会幂等删除三张表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行，并把「已是成员」的定向邀请回填为 `accepted`、`responded_at=NULL`。两项清理都按每批 500 行、独立事务循环执行直到完成，避免大库/多实例启动时长时间持锁，并将实际处理数量记录到 stderr；修复后的历史邀请不再出现在快照与 `/invites` 中，再次邀请返回 409 `already_member`。
 
-回滚到升级前的服务时，`members` 仍为两列，旧版插入、更新和查询可以继续使用。旧版删除清单会留下新表中的孤儿行；再次升级启动新服务时会被物理清理，旧版加入且缺少记录的成员继续显示 `joinedAt: null`。
+回滚到升级前的服务时，`members` 仍为两列，旧版插入、更新和查询可以继续使用。旧版删除清单会留下协作新表中的孤儿行；再次升级启动新服务时会被物理清理，旧版加入且缺少记录的成员继续显示 `joinedAt: null`。操作记录表通过外键级联删除，旧版删除事项或清单时同样清理，不留孤儿行。
 
 旧客户端可继续发送原有请求。旧版创建成功时只返回 `id`，旧版扫码加入满员时收到 409 和中文 `error`。旧版客户端按原规则读取快照并忽略新增字段。新客户端连接旧服务时应接受新增字段缺失。
 
@@ -156,4 +159,4 @@ Android 页面提供 APK 下载，iOS 使用 `itms-services` 和动态 manifest�
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级、分批孤儿行清理与历史邀请回填。`test_beta_release.py` 另覆盖内测名单、浏览器 Cookie、CI 鉴权、直传状态、完成幂等、私有下载、iOS manifest、保留数量和按平台删除；对象存储使用测试替身，不需要真实凭据。
+协作测试启动临时 HTTP 服务和独立 SQLite 文件，覆盖编辑锁、提交回执、邀请状态、满员并发、归档隔离、头像权限与 ETag/304、错误码映射和数据库升级、回滚、再升级、分批孤儿行清理与历史邀请回填。`test_check_records.py` 覆盖操作记录的写入条件、快照字段、历史端点、权限、删除与旧式删除语句。`test_beta_release.py` 另覆盖内测名单、浏览器 Cookie、CI 鉴权、直传状态、完成幂等、私有下载、iOS manifest、保留数量和按平台删除；对象存储使用测试替身，不需要真实凭据。

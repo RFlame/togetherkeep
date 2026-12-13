@@ -205,7 +205,7 @@ class CollaborationAPI(CollaborationFixture):
         item = todo['items'][0]
         invite = todo['invites'][0]
         invitee = invite['invitee']
-        ids = [user['id'], todo['id'], item['id'], invitee['id'], invite['id']]
+        ids = [user['id'], todo['id'], item['id'], invitee['id'], invite['id'], item['lastRecord']['id']]
 
         with patch('server.new_id', side_effect=ids), patch('server.time') as clock:
             clock.time.return_value = 1_764_547_200.125
@@ -216,6 +216,7 @@ class CollaborationAPI(CollaborationFixture):
             self.ok('/register', {'username': invitee['name'], 'password': 'sample-contract'})
             self.ok(f'/todos/{todo_id}/invites', {'userId': invitee['id']}, token)
             self.ok(f'/todos/{todo_id}/archive', {}, token)
+            self.ok(f'/todos/{todo_id}/check', {'itemId': item['id'], 'done': True}, token)
             self.assert_contract_example(example, self.ok('/state', token=token))
 
     def test_expired_invite_cannot_grant_membership(self):
@@ -330,7 +331,8 @@ class CollaborationAPI(CollaborationFixture):
             edit = {'itemId': item['id'], 'text': '订两张票', 'version': 1,
                     'requestId': 'edit-item', 'lease': lock['lease']}
             self.ok(base + 'edit', edit, self.owner)
-            self.ok(base + 'check', {'itemId': item['id'], 'done': True}, self.peer)
+            with patch('server.new_id', return_value='record-1'):
+                self.ok(base + 'check', {'itemId': item['id'], 'done': True}, self.peer)
 
             self.server.store = Database(self.server.store.path)
             self.assertEqual(self.ok('/todos', todo_payload, self.owner), replies[0])
@@ -340,8 +342,11 @@ class CollaborationAPI(CollaborationFixture):
             todo = self.ok('/state', token=self.peer)['todos'][0]
             self.assertEqual(todo, self.ok('/state', token=self.owner)['todos'][0])
             self.assertEqual(todo['createdAt'], now * 1000 + 125)
-            self.assertEqual(todo['items'], [{'id': item['id'], 'text': '订两张票', 'done': True,
-                                             'version': 2, 'createdAt': now * 1000 + 2500, 'creatorId': self.peer_id}])
+            self.assertEqual(todo['items'], [{
+                'id': item['id'], 'text': '订两张票', 'done': True, 'version': 2, 'createdAt': now * 1000 + 2500,
+                'creatorId': self.peer_id, 'recordCount': 1,
+                'lastRecord': {'id': 'record-1', 'actorId': self.peer_id, 'actorName': '周宁',
+                               'action': 'check', 'at': now * 1000 + 3000}}])
 
     def test_creator_deletions_are_authorized_atomic_and_replayable(self):
         self.share()

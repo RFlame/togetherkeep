@@ -25,10 +25,10 @@ struct TodoDisplayOrderTests {
         expectIDs(complete.displayItems, ["done"], "all-completed detail")
         expectIDs(empty.previewItems, [], "empty preview")
         expectIDs(mixed.displayItems, ["first-open", "second-open", "third-open", "first-done", "second-done"], "detail item order")
-        expectIDs(mixed.previewItems, ["first-open", "second-open", "third-open", "first-done", "second-done"],
-                  "preview keeps the display order up to five")
+        expectIDs(mixed.previewItems, ["first-open", "second-open", "third-open"],
+                  "preview keeps the display order up to three")
         let six = todo("six", [item("a"), item("b"), item("c"), item("d"), item("e"), item("f")])
-        expectIDs(six.previewItems, ["a", "b", "c", "d", "e"], "a card previews at most five items")
+        expectIDs(six.previewItems, ["a", "b", "c"], "a card previews at most three items")
 
         model.filter = .personal
         expectIDs(model.visibleTodos, [mixed.id, personalComplete.id], "personal filter")
@@ -72,7 +72,7 @@ struct TodoDisplayOrderTests {
         expectIDs(model.visibleTodos, [complete.id, mixed.id, empty.id, sharedOpen.id, personalComplete.id], "remote board update")
         let updated = try unwrap(model.todo(mixed.id))
         expectIDs(updated.displayItems, ["second-open", "third-open", "first-done", "first-open", "second-done"], "remote detail update")
-        expectIDs(updated.previewItems, ["second-open", "third-open", "first-done", "first-open", "second-done"], "remote preview update")
+        expectIDs(updated.previewItems, ["second-open", "third-open", "first-done"], "remote preview update")
         precondition(model.todos == remote && repository.cachedBoard() == remote, "display order must preserve stored snapshots")
 
         precondition(!model.canDelete(nil) && !model.canDelete(collaborator.id) && model.canDelete(owner.id))
@@ -233,6 +233,132 @@ struct TodoDisplayOrderTests {
         precondition(removeRepository.archiveOrigin(for: mixed.id) == nil,
                      "losing my own membership must clear my archive origin")
 
+        // 操作记录：服务按追加顺序返回，展示时最新在前。
+        let history = [record("r1", owner.id, "Owner", "check", 1_700_000_000_000),
+                       record("r2", collaborator.id, "Collaborator", "uncheck", 1_700_000_060_000),
+                       record("r3", owner.id, "Owner", "check", 1_700_000_120_000)]
+        expectIDs(history.newestFirst, ["r3", "r2", "r1"], "records show newest first")
+        precondition(model.isMine(history[0]) && !model.isMine(history[1]), "only my own records are mine")
+
+        // 记录时间按本机时区：今天、年内、跨年三种写法。
+        let zone = TimeZone(identifier: "Asia/Shanghai")!
+        let now = instant("2026-12-13T10:00:00+08:00")
+        precondition(RecordTime.label(milliseconds: milliseconds("2026-12-13T09:05:00+08:00"), now: now, timeZone: zone) == "今天 09:05")
+        precondition(RecordTime.label(milliseconds: milliseconds("2026-12-13T00:00:00+08:00"), now: now, timeZone: zone) == "今天 00:00")
+        precondition(RecordTime.label(milliseconds: milliseconds("2026-12-12T08:00:00+08:00"), now: now, timeZone: zone) == "12-12 08:00")
+        precondition(RecordTime.label(milliseconds: milliseconds("2025-12-31T23:59:00+08:00"), now: now, timeZone: zone) == "2025-12-31 23:59")
+
+        // 操作记录历史：展开时按需拉取，收起后保留；失败可重试；条数变化时在后台重新拉取。
+        let recorded: Todo = decodeFixture([
+            "id": "recorded", "title": "recorded", "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]],
+            "items": [
+                ["id": "tracked", "text": "tracked", "done": true, "version": 1, "recordCount": 2,
+                 "lastRecord": ["id": "h2", "actorId": collaborator.id, "actorName": "Collaborator", "action": "uncheck", "at": Int64(2)]],
+                ["id": "other", "text": "other", "done": false, "version": 1, "recordCount": 1,
+                 "lastRecord": ["id": "h3", "actorId": owner.id, "actorName": "Owner", "action": "check", "at": Int64(3)]],
+                ["id": "flaky", "text": "flaky", "done": false, "version": 1, "recordCount": 1,
+                 "lastRecord": ["id": "h5", "actorId": owner.id, "actorName": "Owner", "action": "check", "at": Int64(5)]]
+            ]
+        ])
+        let recordRepository = TestRepository(todos: [recorded])
+        let recordModel = TodoListModel(repository: recordRepository)
+        await recordModel.refresh()
+        let current = try unwrap(recordModel.todo(recorded.id))
+        let tracked = current.items[0]
+        let other = current.items[1]
+        let flaky = current.items[2]
+        precondition(!recordModel.isExpanded(tracked.id) && recordModel.records(for: tracked.id).isEmpty)
+        recordRepository.histories[tracked.id] = [record("h1", owner.id, "Owner", "check", 1),
+                                                  record("h2", collaborator.id, "Collaborator", "uncheck", 2)]
+        await recordModel.toggleRecords(recorded, tracked)
+        precondition(recordModel.isExpanded(tracked.id) && !recordModel.isLoadingRecords(tracked.id))
+        expectIDs(recordModel.records(for: tracked.id), ["h2", "h1"], "expanded history shows newest first")
+        precondition(recordRepository.recordRequests == [tracked.id], "expanding fetches the history once")
+
+        await recordModel.toggleRecords(recorded, tracked)
+        precondition(!recordModel.isExpanded(tracked.id) && recordModel.records(for: tracked.id).count == 2,
+                     "collapsing keeps the loaded history")
+        await recordModel.toggleRecords(recorded, tracked)
+        precondition(recordRepository.recordRequests == [tracked.id], "re-expanding reuses the loaded history")
+
+        recordRepository.recordError = ServiceError(status: 503, message: "数据服务暂不可用，请重试")
+        await recordModel.toggleRecords(recorded, other)
+        precondition(recordModel.isExpanded(other.id) && recordModel.recordsFailed(other.id)
+                     && recordModel.records(for: other.id).isEmpty && !recordModel.isLoadingRecords(other.id),
+                     "a failed load stays expandable and retryable")
+        recordRepository.recordError = nil
+        recordRepository.histories[other.id] = [record("h3", owner.id, "Owner", "check", 3)]
+        await recordModel.retryRecords(recorded, other)
+        precondition(!recordModel.recordsFailed(other.id) && recordModel.records(for: other.id).map(\.id) == ["h3"],
+                     "a retry replaces the failure with the loaded history")
+
+        // 加载失败后条数没变：轮询不再重试，失败状态保持可见。
+        recordRepository.recordError = ServiceError(status: 503, message: "数据服务暂不可用，请重试")
+        await recordModel.toggleRecords(recorded, flaky)
+        precondition(recordModel.recordsFailed(flaky.id))
+        recordRepository.recordError = nil
+        let afterFailure = recordRepository.recordRequests.count
+        var withExtra = try JSONSerialization.jsonObject(with: JSONEncoder().encode(recorded)) as! [String: Any]
+        var withExtraItems = withExtra["items"] as! [[String: Any]]
+        withExtraItems.append(["id": "extra", "text": "extra", "done": false, "version": 1])
+        withExtra["items"] = withExtraItems
+        let sameCounts: Todo = try JSONDecoder().decode(Todo.self, from: JSONSerialization.data(withJSONObject: withExtra))
+        recordRepository.serverTodos = [sameCounts]
+        await recordModel.refresh()
+        try await Task.sleep(for: .milliseconds(50))
+        precondition(recordRepository.recordRequests.count == afterFailure, "an unchanged count must not retry a failed load")
+        precondition(recordModel.recordsFailed(flaky.id) && !recordModel.isLoadingRecords(flaky.id),
+                     "the failure stays visible instead of flickering back to loading")
+
+        // 轮询发现条数变化：已展开的事项在后台重新拉取；条数没变时不重复请求。
+        let counted: Todo = decodeFixture([
+            "id": recorded.id, "title": recorded.title, "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]],
+            "items": [["id": tracked.id, "text": tracked.id, "done": true, "version": 1, "recordCount": 3,
+                       "lastRecord": ["id": "h4", "actorId": owner.id, "actorName": "Owner", "action": "check", "at": Int64(4)]]]
+        ])
+        recordRepository.serverTodos = [counted]
+        recordRepository.histories[tracked.id] = [record("h1", owner.id, "Owner", "check", 1),
+                                                  record("h2", collaborator.id, "Collaborator", "uncheck", 2),
+                                                  record("h4", owner.id, "Owner", "check", 4)]
+        await recordModel.refresh()
+        try await waitUntil({ recordModel.records(for: tracked.id).count == 3 }, "a changed count reloads the expanded history")
+        expectIDs(recordModel.records(for: tracked.id), ["h4", "h2", "h1"], "the reloaded history shows newest first")
+        let afterReload = recordRepository.recordRequests.count
+        await recordModel.refresh()
+        try await Task.sleep(for: .milliseconds(50))
+        precondition(recordRepository.recordRequests.count == afterReload, "an unchanged count must not refetch")
+
+        // 慢的记录请求不阻塞轮询：刷新先返回，历史随后到达。
+        let gate = AsyncGate()
+        recordRepository.beforeRecords = { await gate.wait() }
+        let slow: Todo = decodeFixture([
+            "id": recorded.id, "title": recorded.title, "ownerId": owner.id,
+            "members": [["id": owner.id, "name": owner.name]],
+            "items": [["id": tracked.id, "text": tracked.id, "done": true, "version": 1, "recordCount": 4,
+                       "lastRecord": ["id": "h6", "actorId": owner.id, "actorName": "Owner", "action": "check", "at": Int64(6)]]]
+        ])
+        recordRepository.serverTodos = [slow]
+        recordRepository.histories[tracked.id] = [record("h1", owner.id, "Owner", "check", 1),
+                                                  record("h2", collaborator.id, "Collaborator", "uncheck", 2),
+                                                  record("h4", owner.id, "Owner", "check", 4),
+                                                  record("h6", owner.id, "Owner", "check", 6)]
+        let refreshed = Flag()
+        Task { await recordModel.refresh(); refreshed.value = true }
+        try await waitUntil({ refreshed.value }, "refresh must not wait for the pending history request")
+        await gate.open()
+        recordRepository.beforeRecords = nil
+        try await waitUntil({ recordModel.records(for: tracked.id).count == 4 }, "the history arrives once the request completes")
+
+        // 事项从清单里消失后，它的展开状态和历史一并清理。
+        recordRepository.serverTodos = []
+        await recordModel.refresh()
+        precondition(recordModel.expandedRecords.isEmpty && recordModel.recordHistory.isEmpty,
+                     "history for items that no longer exist is dropped")
+        recordModel.signOut()
+        precondition(recordModel.expandedRecords.isEmpty && recordModel.recordHistory.isEmpty)
+
         print("Todo display order, title lease and profile model tests passed")
     }
 
@@ -247,6 +373,19 @@ struct TodoDisplayOrderTests {
 
     static func item(_ id: String, done: Bool = false) -> TodoItem {
         decodeFixture(itemFields(id, done: done))
+    }
+
+    static func record(_ id: String, _ actorId: String, _ actorName: String, _ action: String, _ at: Int64) -> CheckRecord {
+        decodeFixture(["id": id, "actorId": actorId, "actorName": actorName, "action": action, "at": at])
+    }
+
+    static func instant(_ text: String) -> Date {
+        guard let date = ISO8601DateFormatter().date(from: text) else { fatalError("Invalid instant: \(text)") }
+        return date
+    }
+
+    static func milliseconds(_ text: String) -> Int64 {
+        Int64(instant(text).timeIntervalSince1970 * 1_000)
     }
 
     private static func itemFields(_ id: String, done: Bool) -> [String: Any] {
@@ -270,6 +409,16 @@ struct TodoDisplayOrderTests {
     private static func unwrap<T>(_ value: T?) throws -> T {
         guard let value else { throw TestError.missingTodo }
         return value
+    }
+
+    /// 轮询到条件成立；超时按失败处理。
+    @MainActor
+    private static func waitUntil(_ condition: () -> Bool, _ message: String) async throws {
+        for _ in 0..<200 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        precondition(condition(), message)
     }
 
     private enum TestError: Error { case missingTodo }
@@ -315,6 +464,18 @@ private final class TestRepository: TodoRepository {
             let items = entry.items.map { $0.id == item ? TodoDisplayOrderTests.item(item, done: done) : $0 }
             return TodoDisplayOrderTests.todo(todo, items, shared: entry.shared)
         }
+    }
+
+    var histories: [String: [CheckRecord]] = [:]
+    var recordRequests: [String] = []
+    var recordError: ServiceError?
+    var beforeRecords: (() async -> Void)?
+
+    func records(_ todo: String, item: String) async throws -> [CheckRecord] {
+        recordRequests.append(item)
+        if let beforeRecords { await beforeRecords() }
+        if let recordError { throw recordError }
+        return histories[item] ?? []
     }
 
     func cachedBoard() -> [Todo] { cachedTodos }
@@ -370,4 +531,27 @@ private final class TestRepository: TodoRepository {
     func renew(_ todo: String, lease: String) async throws { fatalError("Unexpected lock renewal") }
     func release(_ todo: String, lease: String) async throws { releasedLeases.append(lease) }
     func submit(_ draft: Draft) async throws { submittedDraft = draft }
+}
+
+/// 测试闸门：wait() 挂起，直到 open()。
+private actor AsyncGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        let pending = waiters
+        waiters = []
+        for waiter in pending { waiter.resume() }
+    }
+}
+
+@MainActor
+private final class Flag {
+    var value = false
 }

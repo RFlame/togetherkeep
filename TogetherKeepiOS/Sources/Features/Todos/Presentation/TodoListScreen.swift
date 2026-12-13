@@ -309,6 +309,79 @@ private struct CheckMark: View {
     }
 }
 
+/// 一条操作记录：头像、操作人、动作、时间；操作人是当前账号时带「（我）」。
+private struct RecordLine: View {
+    let model: TodoListModel
+    let record: CheckRecord
+    let timeZone: TimeZone
+    let identifier: String
+
+    private var actor: String { record.actorName + (model.isMine(record) ? "（我）" : "") }
+    private var time: String { RecordTime.label(milliseconds: record.at, timeZone: timeZone) }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            MemberAvatar(model: model, member: Member(id: record.actorId, name: record.actorName), size: 16)
+            Text(actor).foregroundStyle(TodoPalette.ink)
+            Text(record.actionLabel).foregroundStyle(record.checked ? TodoPalette.done : TodoPalette.muted)
+            Text("· " + time).foregroundStyle(TodoPalette.muted)
+        }
+        .font(.caption).lineLimit(1)
+        .frame(minHeight: 22, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(actor) \(record.actionLabel) \(time)")
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 事项下方的操作记录区：最新一条常显；多条时展开全部（按需向服务拉取）。
+private struct ItemRecords: View {
+    let model: TodoListModel
+    let todo: Todo
+    let item: TodoItem
+    @Environment(\.timeZone) private var timeZone
+
+    var body: some View {
+        if let latest = item.lastRecord {
+            VStack(alignment: .leading, spacing: 0) {
+                if model.isExpanded(item.id), !model.records(for: item.id).isEmpty {
+                    ForEach(model.records(for: item.id)) { record in
+                        RecordLine(model: model, record: record, timeZone: timeZone, identifier: lineIdentifier(record))
+                    }
+                } else {
+                    RecordLine(model: model, record: latest, timeZone: timeZone, identifier: lineIdentifier(latest))
+                }
+                if item.recordCount > 1 {
+                    Button {
+                        Task {
+                            if model.recordsFailed(item.id) { await model.retryRecords(todo, item) }
+                            else { await model.toggleRecords(todo, item) }
+                        }
+                    } label: {
+                        Text(toggleLabel).font(.caption.weight(.semibold)).foregroundStyle(ochre)
+                            .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .disabled(model.isLoadingRecords(item.id))
+                    .accessibilityIdentifier("todo.records." + item.title)
+                }
+            }
+            .padding(.leading, 9)
+            .overlay(alignment: .leading) { Rectangle().fill(TodoPalette.line).frame(width: 1.5) }
+        }
+    }
+
+    private func lineIdentifier(_ record: CheckRecord) -> String {
+        "todo.record." + item.title + "." + record.id
+    }
+
+    private var toggleLabel: String {
+        if model.isLoadingRecords(item.id) { return "加载中…" }
+        if model.recordsFailed(item.id) { return "加载失败 · 重试" }
+        if model.isExpanded(item.id) { return "收起" }
+        return "还有 \(item.recordCount - 1) 条 · 展开"
+    }
+}
+
 private struct BoardRow: View {
     let model: TodoListModel
     let todo: Todo
@@ -400,12 +473,21 @@ private struct BoardCard: View {
                     .accessibilityRespondsToUserInteraction(!(todo.readOnly || model.busy || model.syncMessage != nil))
                         .accessibilityLabel((entry.done ? "取消完成 " : "完成 ") + entry.title)
                     Button { press.tap { model.path.append(todo.id) } } label: {
-                        Text(entry.title).lineLimit(1).strikethrough(entry.done)
-                            .font(.subheadline).foregroundStyle(entry.done ? TodoPalette.muted : TodoPalette.ink)
-                            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle())
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(entry.title).lineLimit(1).strikethrough(entry.done)
+                                .font(.subheadline).foregroundStyle(entry.done ? TodoPalette.muted : TodoPalette.ink)
+                            // 卡片上只给「谁做了什么」，时间与全部记录留给详情页。
+                            if let record = entry.lastRecord {
+                                Text(record.actorName + " " + record.actionLabel).lineLimit(1)
+                                    .font(.caption).foregroundStyle(record.checked ? TodoPalette.done : TodoPalette.muted)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle())
                     }.accessibilityHint("查看 Todo 详情")
                 }
-                .frame(height: 34)
+                // A row without a record stays 34pt with the 44×44 hit area overflowing
+                // it; a row with a record grows to fit both lines.
+                .frame(height: entry.lastRecord == nil ? 34 : nil)
             }
             if todo.items.count > Todo.previewLimit {
                 Button { press.tap { model.path.append(todo.id) } } label: {
@@ -536,7 +618,7 @@ private struct DetailScreen: View {
 
     private func itemRow(_ item: TodoItem, in todo: Todo) -> some View {
         let canDelete = model.canDelete(item.creatorId) && !todo.readOnly && model.syncMessage == nil
-        return HStack(spacing: 4) {
+        return HStack(alignment: .top, spacing: 4) {
             Button {
                 Task { await model.toggle(todo, item) }
             } label: {
@@ -544,20 +626,23 @@ private struct DetailScreen: View {
             }
             .disabled(todo.readOnly || model.busy || model.syncMessage != nil)
             .accessibilityLabel((item.done ? "取消完成 " : "完成 ") + item.title)
-            Button {
-                Task { await model.open(todo, item: item) }
-            } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1).strikethrough(item.done)
-                        if !item.summary.isEmpty {
-                            Text(item.summary).font(.caption).foregroundStyle(TodoPalette.muted).lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    Task { await model.open(todo, item: item) }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1).strikethrough(item.done)
+                            if !item.summary.isEmpty {
+                                Text(item.summary).font(.caption).foregroundStyle(TodoPalette.muted).lineLimit(1)
+                            }
                         }
-                    }
-                    Spacer()
-                    Image(systemName: todo.readOnly ? "lock" : "chevron.right").font(.caption).accessibilityHidden(true)
-                }.frame(minHeight: 38).contentShape(Rectangle())
-            }.disabled(model.busy).accessibilityIdentifier("todo.item." + item.title)
+                        Spacer()
+                        Image(systemName: todo.readOnly ? "lock" : "chevron.right").font(.caption).accessibilityHidden(true)
+                    }.frame(minHeight: 38).contentShape(Rectangle())
+                }.disabled(model.busy).accessibilityIdentifier("todo.item." + item.title)
+                ItemRecords(model: model, todo: todo, item: item)
+            }
         }
         .buttonStyle(.plain).listRowBackground(surface)
         .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))

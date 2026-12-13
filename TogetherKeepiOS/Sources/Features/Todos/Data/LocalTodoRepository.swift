@@ -77,13 +77,18 @@ final class ServiceTodoRepository: TodoRepository {
     }
 
     private func request<T: Decodable>(
-        _ path: String, body: [String: Any]? = nil, authenticated: Bool = true, method: String = "POST"
+        _ path: String, body: [String: Any]? = nil, authenticated: Bool = true, method: String = "POST",
+        query: [URLQueryItem]? = nil
     ) async throws -> T {
         guard let base = URL(string: endpoint), ["http", "https"].contains(base.scheme?.lowercased()), base.host != nil,
               base.user == nil, base.password == nil, base.query == nil, base.fragment == nil else {
             throw ServiceError(status: 0, message: "请输入有效的 HTTP 或 HTTPS 服务地址")
         }
-        let url = base.appendingPathComponent(String(path.dropFirst()))
+        var url = base.appendingPathComponent(String(path.dropFirst()))
+        if let query, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            components.queryItems = query
+            url = components.url ?? url
+        }
         var request = URLRequest(url: url)
         if authenticated {
             guard let token = session?.token else { throw ServiceError(status: 401, message: "请重新登录") }
@@ -147,6 +152,7 @@ final class ServiceTodoRepository: TodoRepository {
     private struct InboxResponse: Decodable { let invites: [IncomingInvitation] }
     private struct SentResponse: Decodable { let invite: SentInvitation }
     private struct ArchiveResponse: Decodable { let archivedByMe: Bool }
+    private struct RecordsResponse: Decodable { let records: [CheckRecord] }
 
     func recentCollaborators() async throws -> [RecentCollaborator] {
         let response: RecentResponse = try await request("/collaborators/recent")
@@ -230,6 +236,11 @@ final class ServiceTodoRepository: TodoRepository {
 
     func check(_ todo: String, item: String, done: Bool) async throws {
         let _: Acknowledged = try await request("/todos/\(todo)/check", body: ["itemId": item, "done": done])
+    }
+
+    func records(_ todo: String, item: String) async throws -> [CheckRecord] {
+        let response: RecordsResponse = try await request("/todos/\(todo)/records", query: [URLQueryItem(name: "itemId", value: item)])
+        return response.records
     }
 
     func submit(_ draft: Draft) async throws {
