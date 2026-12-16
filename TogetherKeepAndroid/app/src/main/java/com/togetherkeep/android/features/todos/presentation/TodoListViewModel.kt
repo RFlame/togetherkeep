@@ -56,6 +56,49 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     private var memberProfileId: String? = null
     val service get() = repository.endpoint
     val todo get() = snapshot?.todos?.find { it.id == selected }
+    data class History(val count: Int, val rows: List<CheckRecord> = emptyList(),
+                       val loading: Boolean = true, val failed: Boolean = false, private val attempt: Any = Any())
+    var histories by mutableStateOf<Map<String, History>>(emptyMap())
+        private set
+
+    fun toggleHistory(item: TodoItem) {
+        val current = histories[item.id]
+        if (current == null || current.failed) {
+            if (item.recordCount > 1) loadHistory(selected, item)
+        } else histories = histories - item.id
+    }
+
+    private fun loadHistory(id: String, item: TodoItem) {
+        val attempt = History(item.recordCount)
+        histories = histories + (item.id to attempt)
+        viewModelScope.launch {
+            try {
+                val rows = repository.records(id, item.id).asReversed()
+                if (histories[item.id] === attempt) {
+                    histories = histories + (item.id to attempt.copy(rows = rows, loading = false))
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (histories[item.id] !== attempt) return@launch
+                if (e is ApiFailure && e.status == 401) handle(e)
+                else histories = histories + (item.id to attempt.copy(loading = false, failed = true))
+            }
+        }
+    }
+
+    private fun syncHistory(previous: Todo?, current: Todo?) {
+        if (histories.isEmpty()) return
+        val items = current?.items.orEmpty().associateBy { it.id }
+        for ((key, state) in histories) {
+            val item = items[key]
+            if (item == null || item.recordCount < 2) histories = histories - key
+            else if (state.count != item.recordCount || previous?.members != current?.members ||
+                previous?.items?.find { it.id == key }?.lastRecord != item.lastRecord) {
+                loadHistory(selected, item)
+            }
+        }
+    }
+
     private val network = Mutex()
     private var poll: Job? = null
     private var renewed = 0L
@@ -94,7 +137,9 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     private suspend fun refresh() {
         val latest = repository.refresh()
         offline = false
+        val previous = todo
         snapshot = latest
+        syncHistory(previous, todo)
         if (page in listOf(Page.DETAIL, Page.READ, Page.WRITE) && todo == null) {
             editor = null; compareWith = null; page = Page.BOARD
             message = "此 Todo 已删除或无法访问"
@@ -107,6 +152,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         }
     }
     private fun reset() {
+        histories = emptyMap()
         repository.clearSession()
         page = Page.LOGIN; snapshot = null; editor = null; selected = ""; compareWith = null
         invitation = ""; offline = false; filter = Filter.ALL
@@ -120,7 +166,11 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         memberProfile = null; memberProfileId = null
     }
     private fun handle(e: Exception, quiet: Boolean = false) {
-        if (e is ApiFailure && e.status == 401 && repository.signedIn) reset()
+        if (e is ApiFailure && e.status == 401 && repository.signedIn) {
+            reset()
+            message = "请重新登录"
+            return
+        }
         if (e is java.io.IOException) offline = true
         if (!quiet || e is ApiFailure && e.status == 401) {
             message = when {
@@ -172,9 +222,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun clearInvalidInvitee(userId: String) { invalidInvitees = invalidInvitees - userId }
     fun switchView(value: Boolean) { cards = value; repository.cards = value }
     fun show(id: String, members: Boolean = false) {
+        if (selected != id) histories = emptyMap()
         selected = id; page = Page.DETAIL; message = ""; invitation = ""; openMembersOnDetail = members
     }
-    fun board() { page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
+    fun board() { histories = emptyMap(); page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
     fun dismissMembers() { openMembersOnDetail = false }
     fun create(title: String, invitees: List<String>) = action(false) {
         invalidInvitees = emptySet()
@@ -293,7 +344,7 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         profileDraft = null
         board()
     }
-    fun saveProfile() = action(false) {
+    fun saveProfile() = action() {
         val original = profile ?: return@action
         val draft = profileDraft ?: return@action
         val name = draft.name.trim()
@@ -349,7 +400,10 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             repository.discard(todo.id, null)
             repository.discard(todo.id, Draft.TITLE_KEY)
             current.items.forEach { repository.discard(todo.id, it.id) }
-        } else repository.discard(todo.id, item.id)
+        } else {
+            histories = histories - item.id
+            repository.discard(todo.id, item.id)
+        }
     }
     fun check(todo: Todo, item: TodoItem) = action {
         val previous = snapshot ?: return@action

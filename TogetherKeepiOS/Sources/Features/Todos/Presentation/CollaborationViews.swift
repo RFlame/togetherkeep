@@ -35,9 +35,14 @@ struct MemberAvatar: View {
         }.frame(width: size, height: size).clipShape(Circle()).accessibilityHidden(true)
             .task(id: member.avatarUrl) {
                 loadedImage = nil
-                guard member.avatarUrl != nil, let data = try? await model.avatarData(for: member),
-                      !Task.isCancelled else { return }
-                loadedImage = UIImage(data: data)
+                guard member.avatarUrl != nil else { return }
+                while !Task.isCancelled {
+                    let data = try? await model.avatarData(for: member)
+                    guard !Task.isCancelled else { return }
+                    loadedImage = data.flatMap { UIImage(data: $0) }
+                    do { try await Task.sleep(nanoseconds: 300_000_000_000) }
+                    catch { return }
+                }
             }
     }
 }

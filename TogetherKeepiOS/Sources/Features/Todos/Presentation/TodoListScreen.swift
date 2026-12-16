@@ -408,7 +408,7 @@ private struct BoardRow: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     CollaboratorStack(model: model, todo: todo, avatarSize: 18)
-                    Text(todo.progress).font(.caption.weight(.semibold).monospacedDigit())
+                    Text(todo.items.isEmpty ? "暂无事项" : todo.progress).font(.caption.weight(.semibold).monospacedDigit())
                     if todo.isComplete { Text("已完成").font(.caption).foregroundStyle(TodoPalette.done) }
                 }
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
@@ -622,7 +622,7 @@ private struct DetailScreen: View {
             Button {
                 Task { await model.toggle(todo, item) }
             } label: {
-                CheckMark(done: item.done, size: 22).frame(width: 38, height: 38).contentShape(Rectangle())
+                CheckMark(done: item.done, size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .disabled(todo.readOnly || model.busy || model.syncMessage != nil)
             .accessibilityLabel((item.done ? "取消完成 " : "完成 ") + item.title)
@@ -826,10 +826,11 @@ private struct MembersScreen: View {
                                     MemberAvatar(model: model, member: entry.invitee, size: 26)
                                     Text(entry.invitee.readableName)
                                     Spacer()
-                                    if status == .pending {
+                                    if status != .declined {
                                         Button("撤回邀请") { Task { await model.withdraw(entry, from: id) } }
                                             .buttonStyle(.borderless).disabled(model.busy)
-                                    } else if todo.ownerId == model.account?.id {
+                                    }
+                                    if status != .pending && todo.ownerId == model.account?.id {
                                         Button("再次邀请") { Task { await model.sendInvitation(to: entry.invitee.id, for: todo) } }
                                             .buttonStyle(.borderless).disabled(model.busy || todo.members.count >= 50)
                                     }

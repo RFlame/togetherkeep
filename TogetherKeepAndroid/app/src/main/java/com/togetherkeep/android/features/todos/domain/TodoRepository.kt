@@ -12,8 +12,16 @@ data class ReceivedInvite(val id: String, val title: String, val inviter: Member
 data class CreatedTodo(val id: String, val invitationsSent: Int)
 data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
+data class CheckRecord(val id: String, val actorId: String, val actorName: String, val action: String, val at: Long) {
+    val actionLabel get() = when (action) {
+        "check" -> "勾选"
+        "uncheck" -> "取消勾选"
+        else -> "操作"
+    }
+}
 data class TodoItem(val id: String, val text: String, val done: Boolean, val version: Int, val createdAt: Long?,
-                    val creatorId: String? = null) {
+                    val creatorId: String? = null, val lastRecord: CheckRecord? = null,
+                    val recordCount: Int = 0) {
     val title get() = text.lineSequence().first()
 }
 data class Todo(val id: String, val title: String, val ownerId: String?, val members: List<Member>,
@@ -36,7 +44,7 @@ data class Todo(val id: String, val title: String, val ownerId: String?, val mem
 
     companion object {
         /** Cards preview at most this many items; 「查看全部」 appears beyond it. */
-        const val PREVIEW_LIMIT = 5
+        const val PREVIEW_LIMIT = 3
     }
 }
 data class Snapshot(val user: Member, val todos: List<Todo>)
@@ -80,6 +88,7 @@ interface TodoRepository {
     suspend fun renew(id: String, lease: String)
     suspend fun release(id: String, lease: String)
     suspend fun save(draft: Draft)
+    suspend fun records(id: String, item: String): List<CheckRecord>
     suspend fun check(id: String, item: String, done: Boolean)
     fun draft(id: String, item: String?): Draft?
     fun store(draft: Draft)

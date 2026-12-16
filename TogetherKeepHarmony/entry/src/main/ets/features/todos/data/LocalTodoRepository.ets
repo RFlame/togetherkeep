@@ -5,7 +5,7 @@ import { http } from '@kit.NetworkKit'
 import { fileIo as fs } from '@kit.CoreFileKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { buffer, util } from '@kit.ArkTS'
-import { Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, TITLE_DRAFT_KEY, Todo, TodoRepository } from '../domain/TodoRepository'
+import { CheckRecord, RecordsReply, Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, TITLE_DRAFT_KEY, Todo, TodoRepository } from '../domain/TodoRepository'
 import { ProfileReply, ProfileUpdate } from '../domain/TodoRepository'
 import { ArchiveReply, CreatedWithInvitations, DirectedInvitation, IncomingInvitationsReply,
   RecentCollaborator, RecentCollaboratorsReply, User } from '../domain/TodoRepository'
@@ -89,6 +89,10 @@ export class LocalTodoRepository implements TodoRepository {
       }
       return JSON.parse(content) as T
     } finally { client.destroy() }
+  }
+  async getRecords(todoId: string, itemId: string): Promise<CheckRecord[]> {
+    const path = '/todos/' + encodeURIComponent(todoId) + '/records?itemId=' + encodeURIComponent(itemId)
+    return (await this.request<RecordsReply>(path, http.RequestMethod.GET)).records
   }
   async getState(): Promise<Snapshot> {
     const snapshot = await this.request<Snapshot>('/state', http.RequestMethod.GET)

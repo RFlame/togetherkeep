@@ -48,15 +48,16 @@ class CollaborationTest {
         assertFalse(Filter.ALL.includes(archived))
     }
 
-    @Test fun cardPreviewsFiveItemsInDisplayOrder() {
-        assertEquals(5, Todo.PREVIEW_LIMIT)
+    @Test fun cardPreviewsThreeItemsInDisplayOrder() {
+        assertEquals(3, Todo.PREVIEW_LIMIT)
         val six = todo("six", items = listOf(item("a"), item("b", done = true), item("c"),
             item("d", done = true), item("e"), item("f")))
         assertEquals(listOf("a", "c", "e", "f", "b", "d"), six.displayItems.map { it.id })
-        assertEquals(listOf("a", "c", "e", "f", "b"), six.previewItems.map { it.id })
-        // 「查看全部」 appears beyond the limit, so a list of exactly five needs none.
-        val exact = todo("exact", items = (1..5).map { item("i$it") })
-        assertEquals(5, exact.previewItems.size)
+        assertEquals(listOf("a", "c", "e"), six.previewItems.map { it.id })
+        // 「查看全部」 appears beyond the limit, so a list of exactly three needs none.
+        val exact = todo("exact", items = (1..3).map { item("i$it") })
+        assertEquals(3, exact.previewItems.size)
+        assertTrue(exact.copy(items = exact.items + item("four")).items.size > Todo.PREVIEW_LIMIT)
         assertFalse(exact.items.size > Todo.PREVIEW_LIMIT)
     }
 
@@ -317,6 +318,57 @@ class CollaborationTest {
         }
     }
 
+    @Test fun historyIsLazyNewestFirstAndClearedWhenTheItemDisappears() {
+        val first = CheckRecord("1", me.id, me.name, "check", 1)
+        val last = CheckRecord("2", peer.id, peer.name, "uncheck", 2)
+        val row = item("x").copy(lastRecord = last, recordCount = 2)
+        val repo = Fake(listOf(todo(items = listOf(row))))
+        val model = TodoListViewModel(repo)
+        model.show("t1")
+        repo.fetchHistory = { listOf(first, last) }
+        assertEquals(0, repo.historyCalls)
+        model.toggleHistory(row)
+        assertEquals(listOf(last, first), model.histories["x"]?.rows)
+        model.withdrawInvite("demo")
+        assertEquals(1, repo.historyCalls)
+        repo.todos = listOf(todo(items = listOf(row.copy(recordCount = 3, lastRecord = first.copy(id = "3")))))
+        repo.fetchHistory = { throw java.io.IOException() }
+        model.withdrawInvite("demo")
+        assertTrue(model.histories.getValue("x").failed)
+        assertTrue(model.histories.getValue("x").rows.isEmpty())
+        assertEquals("3", model.todo?.items?.single()?.lastRecord?.id)
+        repo.fetchHistory = { listOf(first, last, first.copy(id = "3")) }
+        model.toggleHistory(model.todo!!.items.single())
+        assertEquals("3", model.histories.getValue("x").rows.first().id)
+        repo.todos = listOf(todo())
+        model.withdrawInvite("demo")
+        assertTrue(model.histories.isEmpty())
+    }
+
+    @Test fun lateHistoryCannotRepopulateAfterSignOut() {
+        val row = item("x").copy(recordCount = 2)
+        val repo = Fake(listOf(todo(items = listOf(row))))
+        val deferred = kotlinx.coroutines.CompletableDeferred<List<CheckRecord>>()
+        repo.fetchHistory = { deferred.await() }
+        val model = TodoListViewModel(repo)
+        model.show("t1")
+        model.toggleHistory(row)
+        assertTrue(model.histories.getValue("x").loading)
+        model.signOut()
+        deferred.complete(listOf(CheckRecord("1", "u", "Ada", "check", 1)))
+        assertTrue(model.histories.isEmpty())
+    }
+
+    @Test fun recordLabelsUseLocalDayAndUnknownActionFallback() {
+        val zone = java.time.ZoneId.of("Asia/Shanghai")
+        val at = java.time.Instant.parse("2025-12-31T17:02:00Z").toEpochMilli()
+        val day = java.time.LocalDate.of(2026, 1, 1)
+        assertEquals("今天 01:02", recordTime(at, zone, day))
+        assertEquals("01-01 01:02", recordTime(at, zone, day.plusDays(1)))
+        assertEquals("2026-01-01 01:02", recordTime(at, zone, day.plusYears(1)))
+        assertEquals("操作", CheckRecord("1", "u", "Ada", "unknown", at).actionLabel)
+    }
+
     private inner class Fake(var todos: List<Todo>, var pending: List<ReceivedInvite> = emptyList()) : TodoRepository {
         var createFailure: Exception? = null
         var archiveFailure: Exception? = null
@@ -374,6 +426,12 @@ class CollaborationTest {
         override suspend fun renew(id: String, lease: String) = Unit
         override suspend fun release(id: String, lease: String) = Unit
         override suspend fun save(draft: Draft) = Unit
+        var historyCalls = 0
+        var fetchHistory: suspend () -> List<CheckRecord> = { emptyList() }
+        override suspend fun records(id: String, item: String): List<CheckRecord> {
+            historyCalls++
+            return fetchHistory()
+        }
         override suspend fun check(id: String, item: String, done: Boolean) = Unit
         override fun draft(id: String, item: String?): Draft? = null
         override fun store(draft: Draft) = Unit

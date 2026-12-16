@@ -41,11 +41,14 @@ private fun sentInvite(o: JSONObject): SentInvite? {
     return SentInvite(o.getString("id"), member(o.getJSONObject("invitee")), status)
 }
 private fun JSONObject.createdAt(): Long? = (opt("createdAt") as? Number)?.toLong()
+private fun checkRecord(o: JSONObject) = CheckRecord(o.getString("id"), o.getString("actorId"),
+    o.getString("actorName"), o.getString("action"), o.getLong("at"))
 private fun todo(o: JSONObject) = Todo(
     o.getString("id"), o.getString("title"), o.stringOrNull("ownerId"), o.getJSONArray("members").mapObjects(::member),
     o.getJSONArray("items").mapObjects {
         TodoItem(it.getString("id"), it.getString("text"), it.getBoolean("done"), it.getInt("version"),
-            it.createdAt(), it.stringOrNull("creatorId"))
+            it.createdAt(), it.stringOrNull("creatorId"), it.optJSONObject("lastRecord")?.let(::checkRecord),
+            it.optInt("recordCount", 0))
     },
     o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
     o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt(), o.optBoolean("archivedByMe"),
@@ -90,8 +93,8 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     override val signedIn get() = token.isNotBlank()
     private val scope get() = endpoint + "#" + prefs.getString("user", "") + "/"
     override var cards: Boolean
-        get() = prefs.getBoolean(scope + "cards", true)
-        set(value) = prefs.edit().putBoolean(scope + "cards", value).apply()
+        get() = prefs.getBoolean("cards", prefs.getBoolean(scope + "cards", true))
+        set(value) = prefs.edit().putBoolean("cards", value).apply()
 
     private suspend fun request(
         path: String,
@@ -322,6 +325,10 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     }
     override suspend fun renew(id: String, lease: String) { request("/todos/" + id + "/renew", json("lease" to lease)) }
     override suspend fun release(id: String, lease: String) { request("/todos/" + id + "/unlock", json("lease" to lease)) }
+    override suspend fun records(id: String, item: String): List<CheckRecord> =
+        request("/todos/" + Uri.encode(id) + "/records?itemId=" + Uri.encode(item))
+            .getJSONArray("records").mapObjects(::checkRecord)
+
     override suspend fun check(id: String, item: String, done: Boolean) {
         request("/todos/" + id + "/check", json("itemId" to item,"done" to done))
     }

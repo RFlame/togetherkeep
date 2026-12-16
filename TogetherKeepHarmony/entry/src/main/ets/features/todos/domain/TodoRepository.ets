@@ -12,7 +12,12 @@ export type Gender = 'male' | 'female' | 'other' | null
 export interface Profile { id: string; name: string; avatar: string | null; gender: Gender }
 export interface ProfileReply { user: Profile }
 export interface ProfileUpdate { name?: string; avatar?: string | null; gender?: Gender }
+export interface CheckRecord {
+  id: string; actorId: string; actorName: string; action: string; at: number
+}
+export interface RecordsReply { records: CheckRecord[] }
 export interface Item {
+  lastRecord?: CheckRecord | null; recordCount?: number
   id: string; text: string; done: boolean; version: number; createdAt?: number | null; creatorId?: string | null
 }
 export interface Lock { userId: string; name: string; mine: boolean }
@@ -59,6 +64,7 @@ export interface TodoRepository {
   setEndpoint(address: string): void
   authenticate(register: boolean, name: string, password: string): Promise<void>
   forgetSession(): void
+  getRecords(todoId: string, itemId: string): Promise<CheckRecord[]>
   getState(): Promise<Snapshot>
   getProfile(): Promise<ProfileReply>
   getMemberProfile(userId: string): Promise<ProfileReply>

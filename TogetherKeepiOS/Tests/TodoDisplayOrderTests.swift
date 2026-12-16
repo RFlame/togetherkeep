@@ -212,7 +212,7 @@ struct TodoDisplayOrderTests {
         await archiveModel.refresh()
         archiveRepository.archiveError = ServiceError(status: 401, message: "请重新登录")
         await archiveModel.toggleArchive(sharedOpen)
-        precondition(archiveModel.account == nil, "a 401 during archive must end the session")
+        precondition(archiveModel.account == nil && archiveModel.error == "请重新登录", "a 401 must prompt for sign-in")
         archiveRepository.archiveError = nil
 
         // 删除清单清理本地的归档来源。
@@ -350,6 +350,21 @@ struct TodoDisplayOrderTests {
         await gate.open()
         recordRepository.beforeRecords = nil
         try await waitUntil({ recordModel.records(for: tracked.id).count == 4 }, "the history arrives once the request completes")
+
+        // A rename invalidates the expanded cache even if no new action was appended.
+        let renamed: Todo = decodeFixture([
+            "id": recorded.id, "title": recorded.title, "ownerId": owner.id,
+            "members": [["id": owner.id, "name": "New name"]],
+            "items": [["id": tracked.id, "text": tracked.id, "done": true, "version": 1, "recordCount": 4,
+                       "lastRecord": ["id": "h6", "actorId": owner.id, "actorName": "New name", "action": "check", "at": Int64(6)]]]
+        ])
+        recordRepository.recordError = ServiceError(status: 503, message: "unavailable")
+        recordRepository.serverTodos = [renamed]
+        await recordModel.refresh()
+        try await waitUntil({ recordModel.recordsFailed(tracked.id) }, "a rename reloads expanded history")
+        precondition(recordModel.records(for: tracked.id).isEmpty)
+        precondition(recordModel.todo(recorded.id)?.items.first?.lastRecord?.actorName == "New name")
+        recordRepository.recordError = nil
 
         // 事项从清单里消失后，它的展开状态和历史一并清理。
         recordRepository.serverTodos = []

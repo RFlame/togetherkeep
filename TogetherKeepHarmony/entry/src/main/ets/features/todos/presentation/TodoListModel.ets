@@ -1,12 +1,33 @@
 import { util } from '@kit.ArkTS'
-import { Acquired, Created, Draft, Invitation, Item, Payload, ServiceError, TITLE_DRAFT_KEY, Todo, TodoRepository, User } from '../domain/TodoRepository'
+import { CheckRecord, Acquired, Created, Draft, Invitation, Item, Payload, ServiceError, TITLE_DRAFT_KEY, Todo, TodoRepository, User } from '../domain/TodoRepository'
 import { Gender, Profile, ProfileUpdate } from '../domain/TodoRepository'
 import { CreatedWithInvitations, DirectedInvitation, IncomingInvitation, RecentCollaborator } from '../domain/TodoRepository'
 
 interface TodoCreation { title: string; requestId: string; recipients: string }
 
 // Cards preview at most this many items; 「查看全部」 appears beyond it.
-export const PREVIEW_LIMIT: number = 5
+export const PREVIEW_LIMIT: number = 3
+
+interface History {
+  request: number
+  itemId: string
+  count: number
+  rows: CheckRecord[]
+  loading: boolean
+  failed: boolean
+}
+
+export function actionLabel(record: CheckRecord): string {
+  return record.action === 'check' ? '勾选' : record.action === 'uncheck' ? '取消勾选' : '操作'
+}
+
+export function recordTime(at: number, now: Date = new Date()): string {
+  const date = new Date(at)
+  const clock = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+  const day = String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  if (date.getFullYear() !== now.getFullYear()) return date.getFullYear() + '-' + day + ' ' + clock
+  return (date.getMonth() === now.getMonth() && date.getDate() === now.getDate() ? '今天' : day) + ' ' + clock
+}
 
 @ObservedV2
 export class TodoListModel {
@@ -31,6 +52,8 @@ export class TodoListModel {
   @Trace recent: RecentCollaborator[] = []
   @Trace invitees: User[] = []
   @Trace incoming: IncomingInvitation[] = []
+  @Trace private histories: History[] = []
+  private historySequence: number = 0
   @Trace draft: Draft | undefined = undefined
   @Trace editingText: string = ''
   @Trace conflict: string = ''
@@ -64,6 +87,56 @@ export class TodoListModel {
     this.online = false
     this.draft = undefined
     this.conflict = ''
+  }
+  history(item: Item): History | undefined {
+    return this.histories.find((state: History) => state.itemId === item.id)
+  }
+  recordRows(item: Item): CheckRecord[] {
+    const rows = this.history(item)?.rows
+    return rows && rows.length ? rows : item.lastRecord ? [item.lastRecord] : []
+  }
+  historyLabel(item: Item): string {
+    const state = this.history(item)
+    if (!state) return '还有 ' + ((item.recordCount ?? 0) - 1) + ' 条 · 展开'
+    return state.loading ? '加载中…' : state.failed ? '加载失败 · 重试' : '收起'
+  }
+  async toggleHistory(item: Item): Promise<void> {
+    const state = this.history(item)
+    if (state && !state.failed) {
+      this.histories = this.histories.filter((entry: History) => entry.itemId !== item.id)
+    } else if ((item.recordCount ?? 0) > 1) {
+      await this.loadHistory(item)
+    }
+  }
+  private async loadHistory(item: Item): Promise<void> {
+    const attempt: History = { request: ++this.historySequence, itemId: item.id, count: item.recordCount ?? 0, loading: true, failed: false, rows: [] }
+    this.histories = this.histories.filter((entry: History) => entry.itemId !== item.id).concat([attempt])
+    let rows: CheckRecord[] = []
+    let failed = false
+    try {
+      rows = (await this.repo.getRecords(this.selected, item.id)).slice().reverse()
+    } catch (e) {
+      if (this.history(item)?.request !== attempt.request) return
+      if ((e as ServiceError).status === 401) { this.report(e as Error); return }
+      failed = true
+    }
+    if (this.history(item)?.request !== attempt.request) return
+    const result: History = { request: attempt.request, itemId: item.id, count: attempt.count, rows: rows, loading: false, failed: failed }
+    this.histories = this.histories.map((entry: History) => entry.request === attempt.request ? result : entry)
+  }
+  private syncHistory(previous?: Todo): void {
+    if (!this.histories.length) return
+    const current = this.current()
+    if (!current) { this.histories = []; return }
+    const membersChanged = JSON.stringify(previous?.members) !== JSON.stringify(current.members)
+    this.histories = this.histories.filter((state: History) =>
+      current.items.some((item: Item) => item.id === state.itemId && (item.recordCount ?? 0) > 1))
+    this.histories.forEach((state: History) => {
+      const item = current.items.find((row: Item) => row.id === state.itemId)
+      const before = previous?.items.find((row: Item) => row.id === state.itemId)
+      if (item && (membersChanged || state.count !== item.recordCount ||
+        JSON.stringify(before?.lastRecord) !== JSON.stringify(item.lastRecord))) this.loadHistory(item)
+    })
   }
   private path(id: string, action: string): string { return '/todos/' + encodeURIComponent(id) + '/' + action }
   current(): Todo | undefined { return this.todos.find((t: Todo) => t.id === this.selected) }
@@ -194,6 +267,7 @@ export class TodoListModel {
   }
   private collaborationError(e: Error): Error {
     if (e instanceof ServiceError) {
+      if (e.status === 401) return e
       const message = e.code === 'members_full' ? '成员已满' :
         (e.code === 'invalid_invitee' ? '部分协作人不可用' : '操作失败，请重试')
       return new ServiceError(e.status, message, e.code)
@@ -230,6 +304,7 @@ export class TodoListModel {
         this.filter = known && current && (previous === '全部' || previous === this.category(current)) ? previous : '全部'
         try { this.repo.setArchiveOrigin?.(todo.id, '') } catch (_) {}
         if (this.selected === todo.id) {
+          this.histories = []
           this.selected = ''
           this.draft = undefined
           this.page = 'board'
@@ -255,6 +330,7 @@ export class TodoListModel {
   navigate(page: string): void {
     if (this.busy) return
     if (this.page === 'member-profile') this.leaveMemberProfile()
+    if (page === 'board') this.histories = []
     this.page = page
     this.error = ''
     this.code = ''
@@ -263,6 +339,7 @@ export class TodoListModel {
   open(id: string): void {
     if (this.busy) return
     if (this.page === 'member-profile') this.leaveMemberProfile()
+    this.histories = []
     this.selected = id
     this.page = 'detail'
     this.error = ''
@@ -283,7 +360,10 @@ export class TodoListModel {
   private report(e: Error): void {
     if (e instanceof ServiceError) {
       this.error = e.message
-      if (e.status === 401 && this.repo.session) this.clearSession()
+      if (e.status === 401 && this.repo.session) {
+        this.clearSession()
+        this.error = '请重新登录'
+      }
     } else {
       this.error = e.message || '连接失败，请检查服务地址和网络'
     }
@@ -298,6 +378,7 @@ export class TodoListModel {
     this.incoming = []
     this.originalInvitees = []
     this.leaveMemberProfile()
+    this.histories = []
     this.repo.forgetSession()
     this.profile = undefined
     this.clearProfileDraft()
@@ -328,7 +409,9 @@ export class TodoListModel {
         (invitation: IncomingInvitation) => invitation.expiresAt > Date.now())
       const next = JSON.stringify(snapshot.todos)
       if (next !== this.cacheJSON) {
+        const previous = this.current()
         this.todos = snapshot.todos
+        this.syncHistory(previous)
         try {
           this.repo.storeCache(snapshot.todos)
           this.cacheJSON = next
@@ -372,6 +455,7 @@ export class TodoListModel {
           await this.repo.post<Object>(this.path(d.todoId, 'renew'), { lease: d.lease })
           this.renewalAt = Date.now() + 20000
         } catch (e) {
+          if (this.revision === revision && (e as ServiceError).status === 401) throw e as Error
           if (this.revision === revision && this.draft === d && (e as ServiceError).status >= 400) {
             d.lease = ''
             this.repo.storeDraft(d)
@@ -479,6 +563,8 @@ export class TodoListModel {
       if (this.profileGender !== (original.gender ?? null)) update.gender = this.profileGender
       if (Object.keys(update).length > 0) {
         this.applyProfile((await this.repo.updateProfile(update)).user)
+        await this.refresh()
+        if (!this.repo.session) return
       }
       this.clearProfileDraft()
         this.page = 'board'
@@ -486,13 +572,15 @@ export class TodoListModel {
   }
   async createOrJoin(input: string, join: boolean): Promise<void> {
     await this.run(async () => {
-      const value = input.trim()
+      const value = join ? input.replace(/\s/g, '').toUpperCase() : input.trim()
       if (!value) throw new Error(join ? '请输入邀请码' : '请输入 Todo 标题')
       const result = join ? await this.repo.post<Created>('/join', { code: value }) :
         await this.createTodo(value)
       await this.refresh()
+      if (!this.repo.session) return
       const todo = this.todos.find((t: Todo) => t.id === result.id)
       this.filter = '全部'
+      this.histories = []
       this.selected = todo ? todo.id : ''
       this.draft = todo ? this.repo.draft(todo.id) : undefined
       this.page = todo ? 'detail' : 'board'
@@ -546,11 +634,13 @@ export class TodoListModel {
         throw e as Error
       }
       if (item) {
+        this.histories = this.histories.filter((state: History) => state.itemId !== item.id)
         this.todos = this.todos.map((current: Todo) => {
           if (current.id !== todo.id) return current
           return this.copyTodo(current, current.items.filter((row: Item) => row.id !== item.id))
         })
       } else {
+        this.histories = []
         this.todos = this.todos.filter((current: Todo) => current.id !== todo.id)
         try { this.repo.setArchiveOrigin?.(todo.id, '') } catch (_) {}
         this.selected = ''
@@ -571,7 +661,7 @@ export class TodoListModel {
     await this.run(async () => {
       const previous = this.todos
       const checked: Item = { id: item.id, text: item.text, version: item.version, done: !item.done,
-        creatorId: item.creatorId, createdAt: item.createdAt }
+        creatorId: item.creatorId, createdAt: item.createdAt, lastRecord: item.lastRecord, recordCount: item.recordCount }
       this.todos = previous.map((current: Todo) => current.id !== todo.id ? current :
         this.copyTodo(current, current.items.map((row: Item) => row.id === checked.id ? checked : row)))
       this.cacheJSON = ''
@@ -666,8 +756,28 @@ export class TodoListModel {
         version: item ? item.version : 0, lease: lease, requestId: util.generateRandomUUID(), pending: false })
     })
   }
-  resume(): void {
-    if (this.draft && !this.busy) this.enterDraft(this.draft)
+  async resume(): Promise<void> {
+    await this.run(async () => {
+      const draft = this.draft
+      if (!draft) return
+      // Preserve the original payload for a submitted operation awaiting a receipt.
+      if (draft.pending || !draft.itemId) { this.enterDraft(draft); return }
+      this.enterDraft(draft)
+      if (draft.lease && this.current()?.lock?.mine) {
+        try {
+          await this.repo.post<Object>(this.path(draft.todoId, 'renew'), { lease: draft.lease })
+          this.renewalAt = Date.now() + 20000
+          return
+        } catch (e) {
+          draft.lease = ''
+          this.writeDraft(draft)
+          if ((e as ServiceError).status !== 423 && (e as ServiceError).status !== 409) throw e as Error
+        }
+      }
+      draft.lease = ''
+      this.writeDraft(draft)
+      await this.acquireForSave(draft)
+    })
   }
   changeText(value: string): void {
     const d = this.draft
@@ -705,7 +815,12 @@ export class TodoListModel {
     this.writeDraft(d)
     if (forTitle) return this.reviewVersion(d, acquired.todo.title, acquired.todo.titleVersion!)
     const latest = acquired.todo.items.find((i: Item) => i.id === d.itemId)
-    if (!latest) throw new Error('找不到原事项，草稿已保留')
+    if (!latest) {
+      await this.unlock(d.todoId, d.lease)
+      d.lease = ''
+      this.writeDraft(d)
+      throw new Error('找不到原事项，草稿已保留')
+    }
     return this.reviewVersion(d, latest.text, latest.version)
   }
   private reviewVersion(d: Draft, text: string, version: number): boolean {

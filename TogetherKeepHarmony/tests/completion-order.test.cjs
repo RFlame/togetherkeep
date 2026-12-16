@@ -349,7 +349,7 @@ test('empty Todos stay pending, both groups are stable, and filters keep their m
   assert.deepEqual(ids(model.todos), ['shared-done', 'empty', 'personal-done', 'shared-pending', 'personal-pending'])
 })
 
-test('details and the five-item preview group in source order, and actions follow item IDs across groups', async () => {
+test('details and the three-item preview group in source order, and actions follow item IDs across groups', async () => {
   const { model, server, posts, writes } = setup([
     todo('target', [item('a', true), item('b', true), item('c', true), item('d', true), item('e', false)]),
     todo('complete', [item('f', true)]),
@@ -358,10 +358,10 @@ test('details and the five-item preview group in source order, and actions follo
   model.open('target')
   assert.deepEqual(ids(model.rows()), ['target', 'empty', 'complete'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['e', 'a', 'b'])
   await model.check(model.current(), model.previewItems(model.current())[0])
   assert.deepEqual(ids(model.rows()), ['empty', 'target', 'complete'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c', 'd', 'e'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c'])
   await model.check(model.current(), model.orderedItems(model.current())[4])
   assert.deepEqual(ids(model.rows()), ['target', 'empty', 'complete'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['e', 'a', 'b', 'c', 'd'])
@@ -389,7 +389,7 @@ test('a simulated collaborator snapshot updates the foreground board, detail, an
   model.open('shared')
   assert.deepEqual(ids(model.rows()), ['shared', 'pending'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['b', 'c', 'a', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['b', 'c', 'a'])
   server[0].items[1].done = true
   server[0].items[2].done = true
   model.foreground(true)
@@ -398,12 +398,12 @@ test('a simulated collaborator snapshot updates the foreground board, detail, an
   assert.equal(model.online, true)
   assert.deepEqual(ids(model.rows()), ['pending', 'shared'])
   assert.deepEqual(ids(model.orderedItems(model.current())), ['a', 'b', 'c', 'd'])
-  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c', 'd'])
+  assert.deepEqual(ids(model.previewItems(model.current())), ['a', 'b', 'c'])
   assert.deepEqual(posts, [])
 })
 
-test('cards preview the first five ordered items and only then ask for 查看全部', () => {
-  assert.equal(PREVIEW_LIMIT, 5)
+test('cards preview the first three ordered items and only then ask for 查看全部', () => {
+  assert.equal(PREVIEW_LIMIT, 3)
   const { model } = setup([
     todo('long', [item('a', false), item('b', true), item('c', false), item('d', true),
       item('e', false), item('f', false), item('g', true)]),
@@ -412,9 +412,14 @@ test('cards preview the first five ordered items and only then ask for 查看全
   const long = model.todos.find((entry) => entry.id === 'long')
   const five = model.todos.find((entry) => entry.id === 'five')
   assert.deepEqual(ids(model.orderedItems(long)), ['a', 'c', 'e', 'f', 'b', 'd', 'g'])
-  assert.deepEqual(ids(model.previewItems(long)), ['a', 'c', 'e', 'f', 'b'])
+  assert.deepEqual(ids(model.previewItems(long)), ['a', 'c', 'e'])
   assert.ok(model.previewItems(long).length < long.items.length)
-  assert.deepEqual(ids(model.previewItems(five)), ['h', 'i', 'j', 'k', 'l'])
+  assert.deepEqual(ids(model.previewItems(five)), ['h', 'i', 'j'])
+  for (const size of [3, 4]) {
+    const sample = todo('sample', five.items.slice(0, size))
+    assert.equal(model.previewItems(sample).length, 3)
+    assert.equal(sample.items.length > PREVIEW_LIMIT, size === 4)
+  }
 })
 
 test('the creator line names me, the other person, or a missing creator', () => {
@@ -499,7 +504,7 @@ test('a 401 on a collaboration request ends the session', async () => {
   assert.equal(model.page, 'auth')
   assert.equal(repo.session, undefined)
   assert.deepEqual(model.todos, [])
-  assert.equal(model.error, '操作失败，请重试')
+  assert.equal(model.error, '请重新登录')
 })
 
 test('deleting a list clears its archive origin', async () => {
@@ -531,4 +536,80 @@ test('removing a member clears the archive origin only for my own removal', asyn
     ['/todos/shared/remove-member', collaborator.id],
     ['/todos/shared/remove-member', owner.id]
   ])
+})
+
+test('history follows the snapshot while expanded, falls back on failure and drops on removal', async () => {
+  const first = { id: '1', actorId: owner.id, actorName: owner.name, at: 1, action: 'check' }
+  const last = { ...first, id: '2', at: 2, action: 'uncheck' }
+  const row = { ...item('x', false), recordCount: 2, lastRecord: last }
+  const { model, server, repo } = setup([todo('list', [row])])
+  model.open('list')
+  let calls = 0
+  let records = [first, last]
+  repo.getRecords = async (id, key) => {
+    assert.deepEqual([id, key], ['list', 'x'])
+    calls++
+    if (calls === 2) throw new ServiceError(503, 'unavailable')
+    return records
+  }
+  assert.equal(model.historyLabel(row), '还有 1 条 · 展开')
+  assert.deepEqual(model.recordRows(row), [last])
+  assert.equal(calls, 0)
+  await model.toggleHistory(row)
+  assert.deepEqual(model.recordRows(row), [last, first])
+  await model.refresh()
+  assert.equal(calls, 1)
+  const latest = { ...first, id: '3', at: 3 }
+  server[0].items[0] = { ...row, done: true, recordCount: 3, lastRecord: latest }
+  await model.refresh()
+  await setImmediate()
+  const next = model.current().items[0]
+  assert.equal(model.historyLabel(next), '加载失败 · 重试')
+  assert.deepEqual(model.recordRows(next), [latest])
+  records = [first, last, latest]
+  await model.toggleHistory(next)
+  assert.deepEqual(ids(model.recordRows(next)), ['3', '2', '1'])
+  server[0].members[0].name = 'Renamed'
+  await model.refresh()
+  assert.equal(calls, 4)
+  server[0].items = []
+  await model.refresh()
+  assert.equal(model.history(row), undefined)
+})
+
+test('late history cannot undo collapse or logout, and 401 ends a session', async () => {
+  const row = { ...item('x', false), recordCount: 2 }
+  const { model, repo } = setup([todo('list', [row])])
+  model.open('list')
+  let respond
+  repo.getRecords = () => new Promise(resolve => { respond = resolve })
+  const pending = model.toggleHistory(row)
+  assert.equal(model.historyLabel(row), '加载中…')
+  await model.toggleHistory(row)
+  respond([])
+  await pending
+  assert.equal(model.history(row), undefined)
+  repo.getRecords = async () => { throw new ServiceError(401, '请重新登录') }
+  await model.toggleHistory(row)
+  assert.equal(model.page, 'auth')
+  assert.equal(model.history(row), undefined)
+})
+
+test('restoring an unsent draft reacquires the lease before editing and compares versions', async () => {
+  const { model, repo } = setup([todo('list', [item('x', false)])])
+  repo.draft = () => ({ todoId: 'list', itemId: 'x', text: 'draft', version: 0, lease: 'stale', requestId: 'id', pending: false })
+  model.open('list')
+  await model.resume()
+  assert.equal(model.draft.lease, 'lease')
+  assert.equal(model.conflict, 'x')
+  assert.equal(model.editingText, 'draft')
+})
+
+test('record labels use local days and unknown action fallback', () => {
+  const { actionLabel, recordTime } = modelModule
+  assert.equal(actionLabel({ action: 'other' }), '操作')
+  const at = new Date(2026, 0, 1, 1, 2).getTime()
+  assert.equal(recordTime(at, new Date(at)), '今天 01:02')
+  assert.equal(recordTime(at, new Date(2026, 0, 2)), '01-01 01:02')
+  assert.equal(recordTime(at, new Date(2027, 0, 2)), '2026-01-01 01:02')
 })

@@ -163,6 +163,7 @@ class ProfileTest {
         override suspend fun renew(id: String, lease: String): Unit = error("Unexpected renew")
         override suspend fun release(id: String, lease: String): Unit = error("Unexpected release")
         override suspend fun save(draft: Draft): Unit = error("Unexpected save")
+        override suspend fun records(id: String, item: String): List<CheckRecord> = error("Unexpected records")
         override suspend fun check(id: String, item: String, done: Boolean): Unit = error("Unexpected check")
         override fun draft(id: String, item: String?): Draft? = error("Unexpected draft")
         override fun store(draft: Draft): Unit = error("Unexpected store")

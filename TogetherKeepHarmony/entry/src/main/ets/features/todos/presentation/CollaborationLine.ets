@@ -11,7 +11,7 @@ function avatarColor(id: string): string {
   for (let index = 0; index < id.length; index++) {
     hash = ((hash * 31) + id.charCodeAt(index)) | 0
   }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+  return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length]
 }
 
 @ComponentV2

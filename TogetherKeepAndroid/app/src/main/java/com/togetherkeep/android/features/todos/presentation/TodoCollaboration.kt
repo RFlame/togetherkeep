@@ -49,8 +49,8 @@ import java.util.Date
 import java.util.Locale
 
 private val avatarColors = listOf(
-    Color(0xff754f36), Color(0xff415a75), Color(0xff42654c),
-    Color(0xff784b65), Color(0xff69537b), Color(0xff755b28)
+    Color(0xff426950), Color(0xff6b526b), Color(0xff3b6476),
+    Color(0xff81583d), Color(0xff765242), Color(0xff476682)
 )
 
 // The title keeps this much of its row before collaborator faces are dropped.
@@ -61,11 +61,16 @@ internal fun MemberAvatar(model: TodoListViewModel, member: Member, size: Dp, ri
     val path = member.avatarUrl
     val bitmap = key(model.service, model.snapshot?.user?.id, path) {
         produceState<android.graphics.Bitmap?>(null, path) {
-            if (path != null) value = model.avatar(path)
+            if (path != null) {
+                while (true) {
+                    value = model.avatar(path)
+                    kotlinx.coroutines.delay(300_000L)
+                }
+            }
         }.value
     }
     val avatarModifier = Modifier.size(size).clip(CircleShape)
-        .background(avatarColors[Math.floorMod(member.id.hashCode(), avatarColors.size)])
+        .background(avatarColors[(member.id.hashCode().toUInt() % avatarColors.size.toUInt()).toInt()])
         .then(if (ring != null) Modifier.border(ringWidth, ring, CircleShape) else Modifier)
     Box(avatarModifier, contentAlignment = Alignment.Center) {
         if (bitmap != null) {

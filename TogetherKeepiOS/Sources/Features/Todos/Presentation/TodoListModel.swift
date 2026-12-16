@@ -40,7 +40,7 @@ final class TodoListModel {
     /// 已展开操作记录的事项 id；全部记录只存在内存里，不进离线缓存。
     private(set) var expandedRecords: Set<String> = []
     private(set) var recordHistory: [String: [CheckRecord]] = [:]
-    private var recordLoading: Set<String> = []
+    private var recordLoading: [String: UUID] = [:]
     private var recordFailures: Set<String> = []
     /// 上次为某事项请求历史时的记录条数；只有条数相对它变了才重新请求。
     private var recordAttempted: [String: Int] = [:]
@@ -105,7 +105,11 @@ final class TodoListModel {
     }
 
     private func handle(_ failure: Error) {
-        if let issue = failure as? ServiceError, issue.status == 401, account != nil { signOut() }
+        if let issue = failure as? ServiceError, issue.status == 401, account != nil {
+            signOut()
+            error = "请重新登录"
+            return
+        }
         error = failure.localizedDescription
     }
 
@@ -139,7 +143,7 @@ final class TodoListModel {
         filter = .all
         expandedRecords = []
         recordHistory = [:]
-        recordLoading = []
+        recordLoading = [:]
         recordFailures = []
         recordAttempted = [:]
     }
@@ -148,12 +152,17 @@ final class TodoListModel {
         await loadProfile()
         while account != nil && !Task.isCancelled {
             await refresh()
+            guard account != nil, !Task.isCancelled else { return }
             await refreshInvitations()
             if Task.isCancelled { return }
             if let current = draft, let held = lease, Date() >= renewAt {
                 renewAt = Date().addingTimeInterval(20)
                 do { try await repository.renew(current.todoId, lease: held) }
                 catch {
+                    if !Task.isCancelled, lease == held, (error as? ServiceError)?.status == 401 {
+                        handle(error)
+                        return
+                    }
                     if !Task.isCancelled, lease == held, let server = error as? ServiceError, [403, 409, 423].contains(server.status) {
                         lease = nil
                         self.error = "编辑锁已失效。草稿已保留，点完成重新检查。"
@@ -186,9 +195,10 @@ final class TodoListModel {
                 self.account = Member(id: account.id, name: latest.user.name, avatar: account.avatar, gender: account.gender)
             }
             if latest.todos != todos {
+                let previous = todos
                 todos = latest.todos
                 repository.cache(todos)
-                syncRecordHistory()
+                syncRecordHistory(previous: previous)
             }
             if let id = path.last, todo(id) == nil { path = []; sheet = nil; lease = nil; conflict = nil }
         } catch {
@@ -269,7 +279,7 @@ final class TodoListModel {
     private func handleCollaborationError(_ failure: Error) {
         let service = failure as? ServiceError
         // A dead session must end the session here too, not only on plain reads.
-        if service?.status == 401, account != nil { signOut() }
+        if service?.status == 401 { handle(failure); return }
         switch service?.code {
         case "members_full": error = "成员已满"
         case "already_member": error = "对方已是成员"
@@ -283,9 +293,14 @@ final class TodoListModel {
     private func refreshInvitations() async {
         let generation = sessionGeneration
         let revision = invitationRevision
-        if let incoming = try? await repository.incomingInvitations(),
-           generation == sessionGeneration, revision == invitationRevision, !Task.isCancelled {
+        do {
+            let incoming = try await repository.incomingInvitations()
+            guard generation == sessionGeneration, revision == invitationRevision, !Task.isCancelled else { return }
             inbox = incoming
+        } catch {
+            if generation == sessionGeneration, !Task.isCancelled, (error as? ServiceError)?.status == 401 {
+                handle(error)
+            }
         }
     }
 
@@ -460,7 +475,7 @@ final class TodoListModel {
 
     func isExpanded(_ item: String) -> Bool { expandedRecords.contains(item) }
 
-    func isLoadingRecords(_ item: String) -> Bool { recordLoading.contains(item) }
+    func isLoadingRecords(_ item: String) -> Bool { recordLoading[item] != nil }
 
     func recordsFailed(_ item: String) -> Bool { recordFailures.contains(item) }
 
@@ -484,18 +499,19 @@ final class TodoListModel {
     }
 
     private func loadRecords(_ todo: String, _ item: String, count: Int) async {
-        guard !recordLoading.contains(item) else { return }
+        guard expandedRecords.contains(item), recordLoading[item] == nil else { return }
         let generation = sessionGeneration
-        recordLoading.insert(item)
+        let request = UUID()
+        recordLoading[item] = request
         recordAttempted[item] = count
         recordFailures.remove(item)
-        defer { recordLoading.remove(item) }
+        defer { if recordLoading[item] == request { recordLoading[item] = nil } }
         do {
             let records = try await repository.records(todo, item: item)
-            guard generation == sessionGeneration, expandedRecords.contains(item) else { return }
+            guard generation == sessionGeneration, recordLoading[item] == request else { return }
             recordHistory[item] = records
         } catch {
-            guard generation == sessionGeneration, expandedRecords.contains(item) else { return }
+            guard generation == sessionGeneration, recordLoading[item] == request else { return }
             if let failure = error as? ServiceError, failure.status == 401 { handle(error); return }
             recordFailures.insert(item)
         }
@@ -503,18 +519,39 @@ final class TodoListModel {
 
     /// 轮询后同步已展开事项的历史：条数相对上次请求变了才重新拉取，事项不在了就连同展开状态一起清理。
     /// 拉取在后台进行，不拖慢 2 秒一次的轮询。
-    private func syncRecordHistory() {
+    private func syncRecordHistory(previous: [Todo]) {
+        // A cached array must not hide the snapshot's latest action while reloading.
+        let old = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0) })
+        for todo in todos {
+            let prior = old[todo.id]
+            let namesChanged = prior?.members != todo.members
+            let before = Dictionary(uniqueKeysWithValues: (prior?.items ?? []).map { ($0.id, $0) })
+            for item in todo.items where recordAttempted[item.id] != nil {
+                if namesChanged || before[item.id]?.lastRecord != item.lastRecord ||
+                    recordAttempted[item.id] != item.recordCount {
+                    recordHistory[item.id] = nil
+                    recordAttempted[item.id] = nil
+                    recordFailures.remove(item.id)
+                    recordLoading[item.id] = nil
+                }
+            }
+        }
         var owners: [String: (todo: String, count: Int)] = [:]
         for todo in todos {
             for item in todo.items { owners[item.id] = (todo.id, item.recordCount) }
         }
         expandedRecords.formIntersection(owners.keys)
+        recordLoading = recordLoading.filter { owners[$0.key] != nil }
         recordHistory = recordHistory.filter { owners[$0.key] != nil }
         recordAttempted = recordAttempted.filter { owners[$0.key] != nil }
         recordFailures.formIntersection(owners.keys)
         for id in expandedRecords.sorted() {
             guard let owner = owners[id], recordAttempted[id] != owner.count else { continue }
-            Task { await loadRecords(owner.todo, id, count: owner.count) }
+            Task {
+                guard let current = self.todo(owner.todo)?.items.first(where: { $0.id == id }),
+                      recordAttempted[id] != current.recordCount else { return }
+                await loadRecords(owner.todo, id, count: current.recordCount)
+            }
         }
     }
 

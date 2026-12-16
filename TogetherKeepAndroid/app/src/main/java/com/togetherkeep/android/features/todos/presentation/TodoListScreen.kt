@@ -60,6 +60,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,6 +76,11 @@ import com.togetherkeep.android.features.todos.domain.InviteStatus
 import com.togetherkeep.android.features.todos.domain.TodoItem
 import kotlinx.coroutines.delay
 import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import com.togetherkeep.android.features.todos.domain.Member
 
 private val light = lightColorScheme(
     primary = Color(0xff765014), primaryContainer = Color(0xfff6ead0), onPrimaryContainer = Color(0xff765014),
@@ -419,7 +427,7 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo, onRequest: (BoardActi
                 }
                 CreatorLine(model, todo)
                 if (todo.blocked) {
-                    Text(todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
+                    Text("🔒 " + todo.lock!!.name + "正在编辑 · 只读", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("${todo.completed}/${todo.items.size}", Modifier.align(Alignment.End),
@@ -436,12 +444,18 @@ private fun TodoCard(model: TodoListViewModel, todo: Todo, onRequest: (BoardActi
                     key(item.id) {
                         // The row itself carries no pointer input, so its 44dp checkbox may
                         // overflow the 34dp row and the lower row wins the overlapping strip.
-                        Row(Modifier.fillMaxWidth().height(34.dp)
+                        Row(Modifier.fillMaxWidth().height(if (item.lastRecord == null) 34.dp else 44.dp)
                             .animateBounds(this@LookaheadScope,
                                 boundsTransform = BoundsTransform { _, _ -> tween(200, easing = FastOutSlowInEasing) }),
                             verticalAlignment = Alignment.CenterVertically) {
                             ItemCheck(model, todo, item, press)
-                            ItemLabel(item, 15, lines = 1, Modifier.weight(1f))
+                            Column(Modifier.weight(1f)) {
+                                ItemLabel(item, 15, lines = 1, Modifier.fillMaxWidth())
+                                item.lastRecord?.let {
+                                    Text(it.actorName + " " + it.actionLabel, fontSize = 12.sp, lineHeight = 15.sp,
+                                        color = if (it.action == "check") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                 }
@@ -547,7 +561,7 @@ private fun ListRow(model: TodoListViewModel, todo: Todo, onRequest: (BoardActio
 
 @Composable
 private fun LockNote(todo: Todo) {
-    todo.lock?.let { Note(if (it.mine) "你正在编辑 · 保存或取消后解锁" else it.name + "正在编辑 · 此 Todo 暂时只读") }
+    todo.lock?.let { Note(if (it.mine) "你正在编辑 · 保存或取消后解锁" else "🔒 " + it.name + "正在编辑 · 此 Todo 暂时只读") }
 }
 
 @Composable
@@ -602,7 +616,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
                     SwipeDelete(model.canDelete(item.creatorId) && !todo.blocked && !model.busy && !model.offline,
                         { deletingItem = item.id }) {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
-                            ItemCheck(model, todo, item, hit = 38.dp, visual = 22.dp)
+                            ItemCheck(model, todo, item, hit = 44.dp, visual = 22.dp)
                             Column(Modifier.weight(1f).heightIn(min = 38.dp).clickable(enabled = !model.busy) { model.open(item) }
                                 .padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 ItemLabel(item, 15, lines = 1, Modifier.fillMaxWidth(), FontWeight.Medium)
@@ -614,6 +628,7 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
                             Text("›", Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    ItemHistory(model, item)
                     HorizontalDivider()
                 }
             }
@@ -641,6 +656,53 @@ private fun Detail(model: TodoListViewModel, todo: Todo) {
     }
 }
 
+internal fun recordTime(at: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): String {
+    val local = Instant.ofEpochMilli(at).atZone(zone)
+    val pattern = when {
+        local.toLocalDate() == today -> "'今天' HH:mm"
+        local.year == today.year -> "MM-dd HH:mm"
+        else -> "yyyy-MM-dd HH:mm"
+    }
+    return local.format(DateTimeFormatter.ofPattern(pattern))
+}
+
+@Composable
+private fun ItemHistory(model: TodoListViewModel, item: TodoItem) {
+    val latest = item.lastRecord ?: return
+    val history = model.histories[item.id]
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 4.dp)
+        .drawBehind { drawRect(colors.outlineVariant, size = Size(1.5.dp.toPx(), size.height)) }
+        .padding(start = 9.dp)) {
+        val rows = history?.rows.orEmpty().ifEmpty { listOf(latest) }
+        rows.forEach { record ->
+            val actor = record.actorName + if (model.snapshot?.user?.id == record.actorId) "（我）" else ""
+            Row(Modifier.semantics(mergeDescendants = true) {}.heightIn(min = 22.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                MemberAvatar(model, Member(record.actorId, record.actorName), 16.dp)
+                Text(buildAnnotatedString {
+                    append("$actor ")
+                    withStyle(SpanStyle(color = if (record.action == "check") colors.secondary else colors.onSurfaceVariant)) {
+                        append(record.actionLabel)
+                    }
+                    append(" · " + recordTime(record.at))
+                }, fontSize = 12.sp, color = colors.onSurfaceVariant)
+            }
+        }
+        if (item.recordCount > 1) {
+            TextButton({ model.toggleHistory(item) }, enabled = history?.loading != true,
+                modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(when {
+                    history == null -> "还有 " + (item.recordCount - 1) + " 条 · 展开"
+                    history.loading -> "加载中…"
+                    history.failed -> "加载失败 · 重试"
+                    else -> "收起"
+                })
+            }
+        }
+    }
+}
+
 @Composable
 private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
     val owner = model.snapshot?.user?.id == todo.ownerId
@@ -648,6 +710,35 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
     val context = LocalContext.current
     val full = todo.members.size >= 50
     var username by rememberSaveable(todo.id) { mutableStateOf("") }
+    var picking by rememberSaveable(todo.id) { mutableStateOf(false) }
+    if (picking && owner) {
+        var search by rememberSaveable { mutableStateOf("") }
+        BackHandler { if (!model.busy) picking = false }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("选择协作人", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            TextButton({ picking = false }, enabled = !model.busy) { Text("完成") }
+        }
+        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("按名字搜索") }, singleLine = true)
+        val matches = model.recentCollaborators?.filter { person ->
+            todo.members.none { it.id == person.id } && person.displayName.contains(search.trim(), ignoreCase = true)
+        }
+        when {
+            matches == null && model.busy -> LinearProgressIndicator()
+            matches == null -> TextButton(model::loadRecentCollaborators) { Text("重新加载") }
+            matches.isEmpty() -> Text("暂无匹配的协作人")
+            else -> LazyColumn {
+                items(matches, key = { it.id }) { person ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MemberAvatar(model, person, 28.dp)
+                        Text(person.displayName, Modifier.weight(1f).padding(start = 8.dp))
+                        TextButton({ model.sendInvite(person.id) { picking = false } },
+                            enabled = !model.busy && !full) { Text("邀请") }
+                    }
+                }
+            }
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("协作成员", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         TextButton(close) { Text("完成") }
@@ -676,6 +767,9 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                     singleLine = true, enabled = !model.busy && !full)
                 TextButton({ model.sendInvite(username, byUsername = true) { username = "" } },
                     enabled = !model.busy && !full && username.isNotBlank()) { Text("发送邀请") }
+                TextButton({ picking = true; model.loadRecentCollaborators() }, enabled = !model.busy && !full) {
+                    Text("选择协作人")
+                }
             }
             InviteStatus.entries.forEach { status ->
                 val invites = todo.invites.filter { it.status == status }
@@ -690,9 +784,10 @@ private fun Members(model: TodoListViewModel, todo: Todo, close: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MemberAvatar(model, invite.invitee, 24.dp)
                         Text(invite.invitee.displayName, Modifier.weight(1f).padding(start = 8.dp))
-                        if (status == InviteStatus.PENDING) {
+                        if (status != InviteStatus.DECLINED) {
                             TextButton({ model.withdrawInvite(invite.id) }, enabled = !model.busy) { Text("撤回邀请") }
-                        } else if (owner) {
+                        }
+                        if (owner && status != InviteStatus.PENDING) {
                             TextButton({ model.sendInvite(invite.invitee.id) }, enabled = !model.busy && !full) { Text("再次邀请") }
                         }
                     }
