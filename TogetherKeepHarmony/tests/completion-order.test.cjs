@@ -67,6 +67,18 @@ function setup(todos, incoming = []) {
   return { model: new TodoListModel(repo), server, posts, writes, repo }
 }
 
+test('leaving the QR camera returns to manual entry without submitting an invitation', () => {
+  const { model, posts } = setup([])
+  model.navigate('join')
+  model.navigate('scan')
+  assert.equal(model.back(), true)
+  assert.equal(model.page, 'join')
+  model.navigate('scan')
+  model.foreground(false)
+  assert.equal(model.page, 'join')
+  assert.deepEqual(posts, [])
+})
+
 test('checking reorders immediately and rolls back even when the refresh fails', async () => {
   const { model, repo } = setup([todo('list', [item('first', false), item('second', false)])])
   let reject

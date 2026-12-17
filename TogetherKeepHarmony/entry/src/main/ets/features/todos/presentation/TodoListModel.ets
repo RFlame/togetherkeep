@@ -354,6 +354,7 @@ export class TodoListModel {
       this.timer = setInterval(() => this.tick(), 2000)
       this.tick()
     } else {
+      if (this.page === 'scan') this.navigate('join')
       this.clearMemberProfile()
     }
   }
@@ -885,6 +886,7 @@ export class TodoListModel {
     if (this.busy) return true
     if (this.page === 'choose-people') { this.invitees = this.originalInvitees; this.navigate('create'); return true }
     if (this.page === 'member-pick') { this.navigate('members'); return true }
+    if (this.page === 'scan') { this.navigate('join'); return true }
     if (this.page === 'account') { this.navigate('board'); return true }
     if (this.page === 'profile') { this.cancelProfile(); return true }
     if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }

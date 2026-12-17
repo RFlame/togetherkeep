@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@kit.ArkUI'
 import { Todo, User } from '../domain/TodoRepository'
 import { TodoListModel } from './TodoListModel'
 
@@ -80,25 +81,18 @@ export struct CreatorLine {
   }
 
   build() {
-    Row() {
-      if (this.model.ownerMember(this.todo)) {
-        Row() {
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(4), cross: LengthMetrics.vp(3) } }) {
+      Row({ space: 3 }) {
+        Text('由').fontSize(11).fontColor($r('app.color.secondary_ink'))
+        if (this.model.ownerMember(this.todo)) {
           MemberAvatar({ user: this.model.ownerMember(this.todo)!, model: this.model, diameter: 15 })
-        }.margin({ right: 3 }).flexShrink(0)
-      }
-      Text('由 ').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
-      // The name is the only part allowed to shrink: a long name must never
-      // push the creation date out of a narrow column.
-      Text(this.model.creatorName(this.todo)).fontSize(11).fontWeight(600)
-        .fontColor($r('app.color.secondary_ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .flexShrink(1).constraintSize({ minWidth: 0 })
-      if (this.date) {
-        Text(' 在 ').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
-        Text(this.date).fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
-      }
-      Text(' 创建').fontSize(11).fontColor($r('app.color.secondary_ink')).flexShrink(0)
-    }
-    .width('100%')
+        }
+        Text(this.model.creatorName(this.todo)).fontSize(11).fontWeight(600)
+          .fontColor($r('app.color.secondary_ink')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .flexShrink(1)
+      }.constraintSize({ maxWidth: '100%' })
+      Text(this.date ? '在 ' + this.date + ' 创建' : '创建').fontSize(11).fontColor($r('app.color.secondary_ink'))
+    }.width('100%')
     .accessibilityGroup(true).accessibilityText(this.spoken())
   }
 }

@@ -1,6 +1,8 @@
 package com.togetherkeep.android.features.todos.presentation
 
 import android.os.SystemClock
+import androidx.compose.ui.res.painterResource
+import com.togetherkeep.android.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -98,17 +101,17 @@ internal fun CreatorLine(model: TodoListViewModel, todo: Todo) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics {
         contentDescription = if (created == null) "由 $name 创建" else "由 $name 在 $created 创建"
     }) {
+        Text("由", Modifier.padding(end = 3.dp), style = style, color = color)
         if (owner != null) {
             MemberAvatar(model, owner, 15.dp)
             Spacer(Modifier.width(3.dp))
         }
-        Text("由 ", style = style, color = color, maxLines = 1, softWrap = false)
         // The name is the only part allowed to shrink: a long name must never
         // push the creation date out of a narrow column.
         Text(name, style = style, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (created != null) {
-            Text(" 在 ", style = style, color = color, maxLines = 1, softWrap = false)
+            Text("在", Modifier.padding(horizontal = 3.dp), style = style, color = color, maxLines = 1, softWrap = false)
             Text(created, style = style, color = color, maxLines = 1, softWrap = false)
         }
         Text(" 创建", style = style, color = color, maxLines = 1, softWrap = false)
@@ -282,21 +285,24 @@ internal fun BoardActionPanel(
 ) {
     if (request == null) return
     val todo = model.todoById(request.todoId)
-    ModalBottomSheet(onDismissRequest = dismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text(todo?.title.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            HorizontalDivider()
+    ModalBottomSheet(onDismissRequest = dismiss, dragHandle = null, containerColor = Color.Transparent,
+        scrimColor = Color(0x4214120E)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
+            .shadow(14.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
+            Text(todo?.title.orEmpty() + " · 更多操作", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (todo != null) {
-                PanelAction("协作") { dismiss(); model.show(request.todoId, members = true) }
+                PanelAction("协作", R.drawable.ic_members) { dismiss(); model.show(request.todoId, members = true) }
                 PanelAction(
                     if (todo.archivedByMe) "取消归档" else "归档",
+                    R.drawable.ic_archive,
                     // The 「归档」 filter segment and this action must not share a label.
                     spoken = if (todo.archivedByMe) "取消归档这张清单" else "归档这张清单",
                     enabled = !model.busy
                 ) { dismiss(); model.archiveById(request.todoId) }
                 if (model.canDelete(todo.ownerId) && todo.titleVersion != null) {
-                    PanelAction("删除", danger = true,
+                    PanelAction("删除", R.drawable.ic_trash, danger = true,
                         enabled = !todo.blocked && !model.busy && !model.offline) { delete(request.todoId) }
                 }
             }
@@ -306,10 +312,25 @@ internal fun BoardActionPanel(
 }
 
 @Composable
-private fun PanelAction(label: String, spoken: String = label, danger: Boolean = false, enabled: Boolean = true, action: () -> Unit) {
-    TextButton(action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .semantics { contentDescription = spoken }) {
-        Text(label, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
+private fun PanelAction(label: String, icon: Int? = null, spoken: String = label, danger: Boolean = false,
+                        enabled: Boolean = true, action: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    HorizontalDivider(color = colors.outlineVariant)
+    Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).clickable(enabled, role = Role.Button, onClick = action)
+        .semantics { contentDescription = spoken }.padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (icon == null) Arrangement.Center else Arrangement.spacedBy(10.dp)) {
+        val tint = when {
+            !enabled -> colors.onSurfaceVariant
+            danger -> colors.error
+            else -> colors.onSurface
+        }
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(17.dp), if (danger) tint else colors.onSurfaceVariant)
+        Text(label, color = tint, fontSize = 15.sp, fontWeight = if (icon == null) FontWeight.Bold else FontWeight.Normal)
+        if (danger) {
+            Spacer(Modifier.weight(1f))
+            Text("仅创建者", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
     }
 }
 

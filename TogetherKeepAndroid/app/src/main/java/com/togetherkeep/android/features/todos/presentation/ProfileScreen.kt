@@ -8,6 +8,9 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,28 +48,35 @@ internal fun ProfileScreen(model: TodoListViewModel) {
 @Composable
 internal fun MemberProfileScreen(model: TodoListViewModel) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("协作者资料", style = MaterialTheme.typography.headlineMedium)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(model::backFromMemberProfile, Modifier.align(Alignment.CenterStart), enabled = !model.busy) { Text("返回") }
+            Text("成员资料", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
         val profile = model.memberProfile
-        if (profile != null) ProfileSummary(profile)
-        else if (model.busy) Text("正在读取资料…")
-        else Text("资料暂不可查看")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(model::reloadMemberProfile, enabled = !model.busy) { Text("刷新资料") }
-            TextButton(model::backFromMemberProfile, enabled = !model.busy) { Text("返回清单") }
+        if (profile != null) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.clip(CircleShape).clickable(enabled = !model.busy, onClickLabel = "刷新资料",
+                    onClick = model::reloadMemberProfile)) {
+                    ProfileAvatar(profile, compact = true)
+                }
+            }
+            ProfileSummary(profile)
+        } else if (model.busy) Text("正在读取资料…")
+        else {
+            Text("资料暂不可查看")
+            TextButton(model::reloadMemberProfile) { Text("刷新资料") }
         }
     }
 }
 
 @Composable
 private fun ProfileSummary(profile: Profile) {
-    ProfileAvatar(profile)
-    Text("姓名", style = MaterialTheme.typography.labelLarge)
-    Text(profile.name)
-    Text("性别", style = MaterialTheme.typography.labelLarge)
-    Text(genders[profile.gender] ?: "未设置")
+    HorizontalDivider()
+    Text("昵称：" + profile.name)
+    Text("性别：" + (profile.gender?.let { genders[it] } ?: "未填写"))
 }
 
 @Composable
@@ -128,7 +138,8 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
 }
 
 @Composable
-private fun ProfileAvatar(profile: Profile) {
+private fun ProfileAvatar(profile: Profile, compact: Boolean = false) {
+    val diameter = if (compact) 72.dp else 96.dp
     val bitmap by produceState<Bitmap?>(null, profile.avatar) {
         value = null
         value = withContext(Dispatchers.Default) {
@@ -139,13 +150,13 @@ private fun ProfileAvatar(profile: Profile) {
     if (image != null) {
         Image(
             image.asImageBitmap(), contentDescription = "头像",
-            modifier = Modifier.size(96.dp).clip(CircleShape), contentScale = ContentScale.Crop
+            modifier = Modifier.size(diameter).clip(CircleShape), contentScale = ContentScale.Crop
         )
     } else {
-        Surface(Modifier.size(96.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+        Surface(Modifier.size(diameter), shape = CircleShape, color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primaryContainer) {
             Box(contentAlignment = Alignment.Center) {
                 Text(profile.name.take(1), Modifier.semantics { contentDescription = "默认头像" },
-                    style = MaterialTheme.typography.headlineMedium)
+                    style = if (compact) MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.surface) else MaterialTheme.typography.headlineMedium)
             }
         }
     }

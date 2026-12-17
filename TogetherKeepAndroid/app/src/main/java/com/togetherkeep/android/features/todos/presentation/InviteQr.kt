@@ -1,12 +1,25 @@
 package com.togetherkeep.android.features.todos.presentation
 
 import android.Manifest
+import android.widget.Button
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.togetherkeep.android.R
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.journeyapps.barcodescanner.CaptureActivity
+import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -30,6 +44,26 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+
+class InviteCaptureActivity : CaptureActivity() {
+    override fun initializeContent(): DecoratedBarcodeView {
+        setContentView(R.layout.invite_scanner)
+        findViewById<Button>(R.id.manual_input).setOnClickListener { finish() }
+        findViewById<Button>(R.id.cancel_scan).setOnClickListener { finish() }
+        val scanner = findViewById<DecoratedBarcodeView>(R.id.invite_camera)
+        findViewById<View>(R.id.scan_window).clipToOutline = true
+        scanner.statusView?.visibility = View.GONE
+        scanner.viewFinder.visibility = View.GONE
+        val container = findViewById<View>(R.id.scan_container)
+        val gap = container.paddingLeft
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(gap + safe.left, gap + safe.top, gap + safe.right, gap + safe.bottom)
+            insets
+        }
+        return scanner
+    }
+}
 
 internal object InviteQr {
     private const val prefix = "togetherkeep://invite/"
@@ -80,7 +114,7 @@ internal fun InviteScanButton(onCode: (String) -> Unit) {
     }
     val scan = {
         scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("将相互记邀请二维码放入取景框").setBeepEnabled(false))
+            .setCaptureActivity(InviteCaptureActivity::class.java).setBeepEnabled(false))
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scan() else feedback = "未获得相机权限，可手动输入邀请码。"
@@ -92,6 +126,11 @@ internal fun InviteScanButton(onCode: (String) -> Unit) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> scan()
             else -> permission.launch(Manifest.permission.CAMERA)
         }
-    }) { Text("扫描邀请二维码") }
+    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Icon(painterResource(R.drawable.ic_camera), null, Modifier.padding(end = 5.dp).size(16.dp))
+        Text("扫描邀请二维码", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
     if (feedback.isNotEmpty()) Text(feedback, style = MaterialTheme.typography.bodySmall)
 }

@@ -10,6 +10,8 @@
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:exported="false" android:screenOrientation="unspecified"
             tools:replace="android:screenOrientation" />
+        <activity android:name=".features.todos.presentation.InviteCaptureActivity"
+            android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <activity android:name=".app.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
