@@ -1,5 +1,7 @@
 # TogetherKeep 共享契约
 
+> 关系协作首版的 [V2 接口提案](relationship-v2.md)待实现。新旧协议的启用顺序见[统一切换方案](../docs/RELATIONSHIP_TECH_PLAN.md#release)，开发和联调见[任务表](../docs/RELATIONSHIP_TASKS.md)。
+
 [服务接口说明](../service/README.md#数据和请求)记录现有 HTTP API。[v1.0 共享后端契约](collab-invite-archive-v1.md)定义定向邀请、归档、最近协作人和头像；[事项操作记录契约](check-records-v1.md)定义事项快照新增的 `lastRecord`、`recordCount` 与 `GET /todos/{id}/records`。跨端样例覆盖三端登录后同步清单的 `GET /state` 成功响应。
 
 - [当前响应样例](state/example.json)包含一个用户、一个 Todo 和一条多行事项，事项带一条操作记录。ID 是不透明字符串。示例状态未持有编辑锁，`lock` 为 `null`。

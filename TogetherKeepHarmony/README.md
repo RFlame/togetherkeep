@@ -1,6 +1,6 @@
 # TogetherKeep · HarmonyOS
 
-原生 ArkTS / ArkUI V2 客户端，包名为 `com.togetherkeep.harmony`，使用 Stage 模型。编译配置为 HarmonyOS SDK 26.0.1，兼容 API 14 及以上。
+原生 ArkTS / ArkUI V2 客户端，包名为 `com.togetherkeep.hm`，使用 Stage 模型。编译配置为 HarmonyOS SDK 26.0.1，兼容 API 14 及以上。
 
 ## 运行
 

@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.togetherkeep.harmony",
+    "bundleName": "com.togetherkeep.hm",
     "vendor": "TogetherKeepHarmony",
     "versionCode": 1000000,
     "versionName": "1.0.0",

@@ -2,6 +2,8 @@
 
 Android、iOS 与 HarmonyOS 各自使用原生界面。三端通过同一 HTTP API 访问账号、成员关系、清单、事项与锁。协作服务使用 Python 标准库和 SQLite；内测分发另使用 boto3 连接私有 S3 兼容对象存储。产品规则见 [PRD](PRD.md)，数据契约、启动与联调说明见[协作服务](../service/README.md)。
 
+> 关系协作首版的目标架构见[技术方案](RELATIONSHIP_TECH_PLAN.md)、[V2 接口提案](../contracts/relationship-v2.md)和[开发任务](RELATIONSHIP_TASKS.md)。下文描述当前实现。
+
 ## 工程边界
 
 | 工程 | 入口 | 责任 |

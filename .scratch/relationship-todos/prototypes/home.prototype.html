@@ -1,0 +1,421 @@
+<!doctype html>
+<!-- 相互记 · 一次性交互原型。?variant=A / B / C 在同一面板比较三种新建入口。所有修改仅在当前页面内存中。 -->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>相互记 · 首页与共享范围原型</title>
+<style>
+:root{--ink:#26231d;--muted:#6e685c;--page:#f3f0e9;--paper:#fffdf8;--card:#fffefa;--line:#e9e3d7;--gold:#765014;--soft:#f6ead0;--cream:#f6f2e9;--green:#40604b;--mint:#e6efe6;--red:#a03a2b;--cta:#eed397;--violet:#584f79;--lav:#efeaf6;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body,h1,h2,h3,p,ul{margin:0}body{background:radial-gradient(ellipse at center,#ede4d2 0%,transparent 62%),var(--page);min-height:100dvh}button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}button{background:none;border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0;text-align:left;transition:background .12s}button:active{opacity:.72}button:disabled{opacity:.4;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #b0853a;outline-offset:1px}button svg{flex-shrink:0}svg{display:inline-block;flex:none;vertical-align:middle}strong,b{font-weight:650}h1{font-size:27px;line-height:1.28;letter-spacing:-.8px}h2{font-size:19px}h3{font-size:15px}small,.muted{color:var(--muted);font-size:12px}p{overflow-wrap:anywhere}input,textarea{background:transparent;min-width:0;border:0;outline:none;border-radius:8px;padding:10px 6px;width:100%}textarea{resize:vertical;line-height:1.9}
+.row,.spread,.hdr,.brand,.pill,.bar,.top,.btm,.hint{display:flex;align-items:center;gap:9px}.spread,.top,.bar,.btm,.hdr{justify-content:space-between}.grow{flex:1;min-width:0}.stack{display:flex;flex-direction:column;gap:10px}.wrap{flex-wrap:wrap}.min{min-width:0}.left{text-align:left}.full{width:100%}.ellipsis{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.exact{white-space:pre-wrap;overflow-wrap:anywhere}
+.top{height:65px;margin:auto;padding:0 4.6%;font-size:13px;border-bottom:1px solid #30261814}.brand{gap:12px;font-size:18px;font-weight:760}.brand>svg{background:#f1d496;border-radius:11px;width:36px;height:36px}.brand span{font-size:13px;color:var(--muted);font-weight:500;border-left:1px solid #cfc9b9;padding-left:13px}.demo{font-size:12px;color:var(--muted);gap:7px;margin-right:18px}.dot{background:currentColor;width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}.reset{min-height:36px;border-radius:18px;padding:0 12px;gap:6px}.reset:hover{background:#0001}
+main{max-width:1190px;min-height:calc(100dvh - 65px);margin:0 auto;display:grid;grid-template-columns:minmax(230px,1fr) minmax(365px,414px) minmax(258px,1fr);gap:clamp(26px,4.5vw,78px);align-items:center;padding:20px 30px 84px}
+aside{max-height:calc(100dvh - 177px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c6bda9 transparent}aside.leftside{justify-self:end;width:min(100%,275px)}aside.rightside{width:min(100%,286px)}
+.eyebrow{font-size:11px;letter-spacing:2px;color:var(--gold);font-weight:750;margin-bottom:10px}.title{font-size:clamp(25px,2.4vw,33px);font-weight:750;letter-spacing:-1px;line-height:1.35}.intro{font-size:14px;color:var(--muted);margin:11px 0 25px;line-height:1.8}
+.vopt{width:100%;padding:15px 12px;gap:12px;border-radius:16px;text-align:left;justify-content:flex-start;border:1px solid transparent;margin-bottom:5px}.vopt[aria-pressed=true]{background:var(--paper);border-color:#d5c6a9;box-shadow:0 4px 12px #48360508}.vopt:hover,.scene:hover{background:#fff9}.vopt strong{font-size:15px}.vopt small{display:block;margin-top:3px}.letter{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#e6e1d6;color:var(--muted);font-size:15px;font-weight:700;flex:none}.vopt[aria-pressed=true] .letter{color:#382805;background:var(--cta)}.vopt svg{margin-left:auto}
+.lens{border-top:1px solid #d7d0c2;padding:16px 0;margin-top:17px;font-size:13px;color:var(--muted);line-height:1.8}.lens h3{margin:0 0 6px;color:var(--ink);font-size:13px}.scene{background:var(--paper);border:1px solid #ded6c6;color:var(--ink);font-weight:650;font-size:14px;min-height:44px;width:100%;padding:0 10px;border-radius:12px}.task{font-size:16px;line-height:1.75;margin:15px 0}.next{font-size:13px;font-weight:650;min-height:38px;color:var(--gold);padding-right:4px}.sceneNav{display:flex;gap:5px;margin-top:2px}.sceneNav button{flex:1;min-height:22px}.sceneNav button:after{content:'';background:#d7cfc0;width:100%;height:4px;border-radius:4px}.sceneNav button[aria-pressed=true]:after{background:var(--gold)}
+.phone{width:100%;height:clamp(540px,calc(100dvh - 170px),852px);position:relative;display:flex;flex-direction:column;min-height:0;isolation:isolate;border:7px solid #292824;border-radius:44px;box-shadow:inset 0 0 0 1px #fff,0 0 0 2px #c1bcaf,0 24px 52px -22px #3d301c73,0 6px 12px #47350011;background:var(--paper);overflow:hidden}
+.status{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 24px 0;font:700 13px Arial}.status>i{position:absolute;width:25%;background:#22221f;top:8px;left:37.5%;height:21px;border-radius:22px}.signal{gap:5px}#app{flex:auto;min-height:0;display:flex;flex-direction:column;position:relative}.bar{padding:5px 15px 6px 12px;min-height:55px;flex:none}.bar h2{flex:1;font-size:18px}.bar .text{font-size:14px}.body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 15px 22px;scrollbar-width:thin;scrollbar-color:#d8d1c3 transparent}.phone button{min-height:44px}.phone .ico{min-width:42px;border-radius:12px}.phone .ico:hover,.phone .text:hover,.link:hover{background:var(--cream)}.phone .text,.link{color:var(--gold);font-weight:650;gap:4px}.link{font-size:13px}.face,.tile{display:inline-grid;place-items:center;border-radius:50%;width:32px;height:32px;font-size:15px;color:var(--gold);background:var(--soft);flex:none;font-weight:650}.faces{display:flex;padding-left:5px}.faces i{font-style:normal;width:26px;height:26px;margin-left:-6px;border:2px solid var(--paper);font-size:11px}.tile{width:40px;height:40px;border-radius:13px}.team{color:var(--green);background:var(--mint)}.solo{color:var(--violet);background:var(--lav)}.private{color:var(--muted);background:var(--cream)}.warn{color:var(--gold);background:var(--soft)}.peach{color:#884830;background:#f6e2d9}
+.btm{flex:none;padding:11px 16px 19px;gap:4px;border-top:1px solid var(--line);flex-direction:column;background:var(--paper)}.phone:after{content:'';position:absolute;bottom:6px;left:35%;width:30%;height:4px;border-radius:5px;background:#24231e;z-index:3;pointer-events:none}.primary,.secondary,.danger,.minor{min-height:46px;width:100%;border-radius:13px;background:var(--cta);font-size:15px;font-weight:660;color:#33240a;padding:9px 13px;line-height:1.5;overflow-wrap:anywhere;text-align:center}.secondary{background:var(--cream);color:var(--ink)}.minor{border:1px solid #d9cdb4;color:var(--gold);background:#fff7;width:auto;font-size:13px;min-height:36px}.danger{background:#f9e7e4;color:var(--red)}.primary:hover{background:#e9c375}.minor:hover,.secondary:hover{background:#efe5ce}.btm .summary{font-size:13px;padding:0 0 6px;line-height:1.5;text-align:center}
+.group{margin:16px 0 7px;font-size:12px;color:var(--muted);font-weight:650;letter-spacing:.35px}.hero{padding:1px 1px 7px}.hero small{margin-top:5px;display:block;font-size:13px}.block{border:1px solid var(--line);background:var(--card);border-radius:16px;margin:7px 0 12px;overflow:hidden}.opt{display:flex;justify-content:flex-start;width:100%;padding:12px 11px;gap:11px;font-size:14px;min-width:0;line-height:1.4}.opt b{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}.opt small{display:block;margin-top:3px;overflow-wrap:anywhere}.opt+.opt,.opt+.split,.split+.split,.split+.opt{border-top:1px solid var(--line)}.opt:hover{background:var(--cream)}.opt.chosen{background:#faf1dd}.opt .extra{font-size:11px;color:var(--gold)}.split{display:flex;align-items:center}.split .opt{flex:1}.split>.ico{color:var(--gold);margin:0 6px 0 0}.bubble{display:inline-flex;font-size:11px;font-weight:650;line-height:1.4;padding:3px 7px;border-radius:7px;align-items:center;gap:4px;max-width:100%;overflow-wrap:anywhere}.hot{color:var(--green);font-size:11px;font-weight:680;flex:none}.hot .dot{margin-right:4px}
+.filters{display:flex;gap:4px;overflow:auto;scrollbar-width:none;padding:0 0 7px;align-items:center}.filters button{flex:none;padding:0 10px;font-size:14px;color:var(--muted);font-weight:580;position:relative;min-height:42px;border-radius:12px}.filters button.on{background:var(--soft);color:var(--gold);font-weight:700}.filters.flat{border-bottom:1px solid var(--line);gap:10px;padding:0;margin-bottom:12px}.filters.flat button{padding:0 5px;border-radius:0;background:none;font-size:14px}.filters.flat .on:after{content:'';position:absolute;height:3px;border-radius:2px;inset:auto 5px 0;background:var(--gold)}.filters .ico{margin-left:auto;color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}.card{border:1px solid var(--line);border-radius:15px;padding:10px 10px 5px;min-width:0;background:var(--card)}.card.mine{border-color:#cfb887}.card .head{width:100%;display:block;text-align:left;padding:0}.card h3{margin:7px 0 2px;font-size:16px;overflow-wrap:anywhere}.card .meta{font-size:11px;display:block;color:var(--muted)}.card .progress{margin:8px 0 3px;border-bottom:1px solid var(--line);padding-bottom:5px;font-size:11px;color:var(--muted)}.card .progress em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:700}.preview{font-size:13px;display:flex;align-items:center;min-width:0;gap:4px}.preview button:first-child{width:31px;margin-left:-6px;flex:none}.preview button:last-child,.todoText{display:block;min-width:0;flex:1;overflow-wrap:anywhere;text-align:left}.tick{width:18px;height:18px;border-radius:50%;border:1.5px solid #b3a991;display:grid;place-items:center}.tick.done{color:white;background:var(--green);border:0}.doneText{color:var(--muted);text-decoration:line-through}.rec{color:var(--green);display:block;font-size:11px;margin-top:1px}
+.listrow{width:100%;padding:11px 1px;gap:9px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:flex-start}.listrow .tile{width:36px;height:36px}.listrow small{display:block;margin-top:3px}.listrow:hover{background:var(--cream)}.listrow strong{font-size:15px}.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.band{display:flex;align-items:center;gap:6px;padding:0 0 0 1px}.band .opt{padding:9px 0;gap:8px;flex:1}.band>.ico{color:var(--gold)}.band .tile{width:34px;height:34px;border-radius:11px}.band .opt b{font-size:16px}.band .opt small{font-size:11px}.section{padding:5px 0 9px;border-bottom:1px solid var(--line)}.section .listrow{padding:9px 10px 9px 13px;border:0;border-radius:12px;background:var(--cream);margin:3px 0 6px}.section .listrow:hover{background:#eee7d8}.section .listrow small{font-size:12px}
+.notice{border-radius:13px;padding:12px;font-size:13px;line-height:1.65;margin:9px 0;overflow-wrap:anywhere}.notice strong{display:block;font-size:14px;margin-bottom:3px}.hint{font-size:13px;line-height:1.55;color:var(--muted);margin:7px 0 12px;align-items:flex-start}.hint svg{margin-top:2px}.blank{padding:32px 13px;text-align:center;color:var(--muted);font-size:14px}.blank .tile{width:56px;height:56px;margin-bottom:12px}.blank strong{color:var(--ink);font-size:18px;display:block;margin-bottom:6px}.blank button{margin-top:17px}.editbox{padding:12px 11px;margin-top:7px}.editbox input{font-size:21px;font-weight:650}.editbox textarea{font-size:16px;min-height:106px}.ruled{height:1px;background:var(--line);margin:4px 0}.item{display:flex;gap:4px;align-items:flex-start;border-bottom:1px solid var(--line);padding:6px 0}.item .ico{margin-left:-8px}.todoText{padding:10px 0}.item small{display:block;font-size:12px;margin-top:4px}.check{width:19px;height:19px;border-radius:50%;border:1.5px solid #c2b49d;flex:none}.check.on{display:grid;place-items:center;background:var(--gold);color:white;border:0}.note{margin-top:8px}.subtle{padding:10px;color:var(--muted);text-align:center;font-size:12px}.code{letter-spacing:1px;font:600 16px monospace}.head .row{gap:4px}.sr{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+#switch{position:fixed;inset:auto 50% 15px auto;transform:translateX(50%);display:flex;align-items:center;background:#292823;color:#fffdf6;padding:4px 7px;border-radius:30px;z-index:5;box-shadow:0 6px 20px #33250b26;max-width:96vw;white-space:nowrap}#switch button{width:42px;height:40px;border-radius:22px}#switch button:hover{background:#464339}#switch b{font-size:13px;letter-spacing:.4px;min-width:157px;text-align:center}#switch b span{color:#f3d593;margin-right:9px}
+@media(max-width:950px){main{grid-template-columns:minmax(352px,400px) minmax(228px,300px);justify-content:center;gap:28px;padding-inline:18px}.leftside{display:none}}
+@media(max-width:680px){body{background:var(--paper)}.top{display:none}main{display:flex;flex-direction:column-reverse;align-items:stretch;gap:0;padding:0 0 58px;min-height:0;height:100dvh;justify-content:flex-end}.rightside{flex:none;padding:4px 11px 6px;border-bottom:1px solid var(--line);background:var(--cream);width:100%!important;max-height:30dvh}.rightside .desk,.rightside .lens,.rightside .sceneNav,.status{display:none}.rightside .scene{min-height:34px;width:calc(100% - 56px);font-size:13px}.rightside .task{margin:5px 2px 0;font-size:12px;line-height:1.5}.rightside .mob{display:inline-flex;min-height:34px;vertical-align:middle;margin-left:8px;font-size:12px;color:var(--gold)}.phone{border:0;border-radius:0;box-shadow:none;flex:auto;height:auto;min-height:0}.phone:after{display:none}.btm{padding-bottom:10px}.bar{min-height:48px;padding-block:1px}#switch{bottom:5px}.body{padding-inline:13px}.filters.flat{gap:4px}}
+@media(min-width:681px){.mob{display:none}}
+@media(max-width:358px){.cards{grid-template-columns:1fr}.filters.flat button{font-size:13px;padding:0 3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.cards{grid-auto-rows:1px;row-gap:0}.cards>.card{height:max-content;overflow-wrap:anywhere}.phone .viewMode{font-size:13px;font-weight:650;padding:0 6px;color:var(--muted)}.body .extra{display:block;overflow-wrap:anywhere;color:var(--gold)}.phone .modeHelp{flex-wrap:wrap;justify-content:space-evenly;gap:5px;margin-top:14px;padding-top:12px;border-top:1px dashed #cec4b2}.phone .modeHelp button{font-size:12px;min-height:36px;padding-inline:10px}.phone .hint{overflow-wrap:anywhere}.bar h2{white-space:pre;overflow:hidden}.btm .summary{overflow-wrap:anywhere;max-width:100%;max-height:14vh;overflow:auto}.opt .grow{overflow-wrap:anywhere}.section .cards .head h3{margin:3px 0}.section .cards{padding-top:2px}.section>.band .opt .grow small{white-space:normal;line-height:1.5}.section>.band .opt{min-width:0}.phone .head .meta{overflow-wrap:anywhere}.groupTitle{margin-top:4px}.phone [data-a="pick"].opt small{font-size:13px;word-break:keep-all;overflow-wrap:anywhere;line-height:1.75}.phone .btm .primary{max-width:100%}.phone .card .progress span{line-height:1.55}.phone .opt .extra{line-height:1.5}.phone .section .listrow small{white-space:normal;overflow-wrap:anywhere}.vopt .grow small{line-height:1.5}.phone .card .progress{gap:2px}.phone .card .progress .spread{align-items:end}.phone .card .progress em{flex:none}.phone .card .progress span{overflow-wrap:anywhere}.bar button.text{white-space:nowrap}.task{font-size:15px}
+</style></head>
+<body><header class="top"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 1024 1024">
+  <rect x="338" y="216" width="420" height="520" rx="60" fill="#765014"/>
+  <rect x="266" y="288" width="420" height="520" rx="60" fill="#26231d"/>
+  <path d="M344 444 L384 484 L452 402" fill="none" stroke="#fffdf8" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="510" y="426" width="120" height="36" rx="18" fill="#fffdf8"/>
+  <rect x="330" y="554" width="300" height="36" rx="18" fill="#fffdf8" fill-opacity="0.62"/>
+  <rect x="330" y="682" width="194" height="36" rx="18" fill="#fffdf8" fill-opacity="0.62"/>
+</svg>相互记 <span>首页交互原型</span></div><div class="row"><div class="demo row"><i class="dot" style="color:var(--green)"></i>本地演示数据 · 不会发出真实邀请</div><button class="reset" data-a="reset">重置场景</button></div></header>
+<main><aside id="variants" class="leftside"></aside><section class="phone" aria-label="手机交互预览">
+<div class="status">9:41<i></i><div class="row signal"><svg viewBox="0 0 56 14" width="60" height="15" fill="currentColor"><path d="M0 12V9h2v3zm4 0V7h2v5zm4 0V5h2v7zm4 0V2h2v10zM18 5Q25 -1 32 5L30 7Q25 3 20 7ZM21 8Q25 5 29 8L27 10Q25 9 23 10ZM23 11Q25 9 27 11L25 13Z"/><rect x="35" y="2" width="18" height="10" rx="3" stroke="currentColor" fill="none"/><rect x="37" y="4" rx="1" width="14" height="6"/><rect x="54" y="5" width="1.5" height="4" rx=".5"/></svg></div></div>
+<div id="app"></div></section><aside class="rightside" id="tasks"></aside></main>
+<nav id="switch" aria-label="原型方案切换"></nav>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const paths={
+ back:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',add:'M12 5v14M5 12h14',check:'M4 12l5 5L20 6',cross:'M6 6l12 12M18 6L6 18',
+ lock:'M7 10V7a5 5 0 0110 0v3M6 10h12a2 2 0 012 2v7a2 2 0 01-2 2H6a2 2 0 01-2-2v-7a2 2 0 012-2M12 14v3',
+ team:'M15 20v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M12.5 7a4 4 0 11-8 0 4 4 0 018 0M16 3a4 4 0 010 8m1 3q5 0 5 6',
+ archive:'M3 4h18v5H3zM5 9v11h14V9m-9 4h4',solo:'M13 7l2-2a4.24 4.24 0 016 6l-4 4a4.24 4.24 0 01-6 0m0 2l-2 2a4.24 4.24 0 01-6-6l4-4a4.24 4.24 0 016 0',
+ list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ info:'M22 12a10 10 0 11-20 0 10 10 0 0120 0M12 11v5m0-9v.2',clock:'M22 12a10 10 0 11-20 0 10 10 0 0120 0M12 6v6l4 2',
+ turn:'M5 8a8 8 0 111 10M5 3v6h6',write:'M16 4l4 4M4 20l5-1L21 7a2 2 0 000-3l-1-1a2 2 0 00-3 0L5 15z',down:'M6 9l6 6 6-6',
+ more:'M5 12h.1m6.9 0h.1m6.9 0h.1',trash:'M4 6h16M9 6V3h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7',
+};
+const I=(key,n=19)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="${key=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+const b=(action,label,cl='',aria='')=>`<button type="button" class="${cl}" data-a="${esc(action)}" ${aria?`aria-label="${esc(aria)}"`:''}>${label}</button>`, ic=(a,i,aria)=>b(a,I(i,21),'ico',aria);
+const chip=(s,cl)=>`<span class="bubble ${cl}">${esc(s)}</span>`,note=(s,cl='warn')=>`<div class="notice ${cl}">${s}</div>`,hint=s=>`<div class="hint">${I('info',16)}<span>${s}</span></div>`,g=s=>`<div class="group">${s}</div>`,block=s=>`<div class="block">${s}</div>`,tile=(i,t)=>`<span class="tile ${t}">${I(i,21)}</span>`;
+const names={A:['先选关系','按关系找清单，选好再写'],B:['先写清单','全部混排，写完再选范围'],C:['按关系分组','组内新建，瀑布流或列表']};
+const cases={
+ team:['从同事切到家人','刚看完「同事」。现在要和阿川记「周末采购」，同事不能看到。试试选错后能否保留标题改选。'],
+ fresh:['第一次使用','你还没有关系。记下「准备纪念日礼物」，只留给自己。'],
+ recent:['别人新建了清单','找出阿川刚建的清单。看看它属于哪段关系，谁能看到，哪些事还没做。'],
+ same:['同名关系 · 有清单','两个「家里」都只剩你和阿川。找出妈妈勾过「取快递」的清单，再在同一段关系建「下周安排」。'],
+ empty:['同名关系 · 都为空','两个「家里」都没有清单，创建时间相同。尝试在编号 7K2 的关系里新建「生活缴费」。'],
+ space:['名字只差一个空格','「家里」和「家里 」只差末尾的空格。请找到最近建过「生活杂事」的那段，在那里新建清单，保存后核对。'],
+ friend:['单张邀请与关系共享','只邀请小林合写「周末露营」，再到「徒步搭子」建「下次活动」。比较两次保存的结果。'],
+ invite:['邀请前后谁能看','打开「露营装备」试试生成邀请码或指定邀请。再模拟对方接受、退出，观察谁能看和分类变化。'],
+ pending:['待建立与邀请过期','在「家人」里先写「家庭开支」。让邀请过期，再重新邀请妈妈并模拟她加入，观察哪些清单会共享。'],
+ solo:['都只有我能看','比较「店里」的清单、单独共享和个人清单。将来邀请小林加入「店里」，哪几张会给他看？'],
+ legacy:['升级后的清单','你刚和阿川建立「夫妻」。找出和师傅一起用的旧「装修」与阿川已归档的「旅行」，再新建关系清单。'],
+ many:['二十人的关系','从「同事」组新建一张清单。首页只显示部分成员，保存前核对包括你在内的 20 位成员。'],
+ change:['编辑时成员变化','你给同事写好了清单。模拟加人、改名或失去访问权，再核对标题和保存范围。'],
+ wrong:['保存后发现选错','「纪念日礼物」误存到了「同事」。打开清单，试着处理原件，再在个人区手动新建。']
+};
+const url=new URL(location.href);
+let variant=Object.hasOwn(names,url.searchParams.get('variant'))?url.searchParams.get('variant'):'C';
+let scene=Object.hasOwn(cases,url.searchParams.get('case'))?url.searchParams.get('case'):'team';
+const keys=Object.keys(cases),titleKey=()=>names[variant][0];
+let rels,lists,view,selected,filter,mode,id,serial,draft,returnView,host,info,actionKind,askFrom,scopeFrom,latest,contacts,choosing,form,backHome,stackScroll,cMode='cards',changed='';
+const rel=k=>rels.find(r=>r.id===k), one=()=>lists.find(l=>l.id===id),mine=k=>k==='p'||k==='s';
+const R=(id,name,people,props={})=>({id,name,people,date:'11月06日 09:30',code:'7K2',...props});
+const L=(id,to,title,who,lines=[],props={})=>({id,to,title,who,items:lines.map(x=>Array.isArray(x)?{text:x[0],done:true,actor:x[1]}:{text:x}),people:[],invite:[],...props});
+function reset(){
+ serial=0;view='home';selected='';mode=variant==='C'?cMode:'cards';changed='';filter='all';info='';latest='';id='';stackScroll=0;draft=null;backHome='home';contacts=['阿川','小林','小周','妈妈'];
+ const co=R('work','同事',['小周','林娜']),home=R('pair','夫妻',['阿川']),fam=R('family','一家三口',['阿川','妈妈']),hike=R('hike','徒步搭子',['小林']);
+ const pr=L('journal','p','纪念日计划','我',['预订餐厅','选一束花']),buy=L('grocery','pair','下周食谱','阿川',['番茄牛腩',['买鸡蛋','阿川']],{fresh:true}),
+ work=L('work1','work','周五例会','小周',['补齐议程',['整理上周数据','我']]),family=L('fam','family','家里要办的事','妈妈',[['取快递','阿川'],'预约洗空调']),
+ camp=L('camp','s','周末露营','我',['帐篷和地垫','移动电源'],{people:['小林']}),old=L('old','p','去年愿望','我',[['海边看日出','我']],{arch:true});
+ rels=[home,fam,co,hike];lists=[buy,pr,work,family,camp,old];
+ if(scene==='team'){rels=[co,home,fam,hike];lists=[buy,work,pr,family,camp,old,L('reno2','pair','装修计划','我',['约量房时间','确定墙面颜色',['挑灯具','我']])];lists.push(L('work2','work','新同事入职','我',['领门卡','准备电脑',['开通邮箱','林娜']]))}
+ if(scene==='fresh'){lists=[];rels=[];contacts=[]}
+ if(['same','empty','space'].includes(scene)){
+  rels=[R('one','家里',['阿川'],{code:'8H4'}),R('two',scene==='space'?'家里 ':'家里',['阿川'],{date:scene==='same'?'12月01日 18:20':'11月06日 09:30'})];
+  lists=scene==='empty'?[]:[L('l1','one','房屋维护','我',['更换滤芯']),L('l2','two','生活杂事','阿川',[['取快递','妈妈'],'浇花'])];contacts=['阿川']
+ }
+ if(scene==='friend'){buy.fresh=false;rels=[hike,home];lists=[L('h1','hike','徒步路线','小林',['核对集合时间']),pr,buy];contacts=['小林','阿川']}
+ if(scene==='invite'){rels=[];lists=[L('kit','p','露营装备','我',['防潮垫','头灯']),L('code','s','已经生成邀请码','我',[],{code:true}),L('sent','s','拼车安排','我',[],{invite:['小林']}),camp,L('left','s','上次露营','我',[],{left:true})];contacts=['小林']}
+ if(scene==='pending'){buy.fresh=false;rels=[R('wait','家人',[],{pending:true,target:'妈妈',inviting:true}),home];lists=[L('early','wait','周末计划','我',['一起做饭']),buy];contacts=['阿川']}
+ if(scene==='solo'){rels=[R('shop','店里',[])];lists=[L('stock','shop','进货','我',['订纸箱']),L('closed','s','店面维修','我',['换灯泡'],{left:true}),pr];contacts=[]}
+ if(scene==='legacy'){rels=[home];lists=[L('reno','s','装修','我',['确认测量时间'],{people:['阿川','师傅']}),L('travel','s','旅行','我',['选酒店'],{people:['阿川']}),L('pre','s','采购','我',['米和面'],{people:['阿川']}),L('jr','p','日记','我',[])];contacts=['阿川','师傅']}
+ if(scene==='many'){buy.fresh=false;co.people=['小周','林娜','陈哲','小林','程乐','李淼','孟凡','许宁','林萍','苏悦','安然','姜明','文心','冯晴','杨楠','张航','宋月','郑阳','沈悦'];lists=[work,buy,pr]}
+ if(scene==='change'){start('work');draft.title='周末采购'}
+ if(scene==='wrong'){buy.fresh=false;rels=[co,home];lists=[L('mist','work','纪念日礼物','我',['确认尺码']),work,buy]}
+ draw();
+}
+function label(k){return k==='p'?'个人':k==='s'?'单独共享':k==='arc'?'归档':rel(k)?.name||'全部清单'}
+function tone(k){return k==='p'?'private':k==='s'?'solo':k==='arc'?'private':rel(k)?.pending?'warn':'team'}
+function symbol(k){return k==='p'?'lock':k==='s'?'solo':k==='arc'?'archive':rel(k)?.pending?'clock':'team'}
+function active(k){return lists.filter(l=>k==='arc'?l.arch:!l.arch&&(k==='all'||l.to===k))}
+function more(k){
+ const r=rel(k); if(!r)return '';
+ const twins=rels.filter(t=>t.name.trim()===r.name.trim());
+ if(twins.length<2)return '';
+ const last=t=>lists.find(l=>l.to===t.id)?.title||'',need=twins.filter(t=>t.date===r.date&&last(t)===last(r)).length>1;
+ return [r.date,last(r)&&`最近「${last(r)}」`,need&&`编号 ${r.code}`].filter(Boolean).join(' · ')
+}
+function audience(k,l){
+ const people=rel(k)?.people||l?.people||[];
+ if(people.length)return ['我',...people].join('、');
+ return k==='p'?'仅自己可见':k==='s'?'目前仅自己可见':rel(k)?.pending?'待建立 · 目前只有我':'仅剩自己'
+}
+function subj(k,l){return k==='p'?'个人':k==='s'?'单独共享':label(k)}
+function previewPeople(k,l){
+ const names=['我',...(rel(k)?.people||l?.people||[])];
+ return names.length>3?names.slice(0,3).join('、')+' · 共 '+names.length+' 人':audience(k,l)
+}
+function allPeople(k,l){
+ const names=['我',...(rel(k)?.people||l?.people||[])];
+ return names.length>3?'共 '+names.length+' 人 · '+names.join('、'):audience(k,l)
+}
+function line(k,l){
+ if(k==='p')return '仅自己可见';
+ if(k==='s'&&!l)return '只邀请对方协作这一张';
+ if(rel(k)?.pending)return '待建立 · 现在仅你可见，首位接受后自动共享';
+ if(rel(k)&&!rel(k).people.length)return '仅剩自己 · 以后加入的人也能看';
+ return previewPeople(k,l)+(l?.invite?.length?' · 待接受':'')+(l?.code?' · 有未用码':'')
+}
+const faces=people=>`<span class="faces">${people.slice(0,3).map((x,i)=>`<i class="face ${['team','peach','solo'][i]}">${esc(x.slice(-1))}</i>`).join('')}</span>`;
+const extra=k=>more(k)?`<small class="extra">${esc(more(k))}</small>`:'';
+const scopeRow=(k,action,subtitle='',end='',chosen=false)=>b(action,`${tile(symbol(k),tone(k))}<span class="grow"><b class="exact">${esc(label(k))}</b>${extra(k)}<small>${esc(subtitle||line(k))}</small></span>${end||I(chosen?'check':'right',17)}`,`opt ${chosen?'chosen':''}`);
+function stateText(){
+ const l=one(),d=draft;
+ if(['edit','pick','confirm','contacts'].includes(view)&&d)return `${d.title||'还没写标题'} · ${!d.to?'尚未选择范围':d.to==='s'?'单独邀请 '+(d.who.join('、')||'待选人'):label(d.to)+' · '+audience(d.to)}`;
+ if(view==='group')return `${label(selected)} · ${active(selected).length} 张未归档清单`;
+ if(view==='home')return `小雨 · ${active('all').length} 张未归档清单 · ${rels.length} 段关系`;
+ if(view==='newrel')return '新关系 · 发送邀请前可取消';
+ if(l)return `${l.title} · ${line(l.to,l)}`;return '选择要使用的范围'
+}
+function PrototypeSwitcher(){
+ const node=$('switch');
+ node.hidden=!location.pathname.endsWith('.prototype.html'); if(node.hidden){node.style.display='none';return}
+ node.innerHTML=ic('prev','back','上一个方案')+`<b><span>${variant}</span>${titleKey()}</b>`+ic('next','right','下一个方案')
+}
+function panels(){
+ url.searchParams.set('variant',variant);url.searchParams.set('case',scene);
+ try{history.replaceState(null,'',url.href)}catch{}
+ $('variants').innerHTML=`<div class="eyebrow">相互记　/　首页试用</div><h1 class="title">这张清单，<br>谁能看到？</h1><p class="intro">扮演小雨，在同一个场景里试试三种新建方式。</p>`+
+ Object.entries(names).map(([k,[n,t]])=>`<button class="vopt" data-a="v:${k}" aria-pressed="${variant===k}"><span class="letter">${k}</span><span class="grow"><strong>${n}</strong><small>${t}</small></span>${variant===k?I('check',18):''}</button>`).join('')+
+ `<div class="lens">用 ← → 切换方案，或点下方箭头。切换会还原当前场景，所有操作仅供演示。</div>`;
+ $('tasks').innerHTML=`<div class="spread desk"><div class="eyebrow">试用场景</div><small>${String(keys.indexOf(scene)+1).padStart(2,'0')} / ${keys.length}</small></div>
+ <select aria-label="切换试用场景" class="scene" id="scene">${keys.map((k,i)=>`<option value="${k}" ${k===scene?'selected':''}>${String(i+1).padStart(2,'0')}　${cases[k][0]}</option>`).join('')}</select>${b('reset','重置','mob')}
+ <p class="task">${cases[scene][1]}</p>
+ <div class="sceneNav">${keys.map(k=>`<button data-a="case:${k}" aria-pressed="${k===scene}" title="${cases[k][0]}" aria-label="${cases[k][0]}"></button>`).join('')}</div>
+ <div class="spread desk">${b('previousCase',I('back',16)+'上一场景','next')}${b('nextCase','下一场景'+I('right',16),'next')}</div>
+ <div class="lens"><h3>当前画面</h3><p id="current">${esc(stateText())}</p>${latest?`<p style="margin-top:10px;color:var(--green)">${esc(latest)}</p>`:''}</div>
+ <div class="lens"><h3>观察重点</h3>点保存前，先说说谁能看到这张清单。保存后，再核对清单详情中的成员。</div>`;
+ PrototypeSwitcher()
+}
+
+const bar=(t,back='home',right='')=>`<div class="bar">${back?ic(back,'back','返回'):'<span class="face">雨</span>'}<h2 class="ellipsis">${esc(t)}</h2>${right}</div>`;
+const foot=(a,t,sub='')=>`<div class="btm">${sub?`<div class="summary">${sub}</div>`:''}${b(a,t,'primary')}</div>`;
+const frame=(top,body,bottom='')=>top+`<div class="body" id="scroll">${body}</div>`+bottom;
+const empty=(title,desc,act='',txt='')=>`<div class="blank">${tile('write','warn')}<strong>${title}</strong>${desc}${act?b(act,txt,'secondary'):''}</div>`;
+const notice=()=>info?note(esc(info),'team'):'';
+const plus=(a,t)=>b(a,I('add',18)+t,'text'),pNew=()=>plus('create','新建关系');
+const progress=l=>`${l.items.filter(x=>x.done).length}/${l.items.length}`;
+function tabs(items){
+ return `<div class="filters ${variant==='C'?'flat':''}">${items.map(([k,t])=>b('filter:'+k,t,filter===k?'on':'')).join('')}${variant==='B'?ic('mode',mode==='cards'?'list':'grid',mode==='cards'?'切换列表':'切换卡片'):''}</div>`
+}
+const freshMark=l=>l.fresh?'<span class="hot"><i class="dot"></i>新</span>':'';
+function tick(l,x){
+ return b(`check:${l.id}:${l.items.indexOf(x)}`,`<span class="tick ${x.done?'done':''}">${x.done?I('check',13):''}</span>`,'icoTick',(x.done?'取消完成':'完成')+x.text)
+}
+const sorted=l=>l.items.slice().sort((a,b)=>Number(!!a.done)-Number(!!b.done));
+function card(l,grouped=false){
+ const t=l.to,summary=rel(t)?.people||l.people;
+ return `<div class="card ${l.who==='我'?'mine':''}">${b('detail:'+l.id,`<div class="spread">${grouped?'':chip(label(t),tone(t))}${freshMark(l)}</div>
+ <h3>${esc(l.title)}</h3><span class="meta">${esc(l.who)}创建 · ${l.fresh||l.recent||l.id.startsWith('new')?'刚刚':'12月16日'}</span>${grouped?'':extra(t)}
+ <div class="progress"><div class="spread"><span>${grouped&&t!=='s'?'完成进度':esc(line(t,l))}</span><em>${progress(l)}</em></div></div>`,'head')}${sorted(l).slice(0,3).map(x=>`<div class="preview">${tick(l,x)}${b('detail:'+l.id,`<span class="ellipsis ${x.done?'doneText':''}">${esc(x.text)}</span>${x.actor?`<span class="rec">${esc(x.actor)}${x.done?'勾选':'取消勾选'}</span>`:''}`)}</div>`).join('')}${l.items.length?'':b('detail:'+l.id,'添加第一条事项','link')}</div>`
+}
+function recentItem(l){
+ const x=l.items.find(x=>x.actor);
+ return x?x.actor+(x.done?' 勾选':' 取消勾选'):l.items[0]?.text||'暂无事项'
+}
+function row(l,compact=false){
+ return b('detail:'+l.id,`${compact?'':tile(symbol(l.to),tone(l.to))}<span class="grow"><span class="row"><strong class="ellipsis">${esc(l.title)}</strong>${freshMark(l)}</span>
+ <small>${compact?'':`<span class="exact">${esc(label(l.to))}</span> · `}${esc(l.who)}创建 · ${esc(compact&&l.to!=='s'?recentItem(l):line(l.to,l))}</small>${compact?'':extra(l.to)}</span><span class="count">${progress(l)}</span>${I('right',16)}`,'listrow')
+}
+const rows=(ls,compact=false)=>ls.map(l=>row(l,compact)).join('');
+const board=ls=>mode==='cards'?`<div class="cards">${ls.map(l=>card(l)).join('')}</div>`:rows(ls);
+function overview(k){
+ const ls=active(k),l=ls.find(x=>x.fresh)||ls[0];
+ return scopeRow(k,'group:'+k,(mine(k)||k==='arc'?'':audience(k)+' · ')+(l?l.title:k==='p'?'只有你可以看':k==='s'?'只共享选中的一张':'暂无清单'),`${l?freshMark(l):''}<span class="count">${ls.length}</span>${I('right',15)}`)
+}
+const generalTitle=(t,help)=>`<div class="hero"><h1>${t}</h1><small>${help}</small></div>`;
+const newUser=()=>empty('先记一件自己的事','没有关系，也能用个人清单。','start:p','新建个人清单');
+function VariantA(){
+ return frame(bar('小雨的清单','',pNew()),notice()+generalTitle('和谁一起记','选择一个范围，查看或新建清单。')+
+ block(overview('p')+overview('s'))+g('我的关系　'+rels.length)+(rels.length?block(rels.map(r=>overview(r.id)).join('')):empty('还没有关系','随时可以邀请家人或同事一起记。','create','建立关系'))+
+ block(scopeRow('all','group:all','查看所有未归档清单',`${active('all').length} ${I('right',15)}`)+overview('arc')),foot('start',I('add')+'选择范围新建'))
+}
+function VariantB(){
+ const ls=filter==='collab'?active('all').filter(x=>x.to!=='p'):active(filter);
+ return frame(bar('相互记','',b('groups',I('team')+'关系','text')),tabs([['all','全部'],['p','个人'],['collab','协作'],['arc','归档']])+notice()+
+ (ls.length?board(ls):!lists.length&&filter==='all'?newUser():empty('暂时没有清单','这里会显示符合条件的清单。')),foot('start',I('add')+'新建清单'))
+}
+function VariantC(){
+ const all=active(filter==='arc'?'arc':'all');
+ const order=[...new Set([...all.map(l=>l.to),...rels.map(r=>r.id),'p','s'])].filter(k=>filter==='all'||filter==='arc'||(filter==='rels'?!mine(k):k===filter));
+ let sections=order.map(k=>{
+  const ls=all.filter(l=>l.to===k);if(filter==='arc'&&!ls.length)return '';
+  return `<div class="section"><div class="band">${scopeRow(k,'group:'+k,line(k),I('right',15))}${filter==='arc'?'':ic('start:'+k,'add','在'+label(k)+'新建')}</div>${ls.length?(mode==='cards'?`<div class="cards">${ls.map(l=>card(l,true)).join('')}</div>`:rows(ls,true)):'<small>　还没有清单</small>'}</div>`
+ }).join('');
+ const firstUse=!lists.length&&!rels.length&&filter==='all';
+ return frame(bar('相互记','',b('mode',I(mode==='cards'?'list':'grid',17)+(mode==='cards'?'列表':'瀑布流'),'viewMode','切换到'+(mode==='cards'?'列表':'瀑布流'))+pNew()),tabs([['all','全部'],['p','个人'],['rels','关系'],['s','单独共享'],['arc','归档']])+notice()+
+ (firstUse?'<div class="blank">'+tile('lock','warn')+'<strong>先记一件自己的事</strong>个人清单只有你能看。<div>'+b('start:p',I('add')+'新建个人清单','primary')+b('create','建立关系','link')+'</div></div>':sections||empty('这里还没有清单','切换分类看看。')),firstUse?'':foot('start',I('add')+'新建清单','默认仅自己可见，可在保存前更改'))
+}
+function groupView(){
+ const k=selected,r=rel(k),ls=active(k),a=k==='arc'||k==='all',to=variant==='B'?'':a?'':k;
+ const intro=a?(k==='arc'?'归档只影响你，清单仍会同步。':'所有未归档的清单'):k==='p'?'保存的内容只有你能看到。':k==='s'?'每张清单有各自的成员。':r.pending?'首位受邀人加入后，已有清单会自动共享。':r.people.length?'新建后，所有关系成员都能看到。':'你现在是唯一成员。以后加入的人能看到已有清单。';
+ const who=a||mine(k)?'':`<div class="row">${faces(['我',...r.people])}<strong>${esc(allPeople(k))}</strong></div>`;
+ const manage=r?.pending?block(b('renew',I('team')+(r.inviting?'模拟邀请过期':'邀请已过期 · 重新邀请'+esc(r.target)),'opt')+(r.inviting?b('acceptRel',I('check')+'模拟'+esc(r.target)+'接受邀请','opt'):'')):r&&!r.people.length?b('addOne','邀请小林加入关系','secondary'):'';
+ const back=backHome==='groups'?'groups':'home';
+ return frame(bar(label(k),back,ic('mode',mode==='cards'?'list':'grid','切换清单视图')),extra(k)+notice()+`<div class="notice ${tone(k)}">${who}<p>${intro}</p></div>`+manage+
+ (ls.length?board(ls):empty('这里还是空的',k==='arc'?'归档的清单会出现在这里。':'开始记下第一张清单。')),
+ k==='arc'?'':foot('start:'+to,I('add')+(to?to==='p'?'新建个人清单':to==='s'?'单独邀请朋友':`在「${esc(label(to))}」新建`:'新建清单')))
+}
+function groups(){
+ return frame(bar('我的关系','home',pNew()),rels.length?block(rels.map(r=>overview(r.id)).join('')):empty('还没有关系','可以先记个人清单。','create','建立关系'),foot('start',I('add')+'新建清单'))
+}
+function scopeInfo(k,l){
+ const r=rel(k);
+ if(k==='p')return '只有你能查看。之后也可以单独邀请朋友。';
+ if(k==='s')return l?`只共享这一张，不会建立关系。${l.code?'有未用邀请码。':''}`:'对方接受后才能看到这一张。发出邀请后永久归为单独共享，即使无人加入也不会转回个人。';
+ if(r.pending)return `现在仅你可见。${r.inviting?'已邀请'+esc(r.target)+'。':'邀请已过期，可重新邀请。'}首位受邀人加入后，已有清单会自动共享。`;
+ return `${r.people.length?'当前成员都能查看和编辑。':'现在只有你能看。'}以后加入「${esc(r.name)}」的人也能看到这张清单及其记录。`
+}
+const scopeSummary=(k,l)=>`<div class="notice ${tone(k)}"><div class="row">${I(symbol(k))}<b class="exact">${esc(label(k))}</b></div>${extra(k)}<p style="margin:6px 0">${esc(allPeople(k,l))}</p><p>${scopeInfo(k,l)}</p></div>`;
+function pickView(){
+ const parts=['p','s',...rels.map(r=>r.id)];
+ return frame(bar('谁可以看到？','pickBack'),(changed?note(esc(changed)):'')+(draft.title?note(`新清单「${esc(draft.title)}」`,'private'):'')+
+ block(parts.slice(0,2).map(k=>scopeRow(k,'choose:'+k,'','',draft.to===k)).join(''))+`<div class="spread"><strong>共享给关系</strong>${pNew()}</div>`+
+ (rels.length?block(parts.slice(2).map(k=>scopeRow(k,'choose:'+k,'','',draft.to===k)).join('')):hint('还没有关系，可以先选个人。'))+hint('清单保存后不能移动。请在保存前核对范围。'))
+}
+function peopleView(){
+ const who=choosing;
+ return frame(bar('只邀请到这张清单','pick'),note(scopeInfo('s'),'solo')+g('最近协作人')+(contacts.length?block(contacts.map((x,i)=>b('person:'+i,faces([x])+`<b class="grow">${esc(x)}</b><span class="check ${who.includes(x)?'on':''}">${who.includes(x)?I('check',14):''}</span>`,'opt')).join('')):hint('暂无最近协作人。也可以先保存到个人，再按账号邀请。'))+b('choose:p','先只给自己记','secondary'),foot('peopleDone',`选好了 · ${who.length} 人`))
+}
+const draftTargets=k=>rel(k)?.people.length>2?'将共享给全部 '+(1+rel(k).people.length)+' 人':k==='s'?`仅你可见 · 将邀请 ${draft.who.map(esc).join('、')}`:esc(audience(k));
+function compose(){
+ const d=draft,k=d.to,first=!k;
+ const target=first?'':block(scopeRow(k,'pick',k==='s'?`将邀请 ${d.who.join('、')}`:allPeople(k),'<span class="link">更改</span>'));
+ const input=`<div class="block editbox"><input maxlength="64" id="name" aria-label="清单标题" placeholder="给清单起个名字" value="${esc(d.title)}" autocomplete="off"></div>`;
+ const simulate=scene==='change'&&k==='work'?'<div class="row modeHelp">'+(rel(k).people.includes('小林')?'':b('change:member','模拟小林加入','minor'))+(label(k)==='同事'?b('change:title','模拟关系改名','minor'):'')+b('change:lost','模拟被移除','minor')+'</div>':'';
+ return frame(bar('新建清单','cancel'),(changed?note(esc(changed)+(k?' 请核对后再保存。':'')):'')+(first?'':g('共享范围')+target)+g('清单标题')+input+
+ (first?hint('下一步选择谁能看到，当前内容尚未保存。'):note(scopeInfo(k),tone(k))+hint('保存后不能改换关系或移回个人。添加事项时沿用此范围。'))+simulate,
+ first?foot('pick','下一步 · 选择共享范围'):saveFoot())
+}
+function saveFoot(){
+ const k=draft.to,r=rel(k),text=k==='p'?'保存为个人清单':k==='s'?'保存并发出邀请':r.pending?'保存到待建立关系':`保存到「${esc(r.name)}」`;
+ return foot('save',(changed?'确认并':'')+text,draftTargets(k))
+}
+function review(){
+ return frame(bar('确认新建','edit'),g('清单标题')+block(b('edit',`<b class="grow">${esc(draft.title)}</b><span class="link">修改</span>`,'opt'))+
+ `<div class="spread"><h3>共享范围</h3>${b('pick','更改范围','link')}</div>`+scopeSummary(draft.to)+hint('保存后无法移动清单或另存副本。'),saveFoot())
+}
+function detail(){
+ const l=one(),k=l.to,r=rel(k);
+ const signal=scene==='space'&&id.startsWith('new')?note(k==='two'?'核对结果 · 这段名称末尾有一个空格。':'核对结果 · 本次选中的范围不含末尾空格。','private'):'';
+ return frame(bar('清单详情','fromDetail',b('archive',I('archive',16)+(l.arch?'取消归档':'归档'),'text')),
+ notice()+signal+`<h1 style="font-size:23px;overflow-wrap:anywhere">${esc(l.title)}</h1><small>由 ${esc(l.who)} 创建 · 已完成 ${progress(l)}</small>`+
+ scopeSummary(k,l)+(r?b('openGroup:'+k,`${r.pending?'查看待建立关系':'查看这段关系'} ${I('right',16)}`,'link'):b('share',I('team')+(k==='p'?'邀请朋友协作':'查看成员与邀请'),'link'))+
+ (l.invite.length?note(esc(l.invite.join('、'))+' · 待接受','solo'):'')+
+ (l.items.length?sorted(l).map(x=>`<div class="item">${tick(l,x)}<div class="todoText"><p class="${x.done?'doneText':''}">${esc(x.text)}</p>${x.actor?`<small>${esc(x.actor)}${x.actor==='妈妈'&&scene==='same'?'（已离开）':''} · ${x.done?'勾选':'取消勾选'}</small>`:''}</div></div>`).join(''):hint('还没有事项，可以添加第一条。'))+
+ b('mistake','建错地方了？','link'),foot('add',I('add')+'添加事项'))
+}
+function share(){
+ const l=one(),members=l.people;
+ return frame(bar('成员与邀请','detailBack'),`<h2>${esc(l.title)}</h2>`+scopeSummary(l.to,l)+
+ (members.length?block(members.map((x,i)=>b('leave:'+i,faces([x])+`<strong class="grow">${esc(x)}</strong><small>模拟退出</small>`,'opt')).join('')):'')+
+ l.invite.map((x,i)=>block(b('accept:'+i,`<strong class="grow">${esc(x)} · 待接受</strong><span class="link">模拟接受</span>`,'opt')+b('withdraw:'+i,'撤回邀请','opt'))).join('')+
+ (l.code?note('<strong>演示邀请码 · 24 小时有效</strong><span class="code">TK26 DEMO 0000 0001</span>','solo')+b('useCode','模拟好友使用邀请码加入','secondary')+b('revoke','作废未用码','link'):'')+
+ g('只共享这一张')+block(b('ask:invite',I('team')+`按账号邀请${esc(nextPerson())}`,'opt')+(!l.code?b('ask:code',I('solo')+'生成邀请码','opt'):''))+hint('演示操作不会发送邀请或生成真实可用的码。'))
+}
+function nextPerson(){return ['小林','阿川','妈妈','小周','林娜','师傅','阿诚','阿明'].find(p=>![...one().invite,...one().people].includes(p))||'新朋友'+(++serial)}
+function simple(title,back,description,a,text,red=false){
+ return frame(bar(title,back),description,red?`<div class="btm">${b(a,text,'danger')}</div>`:foot(a,text))
+}
+function other(){
+ const l=one(),code=actionKind==='code';
+ if(view==='mistake')return frame(bar('建错地方了','detailBack'),note('已保存的清单无法移动、复制或转回个人。原件还在原处，重新创建不会收回原件。','warn')+hint('在正确的范围手动新建。若不希望原件继续共享，有删除权限时可另行删除。已经看过的内容无法收回。')+b('manual','选择范围，手动新建','primary')+(l.who==='我'?`<div class="note">${b('del','删除原清单','danger')}</div>`:hint('这张清单需要有权限的成员删除。')));
+ if(view==='del')return simple('删除原清单','mistake',note(`「${esc(l.title)}」及其事项和操作记录将对所有成员永久删除，无法恢复。`),'deleteDone','确认永久删除',true);
+ if(view==='deleted')return simple('原清单已删除','home',note('其他成员也无法再打开这张清单。你可以在正确范围重新填写。','team'),'manual','手动新建一张空清单');
+ if(view==='add')return simple('添加事项','detailBack',`<h2>${esc(l.title)}</h2>${scopeSummary(l.to,l)}<div class="block editbox"><textarea id="item" placeholder="输入一条事项" aria-label="事项正文"></textarea></div>`,'addDone','添加事项');
+ if(view==='ask')return simple(code?'生成邀请码':'发出定向邀请','share',note(`<strong>${esc(l.title)}</strong>${code?'拿到码的人确认加入后':'「'+esc(nextPerson())+'」接受后'}可查看和编辑这一张清单的全部内容。${l.to==='p'?'从这次'+(code?'生成邀请码':'发出邀请')+'起，永久归为「单独共享」。即使没人加入，也不能恢复成个人清单。':''}`),'askDone',code?'确认生成邀请码':'确认发给'+esc(nextPerson()));
+ if(view==='renew')return simple('重新邀请','groupBack',note(`「${esc(rel(selected).name)}」有 ${lists.filter(x=>x.to===selected).length} 张清单。${esc(rel(selected).target)}接受后能看到全部已有和未来的清单、事项和记录。`),'newInvite','确认重新邀请');
+ if(view==='addOne')return simple('邀请小林','groupBack',note(`小林接受后可以查看「${esc(rel(selected).name)}」已有和未来的全部清单、事项和记录。`),'joinOne','模拟邀请并接受');
+ if(view==='newrel')return simple('建立关系','createBack',g('共用名称')+block(`<input id="relname" aria-label="关系名称" placeholder="例如 家人" value="${esc(form.n)}">`)+g('受邀人 · 指定账号')+block(`<input id="account" aria-label="受邀人" placeholder="输入一个演示账号" value="${esc(form.p)}">`)+(contacts.length?`<div class="row wrap">${contacts.map((c,i)=>b('use:'+i,esc(c),'minor')).join('')}</div>`:'')+note('对方接受后关系成立，能看到这里已有和未来的全部清单。旧清单不会带入。')+notice(),'relDone','模拟发送建关系邀请')
+}
+
+function waterfall(){
+ document.querySelectorAll('.cards>.card').forEach(c=>{c.style.gridRowEnd='span '+Math.ceil(c.getBoundingClientRect().height+9)})
+}
+window.addEventListener('resize',waterfall);
+document.fonts.ready.then(waterfall);
+function draw(scroll=0){
+ const f={home:{A:VariantA,B:VariantB,C:VariantC}[variant],group:groupView,groups,pick:pickView,contacts:peopleView,edit:compose,confirm:review,detail,share};
+ $('app').innerHTML=(f[view]||other)();waterfall();$('scroll').scrollTop=scroll;panels();enable()
+}
+function enable(){
+ const disable=(a,val)=>{const el=document.querySelector(`[data-a="${a}"]`);if(el)el.disabled=!!val};
+ disable('peopleDone',!choosing?.length);disable('addDone',!$('item')?.value.trim());
+ if(view==='edit'){disable('save',!draft.title.trim());disable('pick',variant==='B'&&!draft.to&&!draft.title.trim())}
+ if(view==='newrel')disable('relDone',!form.n.trim()||!form.p.trim());
+ if($('current'))$('current').textContent=stateText()
+}
+function start(to='',force=false){
+ host=['group','groups','home'].includes(view)?view:'home';draft={title:'',to:to||(variant==='C'&&!force?'p':''),who:[]};scopeFrom=host;choosing=[];
+ view=force||!to&&variant==='A'?'pick':draft.to==='s'?'contacts':'edit'
+}
+function group(k){
+ if(view==='groups')backHome='groups';else backHome='home';
+ selected=k;view='group'
+}
+function goHome(){view='home';filter='all';backHome='home';id='';draft=null}
+function action(cmd){
+ const [a,k,n]=cmd.split(':'),l=one(),r=rel(selected),oldView=view,pos=$('scroll')?.scrollTop||0;info='';
+ let scroll=0;
+ switch(a){
+  case 'prev':case 'next':case 'v':
+    variant=a==='v'?k:'ABC'[('ABC'.indexOf(variant)+(a==='next'?1:2))%3];return reset();
+  case 'previousCase':case 'nextCase':case 'case':
+    scene=a==='case'?k:keys[(keys.indexOf(scene)+(a==='nextCase'?1:keys.length-1))%keys.length];return reset();
+  case 'reset':return reset();
+  case 'home':goHome();break;
+  case 'filter':filter=k;break;
+  case 'mode':mode=mode==='cards'?'rows':'cards';if(variant==='C')cMode=mode;break;
+  case 'groups':view='groups';break;
+  case 'group':case 'openGroup':group(k);break;
+  case 'detail':returnView=view;stackScroll=pos;id=k;view='detail';if(one().fresh)one().recent=true;one().fresh=false;break;
+  case 'detailBack':view='detail';break;
+  case 'fromDetail':view=returnView||'home';scroll=stackScroll;id='';break;
+  case 'start':start(k);break;
+  case 'manual':start('',true);break;
+  case 'cancel':changed='';view=host||'home';draft=null;break;
+  case 'pick':if(view!=='contacts')scopeFrom=view;view='pick';break;
+  case 'pickBack':view=scopeFrom||'home';break;
+  case 'edit':view='edit';break;
+  case 'choose':if(k!=='s')changed='';
+   if(k==='s'){choosing=[...draft.who];view='contacts';break}
+   draft.to=k;draft.who=[];view=variant==='B'&&draft.title.trim()?'confirm':'edit';break;
+  case 'person':{const p=contacts[+k];choosing=choosing.includes(p)?choosing.filter(x=>x!==p):[...choosing,p];scroll=pos;break}
+  case 'peopleDone':changed='';draft.who=[...choosing];draft.to='s';view=variant==='B'&&draft.title.trim()?'confirm':'edit';break;
+  case 'change':{
+   if(k==='lost'){
+    rels=rels.filter(x=>x.id!=='work');lists=lists.filter(x=>x.to!=='work');
+    selected='';draft.to='';draft.who=[];changed='原关系已不可用，标题已保留，请重新选择。';scopeFrom='edit';host='home';view='pick';latest='未保存 · 必须重新选择范围';break
+   }
+   if(k==='member'){rel('work').people.push('小林');changed+='小林已加入。'}
+   else{rel('work').name='项目组';changed+='「同事」已改名为「项目组」。'}
+   latest='尚未保存 · '+changed;break}
+  case 'save':{
+   if(!draft.title.trim()||!draft.to||draft.to==='s'&&!draft.who.length)return;
+   const t=draft.to;id='new'+(++serial);const added=L(id,t,draft.title.trim(),'我',[],{invite:t==='s'?[...draft.who]:[]});lists.unshift(added);
+   returnView=variant==='A'||host==='group'&&selected===t?'group':'home';selected=t;filter='all';backHome='home';stackScroll=0;
+   info=t==='s'?'已发出邀请，对方接受后才能看到。':t==='p'?'已保存，只有你能看。':`已保存到「${label(t)}」。`;
+   latest='已保存「'+added.title+'」 · '+label(t)+' · '+line(t,added);
+   draft=null;changed='';view='detail';break}
+  case 'check':{
+   const item=lists.find(x=>x.id===k).items[+n];item.done=!item.done;item.actor='我';scroll=pos;latest=(item.done?'已勾选':'已取消勾选')+'「'+item.text+'」';break}
+  case 'archive':l.arch=!l.arch;view='home';filter=variant==='A'?'all':l.arch?'arc':'all';info=l.arch?'已归档，其他人的列表不变。':'已取消归档。';latest=info;break;
+  case 'add':case 'mistake':case 'share':case 'del':case 'addOne':view=a;break;
+  case 'deleteDone':lists=lists.filter(x=>x.id!==id);view='deleted';latest='已删除「'+l.title+'」及其记录';id='';break;
+  case 'addDone':l.items.push({text:$('item').value.trim()});view='detail';latest='已添加事项 · '+line(l.to,l);break;
+  case 'ask':view='ask';actionKind=k;break;
+  case 'askDone':l.to='s';if(actionKind==='code')l.code=true;else l.invite.push(nextPerson());view='share';latest='单独共享 · '+line(l.to,l);break;
+  case 'leave':l.people.splice(+k,1);l.left=true;latest='协作者退出 · '+line(l.to,l);break;
+  case 'accept':l.people.push(l.invite.splice(+k,1)[0]);latest='已加入 · '+line(l.to,l);break;
+  case 'withdraw':l.invite.splice(+k,1);latest='已撤回 · '+line(l.to,l);break;
+  case 'useCode':l.code=false;l.people.push(nextPerson());latest='已通过邀请码加入 · '+line(l.to,l);break;
+  case 'revoke':l.code=false;latest='邀请码已作废 · '+line(l.to,l);break;
+  case 'renew':
+   if(r.inviting){r.inviting=false;info='邀请已过期。关系仍待建立，清单完整保留。';latest=info}else view='renew';break;
+  case 'groupBack':view='group';break;
+  case 'newInvite':r.inviting=true;view='group';latest=info='已重新邀请'+r.target+'，新邀请 24 小时内有效。';break;
+  case 'acceptRel':r.pending=false;r.people=[r.target];r.inviting=false;latest=info=r.target+'已加入，全部现存清单和记录已共享。';break;
+  case 'joinOne':r.people=['小林'];view='group';latest=info='小林已加入，可以查看这里的全部清单。';break;
+  case 'create':askFrom=view;form={n:'',p:''};view='newrel';break;
+  case 'createBack':view=askFrom;break;
+  case 'use':form.p=contacts[+k];break;
+  case 'relDone':{
+   const name=form.n,p=form.p.trim();
+   if(['我','小雨'].includes(p)){info='请选择其他账号。';break}
+   if(rels.some(t=>t.name===name&&(t.people.length===1&&t.people[0]===p||t.pending&&t.target===p))){info='已有同名且成员相同的关系，请换一个名称。';break}
+   const tag='r'+(++serial);rels.unshift(R(tag,name,[],{target:p,pending:true,inviting:true,date:'12月17日 09:41',code:'N'+serial}));
+   if(askFrom==='pick'){changed='';draft.to=tag;draft.who=[];view=variant==='B'&&draft.title.trim()?'confirm':'edit'}else group(tag);
+   latest='已邀请'+p+' · 待建立，清单目前仅你可见。';break}
+ }
+ draw(scroll)
+}
+document.addEventListener('click',e=>{const btn=e.target.closest('button[data-a]');if(btn&&!btn.disabled)action(btn.dataset.a)});
+document.addEventListener('input',e=>{const el=e.target;if(el.id==='name')draft.title=el.value;if(el.id==='relname')form.n=el.value;if(el.id==='account')form.p=el.value;enable()});
+document.addEventListener('change',e=>{if(e.target.id==='scene')action('case:'+e.target.value)});
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();action(e.key==='ArrowLeft'?'prev':'next')}
+});
+reset();
+</script></body></html>
