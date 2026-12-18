@@ -4,6 +4,7 @@ import { parseInviteQr } from '../domain/InviteQRCode'
 
 @ComponentV2
 export struct InviteScanner {
+  @Event unavailable: (message: string) => void = () => {}
   @Event finish: (code: string) => void = () => {}
   @Local message: string = ''
   private controller: XComponentController = new XComponentController()
@@ -13,14 +14,14 @@ export struct InviteScanner {
   private async start(): Promise<void> {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     if (!context || !canIUse('SystemCapability.Multimedia.Scan.ScanBarcode')) {
-      this.message = '此设备暂不可扫码，可手动输入邀请码。'
+      this.unavailable('当前设备没有可用相机，请手动输入邀请码。')
       return
     }
     try {
       const grant = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(context, ['ohos.permission.CAMERA'])
       if (this.closed) return
       if (grant.authResults[0] !== 0) {
-        this.message = '未获得相机权限，可手动输入邀请码。'
+        this.unavailable('未获得相机权限，请手动输入邀请码。')
         return
       }
       const size = this.controller.getXComponentSurfaceRect()
@@ -37,7 +38,7 @@ export struct InviteScanner {
         this.message = '请扫描相互记邀请二维码，或手动输入邀请码。'
       }
     } catch (_) {
-      if (!this.closed) this.message = '无法使用相机，可手动输入邀请码。'
+      if (!this.closed) this.unavailable('无法使用相机，请手动输入邀请码。')
     }
   }
 
@@ -59,7 +60,7 @@ export struct InviteScanner {
           .width('100%').height('100%').onLoad(() => { this.start() })
         Image($r('app.media.scan_overlay')).width('100%').height('100%').accessibilityLevel('no')
       }.width(196).constraintSize({ maxWidth: '100%', maxHeight: '48%' }).aspectRatio(1).borderRadius(14).clip(true)
-      Text(this.message || '将创建者出示的邀请二维码对准相机').fontSize(12).fontColor('#CFC7B6')
+      Text(this.message || '将收到的邀请二维码对准相机').fontSize(12).fontColor('#CFC7B6')
       Button('手动输入邀请码', { type: ButtonType.Normal }).width('100%').height(44)
         .fontSize(14).fontWeight(FontWeight.Bold).borderRadius(10).backgroundColor('#2B2620').fontColor(Color.White)
         .onClick(() => { this.finish('') })

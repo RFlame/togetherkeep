@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 
 struct InviteScanner: View {
+    var onUnavailable: (String) -> Void = { _ in }
     let onCode: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -17,7 +18,7 @@ struct InviteScanner: View {
                                            description: Text(cameraError))
                 } else if let device, scenePhase == .active {
                     QRScannerCamera(device: device, onCode: onCode, onInvalid: { invalidCode = true },
-                                    onUnavailable: { cameraError = "相机暂时不可用，请返回输入邀请码。" })
+                                    onUnavailable: { cameraError = "相机暂时不可用，请手动输入邀请码。" })
                         .overlay {
                             RoundedRectangle(cornerRadius: 18).stroke(.white, lineWidth: 2)
                                 .aspectRatio(1, contentMode: .fit).frame(maxWidth: 240).padding()
@@ -25,7 +26,7 @@ struct InviteScanner: View {
                         }
                         .safeAreaInset(edge: .bottom) {
                             Text(invalidCode ? "未识别为相互记邀请，请扫描创建者出示的二维码。"
-                                             : "将创建者出示的邀请二维码对准相机")
+                                             : "将收到的邀请二维码对准相机")
                                 .multilineTextAlignment(.center).padding()
                                 .frame(maxWidth: .infinity).background(.regularMaterial)
                         }
@@ -47,7 +48,7 @@ struct InviteScanner: View {
             .task {
                 guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
                     ?? AVCaptureDevice.default(for: .video) else {
-                    cameraError = "当前设备没有可用相机，请返回输入邀请码。"
+                    cameraError = "当前设备没有可用相机，请手动输入邀请码。"
                     return
                 }
                 let authorization = AVCaptureDevice.authorizationStatus(for: .video)
@@ -57,10 +58,11 @@ struct InviteScanner: View {
                 if allowed {
                     device = camera
                 } else {
-                    cameraError = "请返回输入邀请码，或在系统设置中允许相互记访问相机。"
+                    cameraError = "请手动输入邀请码，或在系统设置中允许相互记访问相机。"
                 }
             }
         }
+        .onChange(of: cameraError) { _, error in if let error { onUnavailable(error) } }
         .preferredColorScheme(.dark)
     }
 }

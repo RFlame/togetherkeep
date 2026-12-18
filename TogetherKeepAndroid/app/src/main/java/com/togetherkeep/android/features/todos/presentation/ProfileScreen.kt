@@ -1,5 +1,6 @@
 package com.togetherkeep.android.features.todos.presentation
-
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -37,7 +38,7 @@ import java.io.IOException
 
 private const val AvatarBytes = 256 * 1024
 private const val AvatarPixels = 512
-private val genders = mapOf(null to "未设置", "male" to "男", "female" to "女", "other" to "其他")
+private val genders = mapOf(null to "未填写", "female" to "女", "male" to "男", "other" to "其他")
 
 @Composable
 internal fun ProfileScreen(model: TodoListViewModel) {
@@ -110,28 +111,23 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.align(Alignment.CenterHorizontally)) { ProfileAvatar(draft) }
         Row(Modifier.align(Alignment.CenterHorizontally)) {
-            TextButton({ picker.launch("image/*") }, enabled = !model.busy && !reading) { Text("选择头像") }
-            TextButton({
+            OutlinedButton({ picker.launch("image/*") }, shape = RoundedCornerShape(10.dp), enabled = !model.busy && !reading) { Text("更换头像") }
+            if (draft.avatar != null) TextButton({
                 avatarError = false
                 model.changeProfile(draft.copy(avatar = null))
             }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
         }
         if (reading) Text("正在读取头像…")
         if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
-        OutlinedTextField(
-            draft.name, { model.changeProfile(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
-            label = { Text("昵称") }, supportingText = { Text("1 至 40 个字符") },
-            singleLine = true, enabled = !model.busy
-        )
+        FormField("昵称", draft.name, { model.changeProfile(draft.copy(name = it)) }, enabled = !model.busy)
         Text("性别", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
             genders.forEach { (value, label) ->
-                FilterChip(
-                    selected = draft.gender == value,
-                    onClick = { model.changeProfile(draft.copy(gender = value)) },
-                    label = { Text(label) },
-                    enabled = !model.busy
-                )
+                if (value != "other" || draft.gender == "other") {
+                    Segment(label, draft.gender == value, Modifier.weight(1f), enabled = !model.busy) {
+                        model.changeProfile(draft.copy(gender = value))
+                    }
+                }
             }
         }
     }

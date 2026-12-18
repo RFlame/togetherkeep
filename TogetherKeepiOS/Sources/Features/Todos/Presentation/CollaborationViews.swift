@@ -217,12 +217,9 @@ struct BoardActions: ViewModifier {
             )
             .onAppear { press.onSuppressedTap = { request = BoardActionRequest(todoId: todo.id, press: press) } }
             .sensoryFeedback(.impact(weight: .light), trigger: press.highlighted) { _, highlighted in highlighted }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if allowsSwipe, model.canDelete(todo.ownerId), !todo.readOnly, model.syncMessage == nil {
-                    Button("删除", systemImage: "trash", role: .destructive) { model.deletingTodo = todo }
-                        .disabled(model.busy)
-                }
-            }
+            .modifier(SwipeReveal(enabled: allowsSwipe && model.canDelete(todo.ownerId) && !todo.readOnly && model.syncMessage == nil && !model.busy) {
+                model.deletingTodo = todo
+            })
     }
 }
 
@@ -234,33 +231,60 @@ struct BoardActionsDialog: ViewModifier {
 
     private var todo: Todo? { request.flatMap { model.todo($0.todoId) } }
 
+    private func dismiss() {
+        request?.press.clear()
+        request = nil
+    }
+
     func body(content: Content) -> some View {
-        content.confirmationDialog(todo?.title ?? "", isPresented: Binding(
-            get: { request != nil },
-            set: { shown in
-                if !shown {
-                    // The highlight stays while the panel is up and clears on dismiss.
-                    request?.press.clear()
-                    request = nil
-                }
-            }
-        ), titleVisibility: .visible) {
+        content.overlay {
             if let todo {
-                Button("协作", systemImage: "person.2") { model.openMembers(todo.id) }
-                    .accessibilityIdentifier("todo.menu.members")
-                Button(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox") {
-                    // Resolve again at action time: the panel must never act on
-                    // anything but the list it was opened for.
-                    guard let current = model.todo(todo.id) else { return }
-                    Task { await model.toggleArchive(current) }
-                }.disabled(model.busy).accessibilityIdentifier("todo.menu.archive")
-                if model.canDelete(todo.ownerId) {
-                    Button(role: .destructive) { model.deletingTodo = todo } label: { Label("删除", systemImage: "trash") }
-                        .disabled(model.busy || todo.readOnly || model.syncMessage != nil)
-                        .accessibilityIdentifier("todo.menu.delete")
-                }
+                ZStack(alignment: .bottom) {
+                    Color.black.opacity(0.27).ignoresSafeArea().onTapGesture { dismiss() }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(todo.title + " · 更多操作").font(.caption.bold()).lineLimit(2)
+                            .foregroundStyle(TodoPalette.muted).padding(.vertical, 12)
+                        Divider()
+                        Button {
+                            dismiss()
+                            model.openMembers(todo.id)
+                        } label: {
+                            Label("协作", systemImage: "person.2")
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+                        }.accessibilityIdentifier("todo.menu.members")
+                        Divider()
+                        Button {
+                            dismiss()
+                            guard let current = model.todo(todo.id) else { return }
+                            Task { await model.toggleArchive(current) }
+                        } label: {
+                            Label(todo.isArchived ? "取消归档" : "归档", systemImage: "archivebox")
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+                        }.disabled(model.busy).accessibilityIdentifier("todo.menu.archive")
+                        if model.canDelete(todo.ownerId) {
+                            Divider()
+                            Button(role: .destructive) {
+                                dismiss()
+                                model.deletingTodo = model.todo(todo.id)
+                            } label: {
+                                HStack {
+                                    Label("删除", systemImage: "trash").foregroundStyle(.red)
+                                    Spacer()
+                                    Text("永久删除").font(.caption).foregroundStyle(TodoPalette.muted)
+                                }.frame(minHeight: 48).contentShape(Rectangle())
+                            }.disabled(model.busy || todo.readOnly || model.syncMessage != nil)
+                                .accessibilityIdentifier("todo.menu.delete")
+                        }
+                        Divider()
+                        Button { dismiss() } label: {
+                            Text("取消").frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                        }
+                    }.buttonStyle(.plain).padding(.horizontal, 16)
+                        .background(TodoPalette.surface, in: RoundedRectangle(cornerRadius: 18)).padding(16)
+                }.accessibilityAddTraits(.isModal)
             }
-            Button("取消", role: .cancel) {}
+        }.onChange(of: todo?.id) { _, id in
+            if id == nil { dismiss() }
         }
     }
 }
@@ -285,13 +309,21 @@ struct RecentCollaboratorPicker: View {
 
     var body: some View {
         List {
+            if todoId == nil {
+                Text("先选人，再写标题。只共享这张清单。对方接受邀请后可见。")
+                    .font(.footnote).listRowBackground(TodoPalette.collaboration)
+                Text("当前协作人").font(.caption).foregroundStyle(TodoPalette.muted)
+            }
+            if results.count > 20 || todoId != nil || !search.isEmpty {
+                TextField("按名字搜索", text: $search).fieldBox()
+            }
             if selectionDraft.count >= 50 { Text("成员已满").foregroundStyle(.secondary) }
             if loading {
                 ProgressView()
             } else if failed {
                 Button("操作失败，请重试") { attempt += 1 }
             } else if matches.isEmpty {
-                Text(search.isEmpty ? "还没有协作过的人，可以先创建，再到详情邀请" : "未找到协作人")
+                Text(search.isEmpty ? "暂无最近协作人。先保存个人清单，再按账号或邀请码邀请。" : "未找到协作人")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(matches) { person in
@@ -309,27 +341,31 @@ struct RecentCollaboratorPicker: View {
                             MemberAvatar(model: model, member: person, size: 28)
                             Text(person.readableName)
                             Spacer()
-                            Image(systemName: todoId == nil ? (checked ? "checkmark.circle.fill" : "circle") : "paperplane")
+                            Image(systemName: todoId == nil ? (checked ? "checkmark.square.fill" : "square") : "paperplane")
+                                .foregroundStyle(TodoPalette.accent)
                         }
                     }.accessibilityAddTraits(checked ? .isSelected : [])
                         .disabled(model.busy || (!checked && selectionDraft.count >= 50) ||
                                   (todoId.flatMap(model.todo)?.members.count ?? 0) >= 50)
                 }
             }
-        }
+            if todoId == nil {
+                Button { selected = []; dismiss() } label: {
+                    Text("改为仅自己").commitStyle(false)
+                }.buttonStyle(.plain)
+            }
+        }.listStyle(.plain).scrollContentBackground(.hidden).background(TodoPalette.paper)
         .navigationTitle(todoId == nil ? "最近协作人" : "选择协作人")
         .onAppear { selectionDraft = selected }
-        .searchable(text: $search, prompt: "按名字搜索")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                // UI v1.1: the create picker's footer counts the chosen people
-                // and updates as rows are toggled. The member-invite picker
-                // sends immediately, so there is no selection to count there.
-                Button(todoId == nil ? "完成 · \(selectionDraft.count) 人" : "完成") {
-                    if todoId == nil { selected = selectionDraft }
-                    dismiss()
-                }
-            }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                if todoId == nil { selected = selectionDraft }
+                dismiss()
+            } label: {
+                Text(todoId == nil ? "完成 · \(selectionDraft.count) 人" : "完成").commitStyle()
+            }.buttonStyle(.plain)
+                .disabled(todoId == nil && selectionDraft.isEmpty)
+                .opacity(todoId == nil && selectionDraft.isEmpty ? 0.55 : 1).padding(16)
         }
         .task(id: attempt) {
             loading = true
@@ -352,27 +388,54 @@ struct InvitationInbox: View {
     let model: TodoListModel
 
     var body: some View {
-        List {
-            if model.incomingInvitations.isEmpty {
-                Text("暂无协作邀请").foregroundStyle(.secondary)
-            }
-            ForEach(model.incomingInvitations) { entry in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        MemberAvatar(model: model, member: entry.inviter, size: 30)
-                        VStack(alignment: .leading) {
-                            Text(entry.todo.title)
-                            Text(entry.inviter.readableName + " 邀请你协作").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    HStack {
-                        Button("拒绝", role: .destructive) { Task { await model.respond(to: entry, accept: false) } }
-                        Button("接受") { Task { await model.respond(to: entry, accept: true) } }
-                    }.buttonStyle(.bordered).disabled(model.busy)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("收到的邀请").font(.caption.bold()).foregroundStyle(TodoPalette.muted)
+                if model.incomingInvitations.isEmpty {
+                    Text("暂无邀请").foregroundStyle(.secondary)
                 }
-            }
+                ForEach(model.incomingInvitations) { entry in
+                    NavigationLink {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("单张清单邀请").statusTag()
+                            Text(entry.todo.title).font(.title2.bold())
+                            Text("邀请人 " + entry.inviter.readableName)
+                            let expiry = Date(timeIntervalSince1970: Double(entry.expiresAt) / 1_000)
+                            Text(expiry.formatted(.dateTime.month().day().hour().minute()) + " 前有效")
+                                .font(.caption).foregroundStyle(TodoPalette.muted)
+                            Text("只共享这张清单的已有及后续内容，不会建立关系。")
+                                .font(.subheadline).foregroundStyle(TodoPalette.accent).padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(TodoPalette.collaboration, in: RoundedRectangle(cornerRadius: 10))
+                            Button("拒绝邀请", role: .destructive) {
+                                Task { await model.respond(to: entry, accept: false) }
+                            }.frame(maxWidth: .infinity, minHeight: 44)
+                            Spacer()
+                            Button { Task { await model.respond(to: entry, accept: true) } } label: {
+                                Text("仅加入这张清单").commitStyle()
+                            }
+                        }.padding().disabled(model.busy).background(TodoPalette.paper).navigationTitle("确认邀请")
+                    } label: {
+                        HStack {
+                            Image(systemName: "checklist").foregroundStyle(TodoPalette.accent)
+                                .frame(width: 30, height: 30)
+                                .background(TodoPalette.collaboration, in: RoundedRectangle(cornerRadius: 9))
+                            VStack(alignment: .leading) {
+                                Text(entry.todo.title).bold()
+                                Text(entry.inviter.readableName + " · 仅此清单 · 待接受").font(.caption)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                    }.buttonStyle(.plain)
+                }
+                Button { model.error = nil; model.sheet = .join } label: {
+                    Text("用邀请码加入").commitStyle(false)
+                }
+            }.padding()
         }
-        .navigationTitle("协作邀请")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.sheet = nil } } }
+        .background(TodoPalette.paper)
+        .navigationTitle("协作邀请").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回") { model.sheet = nil } } }
     }
 }

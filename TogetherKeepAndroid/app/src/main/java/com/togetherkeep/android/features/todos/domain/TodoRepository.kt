@@ -8,7 +8,7 @@ data class Member(val id: String, val name: String, val avatarUrl: String? = nul
 }
 enum class InviteStatus { PENDING, DECLINED, EXPIRED }
 data class SentInvite(val id: String, val invitee: Member, val status: InviteStatus)
-data class ReceivedInvite(val id: String, val title: String, val inviter: Member, val todoId: String)
+data class ReceivedInvite(val id: String, val title: String, val inviter: Member, val todoId: String, val expiresAt: Long? = null)
 data class CreatedTodo(val id: String, val invitationsSent: Int)
 data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)

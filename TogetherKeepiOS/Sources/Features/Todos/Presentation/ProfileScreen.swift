@@ -20,12 +20,21 @@ struct ProfileScreen: View {
         _gender = State(initialValue: profile.gender)
     }
 
+    private func genderOption(_ title: String, _ value: String?) -> some View {
+        Button { gender = value } label: {
+            Text(title).font(.subheadline).foregroundStyle(TodoPalette.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(gender == value ? TodoPalette.surface : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(gender == value ? .isSelected : [])
+    }
+
     var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(spacing: 12) {
                     MemberAvatar(model: model, member: Member(id: original.id, name: name, avatar: avatar), size: 80)
-                    PhotosPicker("更换头像", selection: $photo, matching: .images)
+                    PhotosPicker("更换头像", selection: $photo, matching: .images).fieldBox()
                     if loadingPhoto { ProgressView() }
                     if avatar != nil {
                         Button("移除头像", role: .destructive) { avatar = nil; photo = nil; photoError = nil }
@@ -33,16 +42,16 @@ struct ProfileScreen: View {
                     }
                 }.buttonStyle(.borderless).frame(maxWidth: .infinity).padding(.vertical, 12)
                 if let photoError { Text(photoError).foregroundStyle(.red) }
-            }
-            Section("个人资料") {
-                TextField("昵称", text: $name).textContentType(.name).textInputAutocapitalization(.never)
-                Picker("性别", selection: $gender) {
-                    Text("未设置").tag(nil as String?)
-                    Text("男").tag("male" as String?)
-                    Text("女").tag("female" as String?)
-                    Text("其他").tag("other" as String?)
-                }
-            }
+                Text("昵称").font(.subheadline)
+                TextField("昵称", text: $name).textContentType(.name).textInputAutocapitalization(.never).fieldBox()
+                Text("性别").font(.subheadline)
+                HStack(spacing: 2) {
+                    genderOption("未填写", nil)
+                    genderOption("女", "female")
+                    genderOption("男", "male")
+                    if original.gender == "other" { genderOption("其他", "other") }
+                }.padding(3).background(TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 10))
+            }.padding()
         }
         .scrollContentBackground(.hidden).background(TodoPalette.paper)
         .disabled(model.busy)
@@ -104,18 +113,21 @@ struct MemberProfileScreen: View {
     @State private var attempt = 0
 
     var body: some View {
-        Form {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
             if let profile {
                 MemberAvatar(model: model, member: profile, size: 80)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
-                LabeledContent("昵称", value: profile.readableName)
-                LabeledContent("性别", value: ["male": "男", "female": "女", "other": "其他"][profile.gender ?? ""] ?? "未设置")
+                Divider()
+                Text("昵称：" + profile.readableName)
+                Text("性别：" + (["male": "男", "female": "女", "other": "其他"][profile.gender ?? ""] ?? "未填写"))
             } else if let failure {
                 Text(failure)
                 Button("重试") { attempt += 1 }
             } else {
                 ProgressView("正在读取成员资料")
             }
+            }.padding()
         }
         .navigationTitle("成员资料").navigationBarTitleDisplayMode(.inline)
         .scrollContentBackground(.hidden).background(TodoPalette.paper)

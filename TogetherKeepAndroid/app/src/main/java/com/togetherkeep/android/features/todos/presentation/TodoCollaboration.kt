@@ -51,6 +51,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@Composable
+internal fun actionColors(): ButtonColors {
+    val colors = MaterialTheme.colorScheme
+    return ButtonDefaults.buttonColors(
+        containerColor = colors.tertiaryContainer,
+        contentColor = colors.onTertiaryContainer,
+        disabledContainerColor = colors.tertiaryContainer.copy(alpha = 0.52f),
+        disabledContentColor = colors.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun secondaryActionColors() = ButtonDefaults.filledTonalButtonColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    contentColor = MaterialTheme.colorScheme.onSurface
+)
+
 private val avatarColors = listOf(
     Color(0xff426950), Color(0xff6b526b), Color(0xff3b6476),
     Color(0xff81583d), Color(0xff765242), Color(0xff476682)
@@ -253,7 +270,7 @@ internal fun TodoActions(
     allowSwipe: Boolean = false,
     onRequest: (BoardActionRequest) -> Unit,
     onDelete: (String) -> Unit,
-    content: @Composable (Modifier, BoardPressState) -> Unit
+    content: @Composable (Modifier, BoardPressState, Boolean) -> Unit
 ) {
     val press = remember { BoardPressState() }
     val haptics = LocalHapticFeedback.current
@@ -268,7 +285,7 @@ internal fun TodoActions(
         .clickable { press.tap { if (!model.busy) model.show(todo.id) } }
         .semantics { onLongClick("长按打开菜单") { press.arm(); press.onSuppressedTap?.invoke(); true } }
     SwipeDelete(allowSwipe && model.canDelete(todo.ownerId) && todo.titleVersion != null &&
-        !todo.blocked && !model.busy && !model.offline, { onDelete(todo.id) }) { content(target, press) }
+        !todo.blocked && !model.busy && !model.offline, { onDelete(todo.id) }) { content(target, press, it) }
 }
 
 /**
@@ -312,7 +329,7 @@ internal fun BoardActionPanel(
 }
 
 @Composable
-private fun PanelAction(label: String, icon: Int? = null, spoken: String = label, danger: Boolean = false,
+internal fun PanelAction(label: String, icon: Int? = null, spoken: String = label, danger: Boolean = false,
                         enabled: Boolean = true, action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     HorizontalDivider(color = colors.outlineVariant)
@@ -327,20 +344,21 @@ private fun PanelAction(label: String, icon: Int? = null, spoken: String = label
         }
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(17.dp), if (danger) tint else colors.onSurfaceVariant)
         Text(label, color = tint, fontSize = 15.sp, fontWeight = if (icon == null) FontWeight.Bold else FontWeight.Normal)
-        if (danger) {
+        if (danger && label == "删除") {
             Spacer(Modifier.weight(1f))
-            Text("仅创建者", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text("永久删除", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CreateTodoScreen(model: TodoListViewModel, close: () -> Unit) {
+internal fun CreateTodoScreen(model: TodoListViewModel, startShared: Boolean, close: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val chosen = remember { mutableStateMapOf<String, Member>() }
-    var picking by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(startShared) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (picking) model.loadRecentCollaborators() }
     var originalIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var query by rememberSaveable { mutableStateOf("") }
     val recent = model.recentCollaborators
@@ -354,87 +372,126 @@ internal fun CreateTodoScreen(model: TodoListViewModel, close: () -> Unit) {
     BackHandler { if (!model.busy) dismiss() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(dismiss, enabled = !model.busy) { Text("取消") }
-        Text(if (picking) "最近协作人" else "新建 Todo", style = MaterialTheme.typography.titleMedium)
-        if (picking) TextButton({ picking = false }, enabled = !model.busy) { Text("完成 · ${selectedIds.size} 人") }
-        else TextButton({ model.create(title, selectedIds) }, enabled = title.isNotBlank() && !model.busy) { Text("创建") }
+        Text(if (picking) "最近协作人" else "新建清单", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(64.dp))
     }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (picking) {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("搜索姓名") }, singleLine = true)
-            when {
-                recent == null && model.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                recent == null -> TextButton(model::loadRecentCollaborators) { Text("重新加载") }
-                recent.isEmpty() -> Text("还没有协作过的人，可以先创建，再到详情邀请")
-                else -> {
-                    val matches = recent.filter { it.displayName.contains(query.trim(), ignoreCase = true) }
-                    if (matches.isEmpty()) Text("没有找到协作人")
-                    matches.forEach { candidate ->
-                        val checked = candidate.id in selectedIds
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .toggleable(checked, role = Role.Checkbox, onValueChange = { select ->
-                                if (select) chosen[candidate.id] = candidate
-                                selectedIds = ArrayList(if (select) selectedIds + candidate.id else selectedIds - candidate.id)
-                            }), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MemberAvatar(model, candidate, 28.dp)
-                            Text(candidate.displayName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Checkbox(checked, onCheckedChange = null)
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (picking) {
+                Note("先选人，再写标题。只共享这张清单。对方接受邀请后可见。")
+                Text("当前协作人", style = MaterialTheme.typography.labelMedium)
+                when {
+                    recent == null && model.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    recent == null -> TextButton(model::loadRecentCollaborators) { Text("重新加载") }
+                    recent.isEmpty() -> Text("暂无最近协作人。先保存个人清单，再按账号或邀请码邀请。")
+                    else -> {
+                        if (recent.size > 20 || query.isNotEmpty()) {
+                            FormField("按名字搜索", query, { query = it })
+                        }
+                        val matches = recent.filter { it.displayName.contains(query.trim(), ignoreCase = true) }
+                        if (matches.isEmpty()) Text("没有找到协作人")
+                        matches.forEach { candidate ->
+                            val checked = candidate.id in selectedIds
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(checked, role = Role.Checkbox, onValueChange = { select ->
+                                    if (select) chosen[candidate.id] = candidate
+                                    selectedIds = ArrayList(if (select) selectedIds + candidate.id else selectedIds - candidate.id)
+                                }), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MemberAvatar(model, candidate, 28.dp)
+                                Text(candidate.displayName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Checkbox(checked, onCheckedChange = null)
+                            }
                         }
                     }
                 }
-            }
-        } else {
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Todo 标题") },
-                placeholder = { Text("例如：周末采购") }, singleLine = true, enabled = !model.busy)
-            Text("邀请协作（可选）", style = MaterialTheme.typography.titleSmall)
-            if (selectedIds.isEmpty()) Text("暂不邀请，创建后可在详情邀请协作")
-            TextButton({
-                query = ""
-                originalIds = ArrayList(selectedIds)
-                picking = true
-                model.loadRecentCollaborators()
-            }, enabled = !model.busy) { Text("最近协作人") }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                selectedIds.forEach { id ->
-                    val person = chosen[id] ?: recent?.firstOrNull { it.id == id }
-                    val label = person?.displayName ?: "协作人"
-                    InputChip(selected = true, onClick = {
-                        selectedIds = ArrayList(selectedIds - id)
-                        chosen.remove(id)
-                        model.clearInvalidInvitee(id)
-                        model.dismissMessage()
-                    }, enabled = !model.busy, label = {
-                        Text(if (id in model.invalidInvitees) "$label · 不可用" else label,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                        avatar = { person?.let { MemberAvatar(model, it, 20.dp) } },
-                        trailingIcon = { Text("×", Modifier.clearAndSetSemantics { contentDescription = "移除 $label" }) })
+                FilledTonalButton({ selectedIds = arrayListOf(); picking = false }, Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp), colors = secondaryActionColors()) { Text("改为仅自己") }
+            } else {
+                FormField("清单标题", title, { title = it }, hint = "例如，周末采购", enabled = !model.busy)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("共享范围", style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(painterResource(if (selectedIds.isEmpty()) R.drawable.ic_lock else R.drawable.ic_members), null, Modifier.size(18.dp))
+                    Text(if (selectedIds.isEmpty()) "个人" else "单独共享", fontWeight = FontWeight.Bold)
+                }
+                if (selectedIds.isEmpty()) Text("仅自己可见", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton({
+                    query = ""
+                    originalIds = ArrayList(selectedIds)
+                    picking = true
+                    model.loadRecentCollaborators()
+                }, enabled = !model.busy, shape = RoundedCornerShape(10.dp)) { Text("更改范围") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    selectedIds.forEach { id ->
+                        val person = chosen[id] ?: recent?.firstOrNull { it.id == id }
+                        val label = person?.displayName ?: "协作人"
+                        InputChip(selected = true, onClick = {
+                            selectedIds = ArrayList(selectedIds - id)
+                            chosen.remove(id)
+                            model.clearInvalidInvitee(id)
+                            model.dismissMessage()
+                        }, enabled = !model.busy, label = {
+                            Text(if (id in model.invalidInvitees) "$label · 不可用" else label,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                            avatar = { person?.let { MemberAvatar(model, it, 20.dp) } },
+                            trailingIcon = { Text("×", Modifier.clearAndSetSemantics { contentDescription = "移除 $label" }) })
+                    }
                 }
             }
+        }
+        Button({
+            if (picking) picking = false else model.create(title, selectedIds)
+        }, Modifier.fillMaxWidth().heightIn(min = 44.dp), shape = RoundedCornerShape(10.dp),
+            colors = actionColors(), enabled = !model.busy && (if (picking) selectedIds.isNotEmpty() else title.isNotBlank())) {
+            Text(if (picking) "完成 · ${selectedIds.size} 人" else if (selectedIds.isEmpty()) "保存为个人清单" else "保存并邀请 ${selectedIds.size} 人")
         }
     }
 }
 
 @Composable
-internal fun InvitationsScreen(model: TodoListViewModel, close: () -> Unit) {
-    BackHandler { if (!model.busy) close() }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(close, enabled = !model.busy) { Text("‹ 面板") }
-        Text("协作邀请", style = MaterialTheme.typography.titleMedium)
+internal fun InvitationsScreen(model: TodoListViewModel, join: () -> Unit, close: () -> Unit) {
+    var preview by rememberSaveable { mutableStateOf<String?>(null) }
+    val current = model.receivedInvites.firstOrNull { it.id == preview }
+    val back = { if (current != null) preview = null else close() }
+    BackHandler { if (!model.busy) back() }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        TextButton(back, Modifier.align(Alignment.CenterStart), enabled = !model.busy) { Text("‹ 返回") }
+        Text(if (current == null) "协作邀请" else "确认邀请", style = MaterialTheme.typography.titleMedium)
     }
-    if (model.receivedInvites.isEmpty()) Text("暂无协作邀请")
+    if (current != null) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("单张清单邀请")
+            Text(current.title, style = MaterialTheme.typography.titleLarge)
+            Text("邀请人 " + current.inviter.displayName)
+            current.expiresAt?.let { time ->
+                val expiry = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(time))
+                Text("$expiry 前有效", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Note("只共享这张清单的已有及后续内容，不会建立关系。")
+            TextButton({ model.respondToInvite(current.id, false) { preview = null } }, Modifier.fillMaxWidth(), enabled = !model.busy) { Text("拒绝邀请", color = MaterialTheme.colorScheme.error) }
+            Spacer(Modifier.weight(1f))
+            Button({ model.respondToInvite(current.id, true, close) }, Modifier.fillMaxWidth(), colors = actionColors(), enabled = !model.busy, shape = RoundedCornerShape(10.dp)) { Text("仅加入这张清单") }
+        }
+        return
+    }
+    Text("收到的邀请", style = MaterialTheme.typography.labelMedium)
+    if (model.receivedInvites.isEmpty()) Text("暂无邀请", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodySmall)
     LazyColumn {
         items(model.receivedInvites, key = { it.id }) { invitation ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.fillMaxWidth().clickable { preview = invitation.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MemberAvatar(model, invitation.inviter, 28.dp)
+                Icon(painterResource(R.drawable.ic_checklist), null, Modifier.size(30.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(9.dp)).padding(6.dp),
+                    tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(invitation.title)
-                    Text("${invitation.inviter.displayName} 邀请你协作", style = MaterialTheme.typography.bodySmall)
+                    Text("${invitation.inviter.displayName} · 仅此清单 · 待接受", style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton({ model.respondToInvite(invitation.id, false) {} }, enabled = !model.busy) { Text("拒绝") }
-                Button({ model.respondToInvite(invitation.id, true, close) }, enabled = !model.busy) { Text("接受") }
+                Text("›")
             }
         }
+        item { FilledTonalButton(join, Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = secondaryActionColors()) { Text("用邀请码加入") } }
     }
 }

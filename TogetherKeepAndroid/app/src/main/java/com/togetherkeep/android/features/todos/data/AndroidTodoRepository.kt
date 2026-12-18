@@ -193,7 +193,8 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
     override suspend fun receivedInvites() = try {
         request("/invites").getJSONArray("invites").mapObjects {
             ReceivedInvite(it.getString("id"), it.getJSONObject("todo").getString("title"),
-                member(it.getJSONObject("inviter")), it.getJSONObject("todo").getString("id"))
+                member(it.getJSONObject("inviter")), it.getJSONObject("todo").getString("id"),
+                it.optLong("expiresAt").takeIf { time -> time > 0 })
         }
     } catch (e: ApiFailure) {
         if (e.status != 404 || e.code != null) throw e
