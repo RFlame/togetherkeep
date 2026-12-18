@@ -1,0 +1,137 @@
+{
+  "time": "19:13:00 UTC+08:00",
+  "seconds": 3.22,
+  "action": "启动入口 Status: ok, LaunchState: WARM, TotalTime: 238, WaitTime: 315",
+  "foreground": "com.togetherkeep.android/.app.MainActivity",
+  "address_sha256": "9b0a6f161a270bcfdcfa3f0584c231a6b33faeea425d39c82527d7c1443b98e2",
+  "controls": [
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,173][499,263]",
+      "text": "TogetherKeep"
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[70,337][140,390]",
+      "text": "登录"
+    },
+    {
+      "class": "android.view.View",
+      "clickable": "true",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[168,301][294,427]",
+      "text": ""
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[196,337][266,390]",
+      "text": "注册"
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,463][116,516]",
+      "text": "账户"
+    },
+    {
+      "class": "android.widget.EditText",
+      "clickable": "true",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,553][1038,721]",
+      "text": ""
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[84,616][214,679]",
+      "text": "用户名"
+    },
+    {
+      "class": "android.widget.EditText",
+      "clickable": "true",
+      "enabled": "true",
+      "password": "true",
+      "bounds": "[42,758][1038,926]",
+      "text": ""
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[84,821][171,884]",
+      "text": "密码"
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,963][188,1016]",
+      "text": "同步服务"
+    },
+    {
+      "class": "android.widget.EditText",
+      "clickable": "true",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,1053][1038,1278]",
+      "text": "URL#9b0a6f161a27"
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[84,1051][213,1097]",
+      "text": "服务地址"
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[84,1232][818,1278]",
+      "text": "other(30)"
+    },
+    {
+      "class": "android.view.View",
+      "clickable": "true",
+      "enabled": "false",
+      "password": "false",
+      "bounds": "[42,1316][1038,1442]",
+      "text": ""
+    },
+    {
+      "class": "android.widget.TextView",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[503,1352][577,1405]",
+      "text": "登录"
+    },
+    {
+      "class": "android.widget.Button",
+      "clickable": "false",
+      "enabled": "true",
+      "password": "false",
+      "bounds": "[42,1326][1038,1431]",
+      "text": ""
+    }
+  ]
+}

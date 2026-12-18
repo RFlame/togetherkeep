@@ -1,0 +1,378 @@
+{
+  "TogetherKeepAndroid/app/build.gradle.kts": {
+    "sha256": "3025b33fe512d9db488d999dae831e127363d1e791a6f12efce549d68a0ee5f3",
+    "lines": 77
+  },
+  "TogetherKeepAndroid/app/src/debug/AndroidManifest.xml": {
+    "sha256": "f240b5a00d64c0fe8fb92f932ce0d10cd756d1462c7d31458ed596345dab39fb",
+    "lines": 3
+  },
+  "TogetherKeepAndroid/app/src/main/AndroidManifest.xml": {
+    "sha256": "32f11c5c597f62d529ec6047fd672823dc23f813667ec4915ab02e1587f54cfa",
+    "lines": 20
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/app/MainActivity.kt": {
+    "sha256": "8344a21fec3f178fa309477e35295e2617c8a1559799ed163d1713196bbdfc9b",
+    "lines": 25
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/data/AndroidTodoRepository.kt": {
+    "sha256": "7a4c2777fed9191e79482897ed75816fc728ec41b3bb0eb6a6db93b92fe0c9ee",
+    "lines": 352
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/domain/TodoRepository.kt": {
+    "sha256": "88dbf6f7687947551f71092024eeff797471203ef2773d2c6bc402671fb22eb4",
+    "lines": 87
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/InviteQr.kt": {
+    "sha256": "35620ba58ab8a852782b910255d7fda9254f8538acd32e8e8955d7da5ef56631",
+    "lines": 97
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/ProfileScreen.kt": {
+    "sha256": "818e7395d4170080d3df2f7fab36813b86c337e5940fdcd40d3ea6c39d621b1b",
+    "lines": 231
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoCollaboration.kt": {
+    "sha256": "1380aeb26c3db25579a6c0bccf588fa038178dd6f88c9a2544d946ad57a7577c",
+    "lines": 414
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoListScreen.kt": {
+    "sha256": "c725d3874ed6ebdeb2343c2521f9908bc21f76e1e605015de0af3a0de6805478",
+    "lines": 794
+  },
+  "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoListViewModel.kt": {
+    "sha256": "6681e5d9c927ce961248997c68b9e50c3152811a1d4f95ab87d7f465663de1e2",
+    "lines": 478
+  },
+  "TogetherKeepAndroid/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": {
+    "sha256": "39a1260bd4804acf53ce29da15351338287b17c6f9f0ba861d2757c81cb1d560",
+    "lines": 6
+  },
+  "TogetherKeepAndroid/app/src/main/res/values-zh-rCN/strings.xml": {
+    "sha256": "1626fb6373b475de2e255d7b31bd61ea36d629d8f4a11a9ee2022935c73bee3e",
+    "lines": 4
+  },
+  "TogetherKeepAndroid/app/src/main/res/values/strings.xml": {
+    "sha256": "72c4eb9aa1eac67f965fc50b2856998e5c6987c0cdc97ddc1e425141b44ce331",
+    "lines": 4
+  },
+  "TogetherKeepHarmony/AppScope/app.json5": {
+    "sha256": "812b3b7958c6d6249acb7c73194b9b2ba485ae043252ef7a6e138d3ba311abbc",
+    "lines": 11
+  },
+  "TogetherKeepHarmony/AppScope/resources/base/element/string.json": {
+    "sha256": "6e88f7e1e7f4060f026b8f14cb5d737d50d796783b492f2628e63155f19fdd6e",
+    "lines": 3
+  },
+  "TogetherKeepHarmony/AppScope/resources/base/media/app_layered_image.json": {
+    "sha256": "16ff86da39941b6a6ac37f0c379e07047b5e87fe0855e0d012649f34f2437521",
+    "lines": 6
+  },
+  "TogetherKeepHarmony/AppScope/resources/zh_CN/element/string.json": {
+    "sha256": "6b9294a012c58ef9815097a02f07255bdfb4f75445e756ebe710dbb5879b9cff",
+    "lines": 3
+  },
+  "TogetherKeepHarmony/entry/build-profile.json5": {
+    "sha256": "0208a259cf0a363603916df2cd3a16c3aec14f504c0ec5b0ffd86449e0408a48",
+    "lines": 5
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/entryability/EntryAbility.ets": {
+    "sha256": "167da5429da5b0bbcde4fb4568dbbaf985e396e7405ccc9681a060204fe6268f",
+    "lines": 13
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/data/AvatarCache.ets": {
+    "sha256": "7f1a6280559685fc5dd63019882ea27155f0872332e082e5c18303d8832099b7",
+    "lines": 96
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/data/LocalTodoRepository.ets": {
+    "sha256": "7de44689c8274109b1d85f7a82f3aa4a4c0ce449519e7bbf04658cb44dfeffbb",
+    "lines": 203
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/InviteQRCode.ets": {
+    "sha256": "12fe840e22252b67ea4c705fdb525a0fde87308afecb33a25e4471316e608aca",
+    "lines": 12
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/TodoRepository.ets": {
+    "sha256": "204e77efef302959abcb0039ec1ee7204fd23a3b775ac3092a78ad6986519afd",
+    "lines": 83
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/AvatarImage.ets": {
+    "sha256": "012baa7d442f6854ac1067a2e86ad86620dd8e485587df096b17f0f5e038b24e",
+    "lines": 75
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/CollaborationLine.ets": {
+    "sha256": "af46e433f6ae2b7bc7993a065b3d989d176eca7cd658355c2905c9ea5308c0dd",
+    "lines": 164
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/TodoListModel.ets": {
+    "sha256": "8878ef6b2174b7c6afdc183e829823df846e9065f7880fbdd8b56747edd71d38",
+    "lines": 795
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/TodoListScreen.ets": {
+    "sha256": "af07ba770f7d0ef8b48ac3b7e74e8590d42856355611ad7c92c3bfb7d052928e",
+    "lines": 1009
+  },
+  "TogetherKeepHarmony/entry/src/main/ets/pages/Index.ets": {
+    "sha256": "de6cbd5b38e6f65521d6ec12bfe3f3e1efc28ad678fa706dff20857a6007d620",
+    "lines": 30
+  },
+  "TogetherKeepHarmony/entry/src/main/module.json5": {
+    "sha256": "42727d015854f1bae8cbff1f5bc00057aeeaec3eb261ca79be51674dd39cb574",
+    "lines": 24
+  },
+  "TogetherKeepHarmony/entry/src/main/resources/base/element/color.json": {
+    "sha256": "2288cd2968629f21cbaa4f901f5056a0bd8830a3f3280ac602452a4970c0b676",
+    "lines": 60
+  },
+  "TogetherKeepHarmony/entry/src/main/resources/base/profile/main_pages.json": {
+    "sha256": "260ab244ff80862ee0f882a00e910f8373a870ec3eaeede0637eea10b403fa2e",
+    "lines": 3
+  },
+  "TogetherKeepHarmony/entry/src/main/resources/dark/element/color.json": {
+    "sha256": "02bce66ecb7e73e27386097a45678514440460b510b89752123d04a939c85abe",
+    "lines": 60
+  },
+  "TogetherKeepiOS/Info.plist": {
+    "sha256": "4d6c62ed4a1df78d871ade808a1682ee47f3acbc60c0fbb188adac9fd69599a6",
+    "lines": 14
+  },
+  "TogetherKeepiOS/Sources/App/TogetherApp.swift": {
+    "sha256": "58a1de09ad88ff6ca4c9bd2c8fc6adaf7eb4bb09dc897babbcc8e04e5e9b803b",
+    "lines": 10
+  },
+  "TogetherKeepiOS/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "sha256": "98495ad3c4d1132f928369220121d11d7fd2cbd64015140fb7fb89c87af66512",
+    "lines": 38
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Data/LocalTodoRepository.swift": {
+    "sha256": "5aca103e60bce6564696054395ad893c4602b3f5069703e7b1868fae0183b8cd",
+    "lines": 274
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift": {
+    "sha256": "0f6050b78cfb6c10601542265fe0b967fc287d9479ea48af55d6c7d7ab8edc09",
+    "lines": 269
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/CollaborationViews.swift": {
+    "sha256": "75572a1f121b1187e9f66f497a9026682643a0f013bcada1ec61f357175ea339",
+    "lines": 373
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/InviteQRCode.swift": {
+    "sha256": "5608362a605d739ad73d5ed328a91553cc9c0d9675956cda329be3ac361ea564",
+    "lines": 29
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/InviteScanner.swift": {
+    "sha256": "cd06094aead02a61e52f182ad895ef239e682e70ae94122f136311a5b4c975fd",
+    "lines": 183
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/ProfileScreen.swift": {
+    "sha256": "9d51319dbc2174b93ad4d00a8b3686f00adea16e06896173cf0dead3920d5c74",
+    "lines": 128
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift": {
+    "sha256": "aec5cbc3636b214fb618e980d5b21ef2cc0a43a7a96e7f787b863c834dcffdd3",
+    "lines": 48
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift": {
+    "sha256": "24f0f3e380d0ddc6157d8e353c6c0d1bf1188a897f0e79835ed0e4d1ee8148f5",
+    "lines": 653
+  },
+  "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListScreen.swift": {
+    "sha256": "cf51a3f8c4248522b541c780798cefed98a726f964bbae6dcb40d58454775433",
+    "lines": 997
+  },
+  "TogetherKeepiOS/Sources/en.lproj/InfoPlist.strings": {
+    "sha256": "5978a7d1a3d7f77918338f5d49ce115fa0ed7e09f1deb19cb3a8ad4d6e365a24",
+    "lines": 1
+  },
+  "TogetherKeepiOS/Sources/zh-Hans.lproj/InfoPlist.strings": {
+    "sha256": "a547d4f80c410b2882338758611e345796ba0b869112db8e8733edd038f47ba7",
+    "lines": 1
+  },
+  "TogetherKeepiOS/TogetherKeepiOS.xcodeproj/project.pbxproj": {
+    "sha256": "6430b2c81bd17baf1372cf125a13c533fe5731fe46195af78f4840e008874dea",
+    "lines": 258
+  },
+  "acceptance/README.md": {
+    "sha256": "8a7ded639a86749689136100f5337908aa688f44de95a925049aefb8a8da62bc",
+    "lines": 92
+  },
+  "acceptance/cases/ARCHIVE-001.md": {
+    "sha256": "304a1419ccd41080b99ab1dae54793fa451861dec479413abe077f92e7c158b0",
+    "lines": 19
+  },
+  "acceptance/cases/AUTH-001.md": {
+    "sha256": "855e90f967fd5ed0a450f07c62ed5bed79748737b541bcb2aca882d743ab8d26",
+    "lines": 13
+  },
+  "acceptance/cases/AUTH-002.md": {
+    "sha256": "09523e2cfd5c5dffbc2d748df7aaf599550e1657e34cbd0c4e4ff0a65536ed10",
+    "lines": 13
+  },
+  "acceptance/cases/AUTH-003.md": {
+    "sha256": "70e5b368c92071a2249473405e8389c1640a7ce0aaa4d8f1e81e72a621b0a82a",
+    "lines": 15
+  },
+  "acceptance/cases/AUTH-004.md": {
+    "sha256": "a7c65f0bf45c317041f3fb60c9e2f3ca3681fa54350dfb04962938e09d723317",
+    "lines": 27
+  },
+  "acceptance/cases/AUTH-005.md": {
+    "sha256": "2d34c4c55fca0850e39d46562c813368f518440146e9174052b1b2899ab232e2",
+    "lines": 15
+  },
+  "acceptance/cases/COLLAB-001.md": {
+    "sha256": "7a9d977e02ce695a9c39e55a74635ca726f806b4bbadc51f71e1544943aa7600",
+    "lines": 13
+  },
+  "acceptance/cases/DELETE-001.md": {
+    "sha256": "5b1eba5f6f672149ab7f6001a6f84a69650b657c11ea3cd4ab1007d810513f12",
+    "lines": 14
+  },
+  "acceptance/cases/DELETE-002.md": {
+    "sha256": "ba455201053caf69328544d8297f997e0619b3ae6556e26fd3a1bcb04ffc80a9",
+    "lines": 15
+  },
+  "acceptance/cases/DRAFT-001.md": {
+    "sha256": "242b44df3ae93868ead2acc781746362a053167104713b6a0beaaf4b3307441f",
+    "lines": 16
+  },
+  "acceptance/cases/INVITE-001.md": {
+    "sha256": "13229cdb3742c480221633d66e5c99bd09580ff2e6c739f41067c9702cee55cb",
+    "lines": 13
+  },
+  "acceptance/cases/INVITE-002.md": {
+    "sha256": "4c07ea1577d674dbfb933e81c258244fff05dbd5c88c74c5953a49f8de86755c",
+    "lines": 18
+  },
+  "acceptance/cases/INVITE-003.md": {
+    "sha256": "50a24fd65a3c0810884b8523318e7c165e4a113a40a213e285317233863361d4",
+    "lines": 27
+  },
+  "acceptance/cases/ITEM-001.md": {
+    "sha256": "9debeab5711e23b8a974e698d80f0a5ba968402a86f19a72b06c4255af3742ad",
+    "lines": 19
+  },
+  "acceptance/cases/ITEM-002.md": {
+    "sha256": "27a31c74773763554a7ccebd2f946f1101cbf17eb0bc1f0419e1bb06da1e2df1",
+    "lines": 15
+  },
+  "acceptance/cases/ITEM-003.md": {
+    "sha256": "5ac24aa1bf7f8b9285e1dcad6a791fa2f9df6e1060637e6929a2e660e0d4cb6c",
+    "lines": 17
+  },
+  "acceptance/cases/LOCK-001.md": {
+    "sha256": "fdd4653829cc8c33ca9e2d8338fb7afd9270722a1747e936d60aae916456719f",
+    "lines": 17
+  },
+  "acceptance/cases/LOCK-002.md": {
+    "sha256": "e7f7b2b7ceb7c0139ccdfead07cfb047ef502debd91fae15b896c1210c38b4b7",
+    "lines": 22
+  },
+  "acceptance/cases/MEMBER-001.md": {
+    "sha256": "76a780bf890aebfeec2575f6c3d869a67657cb850f74cb45f4493ef1b2ef8d2a",
+    "lines": 18
+  },
+  "acceptance/cases/PROFILE-001.md": {
+    "sha256": "c0bbf7eaba6d0c40e0f61e25c2933ca23c5fde3a477f626c3969361d02ea8b52",
+    "lines": 16
+  },
+  "acceptance/cases/RECORD-001.md": {
+    "sha256": "51997b7db33c1d462f444c53ddae9dc4f71f20028cff9213666b548cbf188476",
+    "lines": 16
+  },
+  "acceptance/cases/RECORD-002.md": {
+    "sha256": "13714ea642022566868fca293fd1a5bd501059a0dd05ee80691d71aad5a16dbf",
+    "lines": 14
+  },
+  "acceptance/cases/SCAN-001.md": {
+    "sha256": "4357cadc08dcfe4a02d6f0b48edbea661bb3574e07c9d2d69b1e48cb65a3ae62",
+    "lines": 17
+  },
+  "acceptance/cases/SCAN-002.md": {
+    "sha256": "56d06cad62ef1531e8093752ddb9f5a7875574dfe1ca34146c3544773f9e6354",
+    "lines": 19
+  },
+  "acceptance/cases/SYNC-001.md": {
+    "sha256": "b9dac3bcea13b08eaf11e7c49df76abf1049a544ac2da9608d3dfc422c43ac69",
+    "lines": 13
+  },
+  "acceptance/cases/TITLE-001.md": {
+    "sha256": "3b139f5f6aa9f7cde4010434018e72d3c6865fa0d240b7cc8528fc46a04dc2c4",
+    "lines": 14
+  },
+  "acceptance/fixtures/accounts.md": {
+    "sha256": "23784358fc39fa8bc39a9bb811c1301f35c78e087f3de02905cce1e1d84ce680",
+    "lines": 29
+  },
+  "acceptance/fixtures/environments.md": {
+    "sha256": "680e91050b5c0bbf903f2cea6ea3494591524dbc356936a459c15b85598e868e",
+    "lines": 29
+  },
+  "acceptance/fixtures/fault-scenarios.md": {
+    "sha256": "59d345e9db99bc212fff0d6791461ee290e15a0a6762bb48421cd25e53da3638",
+    "lines": 24
+  },
+  "acceptance/fixtures/test-data.md": {
+    "sha256": "11ed1acc0387b6e8e0f4fb2bc6111b884e78835010123d04c9babc334883c737",
+    "lines": 37
+  },
+  "acceptance/suites/core.md": {
+    "sha256": "69733bb271f2a4d6ce25dc6a77014d791ea7259f61c9ee091d0a11b123216e03",
+    "lines": 36
+  },
+  "acceptance/suites/cross-platform.md": {
+    "sha256": "fb5175636443840d3d2e9a1047177be8f4f76e5ab9a474ff080dd91fdda52bb5",
+    "lines": 28
+  },
+  "acceptance/suites/smoke.md": {
+    "sha256": "a409eccf392d4b37ef11fb6b1eaca00da87393ea34237d64c4ea725eabddd6d6",
+    "lines": 13
+  },
+  "contracts/README.md": {
+    "sha256": "e09f6973f5ebe8eabc442148e66c6310f375484bcef08a054d137f7d7806dd2b",
+    "lines": 28
+  },
+  "contracts/check-records-v1.md": {
+    "sha256": "93b0276c56a131591e58cb3dfe48d819119e00da1b037abcaec7d83acbf1dc32",
+    "lines": 76
+  },
+  "contracts/collab-invite-archive-v1.md": {
+    "sha256": "a453ee9f5959d9c3643cbb18f051e906f41dd796512f2d04733626dde54ff08f",
+    "lines": 145
+  },
+  "contracts/state/example.json": {
+    "sha256": "de15c3b85f720a75c10611526da1a9def4854997c90998404c1aea6d6f0a823f",
+    "lines": 64
+  },
+  "docs/DESIGN.md": {
+    "sha256": "539d70d270f77b5cd4ce58bb7bdfbedb90bba50db1144abe26b8b0fdf2076f8e",
+    "lines": 156
+  },
+  "docs/PRD.md": {
+    "sha256": "fc747e2e21e2b822c06ad754ca0675e7a15f36246dcdc1edc0227478ade5da27",
+    "lines": 355
+  },
+  "docs/UI_AUTOMATION.md": {
+    "sha256": "ea90debbdd35c23bd47c6f4c8dbd1a33fc49a87bf476ee987bc6e23fe808fd68",
+    "lines": 93
+  },
+  "docs/adr/0001-board-waterfall.md": {
+    "sha256": "135647bbb33c8011953f56626acc499eb833818ff257734046a20d37767f2d57",
+    "lines": 3
+  },
+  "docs/adr/0002-immediate-completed-order.md": {
+    "sha256": "0d2f8ce39d91bcd7b94a6a4d51b7d1ad7b6973f4ce6db7a2bfecdb86468767da",
+    "lines": 3
+  },
+  "docs/adr/0003-internal-beta-distribution.md": {
+    "sha256": "4a82ca42c55aac7bddcfd40d83477ab15b4b4d80fc6524868d80ff895c2e02b7",
+    "lines": 5
+  },
+  "docs/adr/0004-item-operation-records.md": {
+    "sha256": "57ee08f6c0f08074f7ad34683216af197498deb5176ab232268005f7e1be5178",
+    "lines": 30
+  },
+  "service/server.py": {
+    "sha256": "ed2c4b8b14ea8e2fd6e01f2c6f542dc8ac48f9c1a3c5788349ce7dffa3081d66",
+    "lines": 1009
+  }
+}

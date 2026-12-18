@@ -1,0 +1,45 @@
+✔ leaving the QR camera returns to manual entry without submitting an invitation (3.2365ms)
+✔ checking reorders immediately and rolls back even when the refresh fails (1.5591ms)
+✔ creator and accepted collaborators follow the snapshot order and exclude pending invitations (0.7259ms)
+✔ personal archives are excluded from other tabs and restore to the original applicable tab (1.8722ms)
+✔ unarchiving a card from the archive tab returns to the recorded 协作 tab (0.8974ms)
+✔ unarchiving a list row from the archive tab returns to the recorded 协作 tab (0.5351ms)
+✔ unarchiving falls back to 全部 when the recorded tab no longer matches the todo category (0.9486ms)
+✔ invalid archive origins fall back to 全部 (1.2427ms)
+✔ a failed unarchive does not lose the origin for a later successful retry (1.1833ms)
+✔ a failed unarchive keeps the archive tab and the archived state (0.715ms)
+✔ invited creation deduplicates recent choices and preserves selection and retry identity on failure (2.3079ms)
+✔ full invitation acceptance leaves the same invitation available for retry (1.1941ms)
+✔ the pending invitation count source keeps unexpired invitations only (0.9026ms)
+✔ member invitation handles a full response and prevents a request when the snapshot is full (0.9375ms)
+✔ empty Todos stay pending, both groups are stable, and filters keep their membership rules (0.4649ms)
+✔ details and the three-item preview group in source order, and actions follow item IDs across groups (1.3539ms)
+✔ a simulated collaborator snapshot updates the foreground board, detail, and preview (12.7698ms)
+✔ cards preview the first three ordered items and only then ask for 查看全部 (0.7449ms)
+✔ the creator line names me, the other person, or a missing creator (0.4924ms)
+✔ a legacy list without owner information follows the iOS rule on every surface (0.288ms)
+✔ archiving a list that is gone locally still records the origin and reports the notice (0.3595ms)
+✔ unarchiving a list that is gone locally falls back to 全部 and clears the origin (0.331ms)
+✔ a 401 on a collaboration request ends the session (0.5865ms)
+✔ deleting a list clears its archive origin (0.6438ms)
+✔ removing a member clears the archive origin only for my own removal (0.6151ms)
+✔ history follows the snapshot while expanded, falls back on failure and drops on removal (4.8106ms)
+✔ late history cannot undo collapse or logout, and 401 ends a session (0.7088ms)
+✔ restoring an unsent draft reacquires the lease before editing and compares versions (0.7367ms)
+✔ record labels use local days and unknown action fallback (1.744ms)
+✔ leaving after an unsent save immediately releases the lease and keeps a fenced replay (1388.6437ms)
+✔ a lost successful response replays the exact request and leaves the new session lease active (1219.4207ms)
+✔ a lock reply without titleVersion releases its lease on both opening and recovery (1199.6773ms)
+✔ one session edits the title and the other can take over after cancellation (1406.1533ms)
+✔ deletion uses the creator of each record (1223.6903ms)
+✔ profile edits are committed only on success and survive login (1533.8627ms)
+✔ profile replies are ignored after switching members, logging out, or losing the last relationship (1.0305ms)
+✔ collaborator profile observes live shared Todos and rejects writes (1307.6999ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10054.0528

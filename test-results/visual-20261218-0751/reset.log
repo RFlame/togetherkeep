@@ -1,0 +1,24 @@
+2026-12-18T08:16:17.1944861+08:00
+Night mode: no
+Success
+[Info]App uninstall path: msg:uninstall bundle successfully. 
+
+AppMod finish
+
+127.0.0.1:5557    tcp:18851 tcp:18851    [Reverse]
+Remove forward ruler success, ruler:tcp:18851 tcp:18851
+
+[Empty]
+
+Performing Streamed Install
+Success
+[Info]App install path:D:\AI\Work\PersonalProject\github\togetherkeep\TogetherKeepHarmony\entry\build\default\outputs\default\entry-default-unsigned.hap msg:install bundle successfully. 
+AppMod finish
+Starting: Intent { cmp=com.togetherkeep.android/.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.togetherkeep.android/.app.MainActivity
+TotalTime: 3405
+WaitTime: 3414
+Complete
+start ability successfully.

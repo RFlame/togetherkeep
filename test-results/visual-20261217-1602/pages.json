@@ -1,0 +1,483 @@
+{
+  "title": "相互记 · 双端 UI 复验",
+  "source": "交互主稿 v1.4 · d60d5906bc34",
+  "mode": "模拟器 · 满分验收",
+  "baseline": "本批次于 2026 年 12 月 17 日 16:27 至 16:30 采集。dev / a77bb94 加工作区修复。两个原生客户端均卸载重装，实测截图来自同批最终包。",
+  "installation": {
+    "Android": {
+      "device": "Medium Phone API 37 · Android 17 · emulator-5554",
+      "app": "com.togetherkeep.android · 1.0 (1)",
+      "uninstalled": "原应用卸载成功，重新安装本地构建包",
+      "build": "Gradle debug APK · SHA-256 DB7CD7542FE3",
+      "startup": "MainActivity 在前台，已核对登录页",
+      "final": "已清理临时会话，保留未登录的修复版"
+    },
+    "HarmonyOS": {
+      "device": "Mate 90 Pro · 7.0.0.130 · 127.0.0.1:5557",
+      "app": "com.togetherkeep.hm · 1.0.0 (1000000)",
+      "uninstalled": "原应用卸载成功，重新安装本地构建包",
+      "build": "Hvigor 模拟器未签名 HAP · SHA-256 6EAECF398354",
+      "startup": "EntryAbility 在前台，已核对登录页",
+      "final": "已清理临时会话，保留未登录的修复版"
+    }
+  },
+  "notes": [
+    "复验上次报告的 14 个状态。中文、浅色、竖屏，独立对照主稿，仅 100 分通过。未复测其余 19 个状态、深色和大字号。没有未评分项。",
+    "按项目规范使用中文应用名和纯文字视图切换。动态时间、头像取色、系统栏、原生字体光栅化及模拟器取景内容不计分。100 分表示该状态未发现需扣分的视觉差异。",
+    "Android 内容宽 1080 px，2.625 px/dp，系统栏各 63 px，扫码页顶栏隐藏。鸿蒙内容宽 1280 px，3.5 px/vp，系统栏 136 和 98 px。设计稿分别按原始内容区渲染。",
+    "复用上次设计图。本次六项详情均在协作前采集，统一匹配单人成员数量。对照样本为周末采购、六条未完成事项、协作者 Zhou 和邀请周末野餐。",
+    "鸿蒙卡片和列表均通过长按、取消、短按和返回回归。两端实测从长按菜单进入协作成员和归档。扫码只验取景与手动输入回退，未实测真机解码。",
+    "详情标题长按可打开更多操作。聚焦定向邀请的用户名后显示选择协作人，点击成员头像可刷新资料。建议后续在真机复测相机和无障碍交互。",
+    "隔离服务已停止，临时数据库和转发已移除。结束时以相同安装包重装，两台模拟器均停在登录页。"
+  ],
+  "pages": [
+    {
+      "title": "长按清单菜单",
+      "state": "六项个人清单 · 长按后松手",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-menu.png",
+          "design": "ref-a-menu.png",
+          "issues": [],
+          "time": "16:28:39",
+          "passed": "标题与更多操作在同一行，协作、归档、删除图标靠左，仅创建者提示靠右。底部取消、圆角、投影和手势区间距均已核对。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-menu.png",
+          "design": "ref-h-menu.png",
+          "issues": [],
+          "time": "16:28:41",
+          "passed": "标题与更多操作在同一行，协作、归档、删除图标靠左，仅创建者提示靠右。底部取消、圆角、投影和手势区间距均已核对。"
+        }
+      ]
+    },
+    {
+      "title": "登录",
+      "state": "空表单 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-login.png",
+          "design": "ref-a-login.png",
+          "issues": [],
+          "time": "16:27:07",
+          "passed": "登录段选中，账号和同步服务分组、外置字段标签与深金色提交按钮完整。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-login.png",
+          "design": "ref-h-login.png",
+          "issues": [],
+          "time": "16:27:07",
+          "passed": "登录段选中，账号和同步服务分组、外置字段标签与深金色提交按钮完整。"
+        }
+      ]
+    },
+    {
+      "title": "注册",
+      "state": "空表单 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-register.png",
+          "design": "ref-a-register.png",
+          "issues": [],
+          "time": "16:27:08",
+          "passed": "注册段选中，密码长度提示可见，注册并进入面板为整行深金色按钮。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-register.png",
+          "design": "ref-h-register.png",
+          "issues": [],
+          "time": "16:27:09",
+          "passed": "注册段选中，密码长度提示可见，注册并进入面板为整行深金色按钮。"
+        }
+      ]
+    },
+    {
+      "title": "空清单详情",
+      "state": "创建者 · 无事项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-blankdetail.png",
+          "design": "ref-a-blankdetail.png",
+          "issues": [],
+          "time": "16:28:25",
+          "passed": "面板返回和成员入口分居两侧，标题居中。时钟、日期、标题尾标、空态和底部添加入口均已核对。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-blankdetail.png",
+          "design": "ref-h-blankdetail.png",
+          "issues": [],
+          "time": "16:28:26",
+          "passed": "面板返回和成员入口分居两侧，标题居中。时钟、日期、标题尾标、空态和底部添加入口均已核对。"
+        }
+      ]
+    },
+    {
+      "title": "六项详情",
+      "state": "一位创建者 · 六项未完成",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-detail.png",
+          "design": "ref-a-detail.png",
+          "issues": [],
+          "time": "16:28:33",
+          "passed": "六个事项与首项备注均可见，进度、标题和日期顺序、勾选圆圈、行尾箭头和末行分隔线符合主稿。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-detail.png",
+          "design": "ref-h-detail.png",
+          "issues": [],
+          "time": "16:28:33",
+          "passed": "六个事项与首项备注均可见，进度、标题和日期顺序、勾选圆圈、行尾箭头和末行分隔线符合主稿。"
+        }
+      ]
+    },
+    {
+      "title": "协作只读",
+      "state": "Zhou 持锁 · 两人",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-readonly.png",
+          "design": "ref-a-readonly.png",
+          "issues": [],
+          "time": "16:29:35",
+          "passed": "核对编辑人、金色横幅、只读标记、标题及六行线框锁、底部写草稿入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-readonly.png",
+          "design": "ref-h-readonly.png",
+          "issues": [],
+          "time": "16:29:35",
+          "passed": "核对编辑人、金色横幅、只读标记、标题及六行线框锁、底部写草稿入口。"
+        }
+      ]
+    },
+    {
+      "title": "归档详情",
+      "state": "创建者 · 已归档",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-archivedetail.png",
+          "design": "ref-a-archivedetail.png",
+          "issues": [],
+          "time": "16:29:54",
+          "passed": "归档图标、浅底说明区、文字式取消归档、日期与六项详情顺序完整。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-archivedetail.png",
+          "design": "ref-h-archivedetail.png",
+          "issues": [],
+          "time": "16:29:54",
+          "passed": "归档图标、浅底说明区、文字式取消归档、日期与六项详情顺序完整。"
+        }
+      ]
+    },
+    {
+      "title": "协作成员",
+      "state": "创建者 · 邀请输入框为空",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-members.png",
+          "design": "ref-a-members.png",
+          "issues": [],
+          "time": "16:28:27",
+          "passed": "成员分组、创建者标记、用户名输入、整行发送按钮、链接邀请说明和居中生成入口均已核对。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-members.png",
+          "design": "ref-h-members.png",
+          "issues": [],
+          "time": "16:28:28",
+          "passed": "成员分组、创建者标记、用户名输入、整行发送按钮、链接邀请说明和居中生成入口均已核对。"
+        }
+      ]
+    },
+    {
+      "title": "双人成员列表",
+      "state": "创建者 · 邀请输入框为空",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-partner.png",
+          "design": "ref-a-partner.png",
+          "issues": [],
+          "time": "16:29:24",
+          "passed": "两位成员与对应角色、移除操作及两组邀请入口按主稿排列。空表单无额外的选择协作人按钮。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-partner.png",
+          "design": "ref-h-partner.png",
+          "issues": [],
+          "time": "16:29:26",
+          "passed": "两位成员与对应角色、移除操作及两组邀请入口按主稿排列。空表单无额外的选择协作人按钮。"
+        }
+      ]
+    },
+    {
+      "title": "成员资料",
+      "state": "查看 Zhou · 未设置性别",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-memberprofile.png",
+          "design": "ref-a-memberprofile.png",
+          "issues": [],
+          "time": "16:29:26",
+          "passed": "资料页有居中标题、72 单位头像、分隔线、昵称与未填写的性别。刷新入口未占用额外一行。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-memberprofile.png",
+          "design": "ref-h-memberprofile.png",
+          "issues": [],
+          "time": "16:29:28",
+          "passed": "资料页有居中标题、72 单位头像、分隔线、昵称与未填写的性别。刷新入口未占用额外一行。"
+        }
+      ]
+    },
+    {
+      "title": "只读事项正文",
+      "state": "Zhou 持锁 · 两行正文",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-read.png",
+          "design": "ref-a-read.png",
+          "issues": [],
+          "time": "16:29:36",
+          "passed": "事项详情居中，提示为当前只读，锁释放后可编辑。首行与正文层级分明。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-read.png",
+          "design": "ref-h-read.png",
+          "issues": [],
+          "time": "16:29:37",
+          "passed": "事项详情居中，提示为当前只读，锁释放后可编辑。首行与正文层级分明。"
+        }
+      ]
+    },
+    {
+      "title": "待接收邀请横幅",
+      "state": "归档筛选 · 一封邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-invite.png",
+          "design": "ref-a-invite.png",
+          "issues": [],
+          "time": "16:29:59",
+          "passed": "核对邀请横幅左对齐、关闭入口、更多角标、归档筛选和由头像姓名到日期的顺序，窄列日期另起一行。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-invite.png",
+          "design": "ref-h-invite.png",
+          "issues": [],
+          "time": "16:29:59",
+          "passed": "核对邀请横幅左对齐、关闭入口、更多角标、归档筛选和由头像姓名到日期的顺序，窄列日期另起一行。"
+        }
+      ]
+    },
+    {
+      "title": "加入协作",
+      "state": "空邀请码 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-join.png",
+          "design": "ref-a-join.png",
+          "issues": [],
+          "time": "16:28:17",
+          "passed": "核对导航文字按钮、示例邀请码、相机图标、扫描说明和带信息图标的失效提示。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-join.png",
+          "design": "ref-h-join.png",
+          "issues": [],
+          "time": "16:28:16",
+          "passed": "核对导航文字按钮、示例邀请码、相机图标、扫描说明和带信息图标的失效提示。"
+        }
+      ]
+    },
+    {
+      "title": "扫码取景",
+      "state": "已授权 · 模拟器取景 · 只核对布局和入口",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2337,
+          "density": 2.625,
+          "top": 0,
+          "bottom": 63,
+          "actual": "a-scan.png",
+          "design": "ref-a-scan.png",
+          "issues": [],
+          "time": "16:28:22",
+          "passed": "核对暗色背景、居中方形取景区、两角金色定位线、对准说明、手动输入和取消入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-scan.png",
+          "design": "ref-h-scan.png",
+          "issues": [],
+          "time": "16:28:22",
+          "passed": "核对暗色背景、居中方形取景区、两角金色定位线、对准说明、手动输入和取消入口。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4918 @@
+{
+  "title": "相互记 · v1.6 三端视觉修复复测",
+  "source": "design/todo-ui-design.html v1.6 · 记录区补充对照 todo-records.html 与 docs/DESIGN.md",
+  "mode": "八轮构建与卸载重装 · 手机模拟器",
+  "baseline": "2026-12-18 10:09–10:37（北京时间） · dev @ 2d252d3 工作区原生改动。主稿 SHA-256 C47E4DCC…9180EFE1，沿用原报告的 103 个状态和 100 分通过线。",
+  "installation": {
+    "Android": {
+      "device": "Medium_Phone_API_37.0 · Android 17 / API 37 · 1080 × 2400",
+      "uninstalled": "adb 指定 emulator-5554，原 1.0 卸载成功",
+      "app": "com.togetherkeep.android · 1.0 (1) · Debug APK",
+      "build": "Gradle assembleDebug 和 testDebugUnitTest 通过 · 末轮 SHA-256 前缀 AD820D477D87",
+      "startup": "adb install 成功，冷启动 MainActivity，前台与登录表单均已核对",
+      "final": "已恢复浅色，重新安装末轮包并核对默认服务登录页，已关闭专用模拟器"
+    },
+    "HarmonyOS": {
+      "device": "Mate 90 Pro · HarmonyOS 7.0.0.130 · 1280 × 2832",
+      "uninstalled": "hdc 指定本机模拟器 5557，原 1.0.0 卸载成功",
+      "app": "com.togetherkeep.hm · 1.0.0 (1000000) · 模拟器 HAP",
+      "build": "hvigor assembleHap 成功，33 条 ArkTS 警告，使用未签名模拟器 HAP · 末轮 SHA-256 前缀 5B05B92ED10C",
+      "startup": "hdc 安装及启动 Ability 成功，已核对登录表单",
+      "final": "已恢复浅色，重新安装末轮包并核对默认服务登录页，已关闭专用模拟器"
+    },
+    "iOS": {
+      "device": "iPhone 17 Pro · TogetherKeep 独立 QA · iOS 26.3 · 1206 × 2622",
+      "uninstalled": "远程 Mac 专用模拟器，simctl 已卸载原构建 1",
+      "app": "com.togetherkeep.ios · 1.0 (1) · Debug Simulator",
+      "build": "Xcode build-for-testing 成功，外部 XCUITest 驱动原生界面 · 末轮 SHA-256 前缀 230c42a545fd",
+      "startup": "simctl 安装并启动，核对包标识、前台和登录表单，取证用例执行成功",
+      "final": "已恢复浅色，重新安装末轮包并核对默认服务登录页，已关闭专用模拟器"
+    }
+  },
+  "notes": [
+    "三端八轮构建、卸载和安装。第五轮每端采集 61 个状态。第六轮复查只读和切换说明，第七、八轮复测改动相关页面，包含说明页、重建、列表、左滑、删除、成员、资料和详情等。汇总采用每个状态最后一次有效取证，未在末轮重跑所有状态。逐图构建、时间、哈希及未测原因见同目录 run.json。",
+    "Android、鸿蒙各评 61 个状态，各 42 个未评分。iOS 额外捕捉到登录连接中，已评 62 个，未评 41 个。三个平台共 184 个分数，只有 100 分通过。原有可评分范围增加单张邀请确认、重建空清单及切换前说明。每一格从 100 分起，关键问题扣 10，明显差异扣 5，局部细节扣 2。端内通过数按各自取证范围统计。",
+    "中文、手机竖屏、默认字号，独立环境和虚构账号。周末采购、六项、共享成员 Zhou、长文本、邀请与操作记录按同状态准备。取证时间按本机保存时间记录，iOS 状态栏时钟在部分批次保持不变。品牌名中文本地化、系统栏、时间和头像动态值不扣分。弹层只评前景。Android 采用虚拟相机，鸿蒙拒绝权限，iOS 模拟器无相机。未外发邀请或分享。",
+    "主稿按内容区渲染，叠图按端独立测量。Android 密度 2.625，上下各 63 px，取景页顶部 0。鸿蒙密度 3.5，上 136 下 98 px。iOS 密度 3，上 186 下 102 px，输入键盘展开以 y=1617 px 截止。原始画面保留系统区域。",
+    "当前服务为单张清单协作。关系建立、审批、解散、迁移、失权等缺少同状态运行环境，未评分。邀请码提交仍会直接加入，保留明确的确认动作。没有对照审批权限、真实相机识别、平板、字号矩阵或未取证的异常分支作出通过结论。",
+    "优先补齐邀请码预览和单独共享归类规则，再联调关系服务。iOS 仍需对齐返回按钮、侧滑删除样式与定向邀请。临时端口、数据和本轮启动的模拟器均按隔离范围清理。"
+  ],
+  "pages": [
+    {
+      "title": "登录",
+      "state": "空表单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-login.png",
+          "actual": "shots/a-login.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-login.png",
+          "actual": "shots/h-login.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-login.png",
+          "actual": "shots/i-login.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        }
+      ]
+    },
+    {
+      "title": "注册",
+      "state": "空表单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-register.png",
+          "actual": "shots/a-register.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-register.png",
+          "actual": "shots/h-register.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-register.png",
+          "actual": "shots/i-register.png",
+          "issues": [],
+          "passed": "账号和同步服务分组、字段标签、选中项及深色主按钮符合主稿。"
+        }
+      ]
+    },
+    {
+      "title": "首次使用",
+      "state": "全部 · 暂无清单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-empty.png",
+          "actual": "shots/a-empty.png",
+          "issues": [],
+          "passed": "空态图标、引导、个人清单主按钮、建立关系和顶部五段筛选均可见。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-empty.png",
+          "actual": "shots/h-empty.png",
+          "issues": [],
+          "passed": "空态图标、引导、个人清单主按钮、建立关系和顶部五段筛选均可见。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-empty.png",
+          "actual": "shots/i-empty.png",
+          "issues": [],
+          "passed": "空态图标、引导、个人清单主按钮、建立关系和顶部五段筛选均可见。"
+        }
+      ]
+    },
+    {
+      "title": "账户菜单",
+      "state": "无清单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-account.png",
+          "actual": "shots/a-account.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-account.png",
+          "actual": "shots/h-account.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-account.png",
+          "actual": "shots/i-account.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "面板行间留白",
+              "points": 2,
+              "detail": "主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。",
+              "designBox": [
+                14,
+                478,
+                388,
+                762
+              ],
+              "matrixBox": [
+                14,
+                566,
+                397,
+                850
+              ],
+              "actualBox": [
+                16.75,
+                632.57,
+                385.25,
+                749.82
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "个人资料",
+      "state": "默认头像 · 性别未填写",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-profile.png",
+          "actual": "shots/a-profile.png",
+          "issues": [],
+          "passed": "已核对头像与更换操作、昵称、未填写和女男三段选择。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-profile.png",
+          "actual": "shots/h-profile.png",
+          "issues": [],
+          "passed": "已核对头像与更换操作、昵称、未填写和女男三段选择。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-profile.png",
+          "actual": "shots/i-profile.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "资料页顶部按钮底色",
+              "points": 2,
+              "detail": "主稿取消和保存为透明底文字，实测有系统圆角背景。",
+              "designBox": [
+                0,
+                0,
+                402.0,
+                48
+              ],
+              "matrixBox": [
+                0,
+                0,
+                411.42,
+                48
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                387.48,
+                53.02
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "退出登录",
+      "state": "确认框",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-logout.png",
+          "actual": "shots/a-logout.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-logout.png",
+          "actual": "shots/h-logout.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-logout.png",
+          "actual": "shots/i-logout.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "面板行间留白",
+              "points": 2,
+              "detail": "主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。",
+              "designBox": [
+                14,
+                587,
+                388,
+                762
+              ],
+              "matrixBox": [
+                14,
+                675,
+                397,
+                850
+              ],
+              "actualBox": [
+                16.75,
+                632.57,
+                385.25,
+                749.82
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "更多菜单",
+      "state": "无邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-more.png",
+          "actual": "shots/a-more.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-more.png",
+          "actual": "shots/h-more.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-more.png",
+          "actual": "shots/i-more.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "面板行间留白",
+              "points": 2,
+              "detail": "主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。",
+              "designBox": [
+                14,
+                622,
+                388,
+                762
+              ],
+              "matrixBox": [
+                14,
+                711,
+                397,
+                850
+              ],
+              "actualBox": [
+                16.75,
+                647.08,
+                385.25,
+                749.82
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "协作邀请",
+      "state": "空收件箱",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-noinvite.png",
+          "actual": "shots/a-noinvite.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-noinvite.png",
+          "actual": "shots/h-noinvite.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-noinvite.png",
+          "actual": "shots/i-noinvite.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        }
+      ]
+    },
+    {
+      "title": "加入协作",
+      "state": "手输空表单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-join.png",
+          "actual": "shots/a-join.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                307.43,
+                2.29,
+                396.57,
+                49.14
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-join.png",
+          "actual": "shots/h-join.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                275.3,
+                0.76,
+                351.49,
+                48.51
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-join.png",
+          "actual": "shots/i-join.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                326,
+                0,
+                394,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                279.17,
+                0,
+                387.48,
+                48.55
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "扫码取景",
+      "state": "相机可用",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2337,
+          "density": 2.625,
+          "top": 0,
+          "bottom": 63,
+          "design": "ref/a-scan.png",
+          "actual": "shots/a-scan.png",
+          "issues": [],
+          "passed": "深色取景面、扫码框、引导、手动输入和取消均出现。虚拟摄像头图案随场景变化。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未获相机权限，另列回退画面"
+        },
+        {
+          "platform": "iOS",
+          "skip": "模拟器无可用相机，另列回退画面"
+        }
+      ]
+    },
+    {
+      "title": "扫码回退",
+      "state": "相机不可用",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "采用虚拟相机，未采集不可用状态"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-camera.png",
+          "actual": "shots/h-camera.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "matrixBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "actualBox": [
+                275.3,
+                0.76,
+                351.49,
+                48.51
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-camera.png",
+          "actual": "shots/i-camera.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                326,
+                0,
+                394,
+                47
+              ],
+              "matrixBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "actualBox": [
+                279.17,
+                0,
+                387.48,
+                48.55
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "加入协作",
+      "state": "邀请码无效",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-invalid.png",
+          "actual": "shots/a-invalid.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                307.43,
+                2.29,
+                396.57,
+                49.14
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-invalid.png",
+          "actual": "shots/h-invalid.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                275.3,
+                0.76,
+                351.49,
+                48.51
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-invalid.png",
+          "actual": "shots/i-invalid.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                326,
+                0,
+                394,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                279.17,
+                0,
+                387.48,
+                48.55
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "归档筛选",
+      "state": "无归档",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-emptyarchive.png",
+          "actual": "shots/a-emptyarchive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-emptyarchive.png",
+          "actual": "shots/h-emptyarchive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-emptyarchive.png",
+          "actual": "shots/i-emptyarchive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "新建清单",
+      "state": "默认个人 · 空标题",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-create.png",
+          "actual": "shots/a-create.png",
+          "issues": [],
+          "passed": "个人范围、锁形图标、仅自己可见、更改范围及保存按钮均已显示。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-create.png",
+          "actual": "shots/h-create.png",
+          "issues": [],
+          "passed": "个人范围、锁形图标、仅自己可见、更改范围及保存按钮均已显示。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-create.png",
+          "actual": "shots/i-create.png",
+          "issues": [],
+          "passed": "个人范围、锁形图标、仅自己可见、更改范围及保存按钮均已显示。"
+        }
+      ]
+    },
+    {
+      "title": "最近协作人",
+      "state": "无历史协作人",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-recent.png",
+          "actual": "shots/a-recent.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.71,
+                45.71,
+                397.71,
+                117.71
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-recent.png",
+          "actual": "shots/h-recent.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                352,
+                148
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.21,
+                52.57,
+                352.51,
+                117.59
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-recent.png",
+          "actual": "shots/i-recent.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                388,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                0,
+                51.9,
+                402.0,
+                112.2
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 暂无事项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-blankcard.png",
+          "actual": "shots/a-blankcard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-blankcard.png",
+          "actual": "shots/h-blankcard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-blankcard.png",
+          "actual": "shots/i-blankcard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "清单详情",
+      "state": "个人清单 · 暂无事项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-blankdetail.png",
+          "actual": "shots/a-blankdetail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-blankdetail.png",
+          "actual": "shots/h-blankdetail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-blankdetail.png",
+          "actual": "shots/i-blankdetail.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "添加事项",
+      "state": "空白 · 无人持锁",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-add.png",
+          "actual": "shots/a-add.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-add.png",
+          "actual": "shots/h-add.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-add.png",
+          "actual": "shots/i-add.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        }
+      ]
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-board.png",
+          "actual": "shots/a-board.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-board.png",
+          "actual": "shots/h-board.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-board.png",
+          "actual": "shots/i-board.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "个人筛选",
+      "state": "瀑布流 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-personal.png",
+          "actual": "shots/a-personal.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-personal.png",
+          "actual": "shots/h-personal.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-personal.png",
+          "actual": "shots/i-personal.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "首页列表",
+      "state": "单列 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-list.png",
+          "actual": "shots/a-list.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-list.png",
+          "actual": "shots/h-list.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-list.png",
+          "actual": "shots/i-list.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "长按清单",
+      "state": "个人 · 未归档",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-menu.png",
+          "actual": "shots/a-menu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-menu.png",
+          "actual": "shots/h-menu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-menu.png",
+          "actual": "shots/i-menu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        }
+      ]
+    },
+    {
+      "title": "左滑清单",
+      "state": "单列 · 展开删除",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-swipe.png",
+          "actual": "shots/a-swipe.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-swipe.png",
+          "actual": "shots/h-swipe.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-swipe.png",
+          "actual": "shots/i-swipe.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "侧滑删除配色",
+              "points": 2,
+              "detail": "标题已经可读，删除区域仍为深红色圆角块，主稿为浅色底深红字。",
+              "designBox": [
+                320,
+                215,
+                388,
+                283
+              ],
+              "matrixBox": [
+                329,
+                215,
+                397,
+                283
+              ],
+              "actualBox": [
+                330.53,
+                240.62,
+                397.53,
+                334.42
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "删除整张清单",
+      "state": "创建者确认",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-delete.png",
+          "actual": "shots/a-delete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-delete.png",
+          "actual": "shots/h-delete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-delete.png",
+          "actual": "shots/i-delete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        }
+      ]
+    },
+    {
+      "title": "事项详情列表",
+      "state": "个人 · 六项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-detail.png",
+          "actual": "shots/a-detail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-detail.png",
+          "actual": "shots/h-detail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-detail.png",
+          "actual": "shots/i-detail.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "编辑标题",
+      "state": "持锁 · 原标题",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-title.png",
+          "actual": "shots/a-title.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-title.png",
+          "actual": "shots/h-title.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-title.png",
+          "actual": "shots/i-title.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        }
+      ]
+    },
+    {
+      "title": "编辑事项",
+      "state": "持锁 · 两行正文",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-edit.png",
+          "actual": "shots/a-edit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-edit.png",
+          "actual": "shots/h-edit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-edit.png",
+          "actual": "shots/i-edit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        }
+      ]
+    },
+    {
+      "title": "左滑事项",
+      "state": "首项有备注",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-itemswipe.png",
+          "actual": "shots/a-itemswipe.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-itemswipe.png",
+          "actual": "shots/h-itemswipe.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-itemswipe.png",
+          "actual": "shots/i-itemswipe.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "侧滑删除配色",
+              "points": 2,
+              "detail": "实测为深红色圆角块，主稿为浅色底深红字。",
+              "designBox": [
+                320,
+                190,
+                388,
+                246
+              ],
+              "matrixBox": [
+                329,
+                190,
+                397,
+                246
+              ],
+              "actualBox": [
+                335.0,
+                187.02,
+                395.3,
+                252.9
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "删除事项",
+      "state": "首项确认",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-itemdelete.png",
+          "actual": "shots/a-itemdelete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-itemdelete.png",
+          "actual": "shots/h-itemdelete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-itemdelete.png",
+          "actual": "shots/i-itemdelete.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        }
+      ]
+    },
+    {
+      "title": "清单成员",
+      "state": "仅创建者 · 首次共享前",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-members.png",
+          "actual": "shots/a-members.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享规则未呈现",
+              "points": 5,
+              "detail": "首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。",
+              "designBox": [
+                14,
+                50,
+                397,
+                121
+              ],
+              "matrixBox": [
+                14,
+                50,
+                397,
+                121
+              ],
+              "actualBox": [
+                14.86,
+                53.71,
+                396.57,
+                105.14
+              ]
+            },
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                419,
+                397,
+                459
+              ],
+              "matrixBox": [
+                14,
+                419,
+                397,
+                459
+              ],
+              "actualBox": [
+                13.71,
+                380.57,
+                395.43,
+                430.86
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-members.png",
+          "actual": "shots/h-members.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享规则未呈现",
+              "points": 5,
+              "detail": "首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。",
+              "designBox": [
+                14,
+                50,
+                352,
+                121
+              ],
+              "matrixBox": [
+                14,
+                50,
+                397,
+                121
+              ],
+              "actualBox": [
+                13.21,
+                45.46,
+                352.51,
+                106.41
+              ]
+            },
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                419,
+                352,
+                459
+              ],
+              "matrixBox": [
+                14,
+                419,
+                397,
+                459
+              ],
+              "actualBox": [
+                12.19,
+                375.62,
+                351.49,
+                420.32
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-members.png",
+          "actual": "shots/i-members.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享规则未呈现",
+              "points": 5,
+              "detail": "首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。",
+              "designBox": [
+                14,
+                50,
+                388,
+                121
+              ],
+              "matrixBox": [
+                14,
+                50,
+                397,
+                121
+              ],
+              "actualBox": [
+                14.52,
+                72.0,
+                387.48,
+                144.58
+              ]
+            },
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                419,
+                388,
+                459
+              ],
+              "matrixBox": [
+                14,
+                419,
+                397,
+                459
+              ],
+              "actualBox": [
+                13.4,
+                529.83,
+                386.37,
+                578.97
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "定向邀请附加入口",
+              "points": 2,
+              "detail": "用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。",
+              "designBox": [
+                14,
+                210,
+                388,
+                384
+              ],
+              "matrixBox": [
+                14,
+                210,
+                397,
+                384
+              ],
+              "actualBox": [
+                312.67,
+                265.18,
+                388.6,
+                364.57
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "首页卡片",
+      "state": "双人成员 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-sharedboard.png",
+          "actual": "shots/a-sharedboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-sharedboard.png",
+          "actual": "shots/h-sharedboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-sharedboard.png",
+          "actual": "shots/i-sharedboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "单独共享筛选",
+      "state": "仅有一张双人共享清单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-sharedfilter.png",
+          "actual": "shots/a-sharedfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-sharedfilter.png",
+          "actual": "shots/h-sharedfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-sharedfilter.png",
+          "actual": "shots/i-sharedfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "事项详情列表",
+      "state": "双人共享 · 六项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-shared.png",
+          "actual": "shots/a-shared.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-shared.png",
+          "actual": "shots/h-shared.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-shared.png",
+          "actual": "shots/i-shared.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "清单成员",
+      "state": "创建者和 Zhou",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-partner.png",
+          "actual": "shots/a-partner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                13.71,
+                437.71,
+                395.43,
+                488.0
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-partner.png",
+          "actual": "shots/h-partner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                352,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                12.19,
+                429.46,
+                351.49,
+                474.16
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-partner.png",
+          "actual": "shots/i-partner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                388,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                13.4,
+                599.07,
+                386.37,
+                648.2
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "定向邀请附加入口",
+              "points": 2,
+              "detail": "用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。",
+              "designBox": [
+                14,
+                241,
+                388,
+                414
+              ],
+              "matrixBox": [
+                14,
+                241,
+                397,
+                414
+              ],
+              "actualBox": [
+                312.67,
+                336.65,
+                388.6,
+                424.87
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "成员资料",
+      "state": "Zhou · 未填写性别",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-memberprofile.png",
+          "actual": "shots/a-memberprofile.png",
+          "issues": [],
+          "passed": "已核对返回入口、居中头像、昵称和未填写性别。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-memberprofile.png",
+          "actual": "shots/h-memberprofile.png",
+          "issues": [],
+          "passed": "已核对返回入口、居中头像、昵称和未填写性别。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-memberprofile.png",
+          "actual": "shots/i-memberprofile.png",
+          "issues": [],
+          "passed": "已核对返回入口、居中头像、昵称和未填写性别。"
+        }
+      ]
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 零人已选",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-picker.png",
+          "actual": "shots/a-picker.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.71,
+                45.71,
+                397.71,
+                117.71
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-picker.png",
+          "actual": "shots/h-picker.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                352,
+                148
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.21,
+                52.57,
+                352.51,
+                117.59
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-picker.png",
+          "actual": "shots/i-picker.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                388,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                0,
+                51.9,
+                402.0,
+                112.2
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 一人已选",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-selected.png",
+          "actual": "shots/a-selected.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.71,
+                45.71,
+                397.71,
+                117.71
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-selected.png",
+          "actual": "shots/h-selected.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                352,
+                148
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                13.21,
+                52.57,
+                352.51,
+                117.59
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-selected.png",
+          "actual": "shots/i-selected.png",
+          "issues": [
+            {
+              "group": "内容",
+              "title": "首次共享说明",
+              "points": 5,
+              "detail": "主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。",
+              "designBox": [
+                14,
+                56,
+                388,
+                127
+              ],
+              "matrixBox": [
+                14,
+                56,
+                397,
+                127
+              ],
+              "actualBox": [
+                0,
+                51.9,
+                402.0,
+                112.2
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "他人编辑中",
+      "state": "双人共享 · 只读",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-readonly.png",
+          "actual": "shots/a-readonly.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-readonly.png",
+          "actual": "shots/h-readonly.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-readonly.png",
+          "actual": "shots/i-readonly.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "只读事项正文",
+      "state": "首项与备注",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-read.png",
+          "actual": "shots/a-read.png",
+          "issues": [],
+          "passed": "只读横幅、独立只读标记、标题及备注分层显示。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-read.png",
+          "actual": "shots/h-read.png",
+          "issues": [],
+          "passed": "只读横幅、独立只读标记、标题及备注分层显示。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-read.png",
+          "actual": "shots/i-read.png",
+          "issues": [],
+          "passed": "只读横幅、独立只读标记、标题及备注分层显示。"
+        }
+      ]
+    },
+    {
+      "title": "新增草稿",
+      "state": "他人持锁 · 未输入",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-draft.png",
+          "actual": "shots/a-draft.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-draft.png",
+          "actual": "shots/h-draft.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-draft.png",
+          "actual": "shots/i-draft.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        }
+      ]
+    },
+    {
+      "title": "归档筛选",
+      "state": "已归档 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-archive.png",
+          "actual": "shots/a-archive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-archive.png",
+          "actual": "shots/h-archive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-archive.png",
+          "actual": "shots/i-archive.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "长按清单",
+      "state": "双人共享 · 已归档",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-archivemenu.png",
+          "actual": "shots/a-archivemenu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-archivemenu.png",
+          "actual": "shots/h-archivemenu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-archivemenu.png",
+          "actual": "shots/i-archivemenu.png",
+          "issues": [],
+          "passed": "面板标题、操作顺序、分隔、危险操作及取消区域符合当前场景。"
+        }
+      ]
+    },
+    {
+      "title": "归档详情",
+      "state": "无锁 · 0/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-archivedetail.png",
+          "actual": "shots/a-archivedetail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-archivedetail.png",
+          "actual": "shots/h-archivedetail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-archivedetail.png",
+          "actual": "shots/i-archivedetail.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "卡片操作记录",
+      "state": "勾选后撤销",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-historyboard.png",
+          "actual": "shots/a-historyboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-historyboard.png",
+          "actual": "shots/h-historyboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-historyboard.png",
+          "actual": "shots/i-historyboard.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "详情操作记录",
+      "state": "折叠两条记录",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-history.png",
+          "actual": "shots/a-history.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-history.png",
+          "actual": "shots/h-history.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-history.png",
+          "actual": "shots/i-history.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "详情操作记录",
+      "state": "展开两条记录",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-expanded.png",
+          "actual": "shots/a-expanded.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-expanded.png",
+          "actual": "shots/h-expanded.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-expanded.png",
+          "actual": "shots/i-expanded.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "首页邀请横幅",
+      "state": "待处理一份 · 周末野餐",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-invite.png",
+          "actual": "shots/a-invite.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-invite.png",
+          "actual": "shots/h-invite.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-invite.png",
+          "actual": "shots/i-invite.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "协作邀请",
+      "state": "收到单张清单邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-inbox.png",
+          "actual": "shots/a-inbox.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-inbox.png",
+          "actual": "shots/h-inbox.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-inbox.png",
+          "actual": "shots/i-inbox.png",
+          "issues": [],
+          "passed": "居中标题、收到的邀请分组、邀请码入口和本页对应的空态或待接受邀请齐全。"
+        }
+      ]
+    },
+    {
+      "title": "长标题面板",
+      "state": "个人和共享各一张",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-long.png",
+          "actual": "shots/a-long.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-long.png",
+          "actual": "shots/h-long.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-long.png",
+          "actual": "shots/i-long.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "长标题详情",
+      "state": "长标题及长事项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-longdetail.png",
+          "actual": "shots/a-longdetail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "长事项换行",
+              "points": 2,
+              "detail": "主稿在可用宽度内单行展示，实测完整显示为两行。",
+              "designBox": [
+                14,
+                192,
+                397,
+                241
+              ],
+              "matrixBox": [
+                14,
+                192,
+                397,
+                241
+              ],
+              "actualBox": [
+                16.0,
+                165.71,
+                395.43,
+                229.71
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-longdetail.png",
+          "actual": "shots/h-longdetail.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-longdetail.png",
+          "actual": "shots/i-longdetail.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "长事项换行",
+              "points": 2,
+              "detail": "主稿在可用宽度内单行展示，实测完整显示为两行。",
+              "designBox": [
+                14,
+                192,
+                388,
+                241
+              ],
+              "matrixBox": [
+                14,
+                192,
+                397,
+                241
+              ],
+              "actualBox": [
+                14.52,
+                189.25,
+                387.48,
+                266.3
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "完成项后置",
+      "state": "第一项完成 · 1/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-checked.png",
+          "actual": "shots/a-checked.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-checked.png",
+          "actual": "shots/h-checked.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-checked.png",
+          "actual": "shots/i-checked.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "清单成员",
+      "state": "一份待接受 · 一份已拒绝",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-pending.png",
+          "actual": "shots/a-pending.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                625,
+                397,
+                664
+              ],
+              "matrixBox": [
+                14,
+                625,
+                397,
+                664
+              ],
+              "actualBox": [
+                13.71,
+                629.71,
+                395.43,
+                680.0
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-pending.png",
+          "actual": "shots/h-pending.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                625,
+                352,
+                664
+              ],
+              "matrixBox": [
+                14,
+                625,
+                397,
+                664
+              ],
+              "actualBox": [
+                12.19,
+                584.89,
+                351.49,
+                629.59
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-pending.png",
+          "actual": "shots/i-pending.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "定向邀请附加入口",
+              "points": 2,
+              "detail": "用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。",
+              "designBox": [
+                14,
+                241,
+                388,
+                414
+              ],
+              "matrixBox": [
+                14,
+                241,
+                397,
+                414
+              ],
+              "actualBox": [
+                312.67,
+                336.65,
+                388.6,
+                424.87
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "深色 · 单独共享",
+      "state": "双人清单 · 1/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkfilter.png",
+          "actual": "shots/a-darkfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkfilter.png",
+          "actual": "shots/h-darkfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkfilter.png",
+          "actual": "shots/i-darkfilter.png",
+          "issues": [],
+          "passed": "已核对筛选、模式、所属分组、成员、内容、进度和新建入口。"
+        }
+      ]
+    },
+    {
+      "title": "深色 · 详情",
+      "state": "完成项后置 · 1/6",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkchecked.png",
+          "actual": "shots/a-darkchecked.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkchecked.png",
+          "actual": "shots/h-darkchecked.png",
+          "issues": [],
+          "passed": "对照返回、标题、成员、归属、完成进度及事项排列，已核对当前状态。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkchecked.png",
+          "actual": "shots/i-darkchecked.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "返回按钮缺少面板文字",
+              "points": 2,
+              "detail": "标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。",
+              "designBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "matrixBox": [
+                8,
+                0,
+                74,
+                47
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                81.52,
+                54.13
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "深色 · 编辑事项",
+      "state": "持锁 · 带袋",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkedit.png",
+          "actual": "shots/a-darkedit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkedit.png",
+          "actual": "shots/h-darkedit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 1431,
+          "density": 3,
+          "top": 186,
+          "bottom": 1005,
+          "design": "ref/i-darkedit.png",
+          "actual": "shots/i-darkedit.png",
+          "issues": [],
+          "passed": "已核对上下文清单、编辑状态、正文或标题值、输入区与顶栏操作。"
+        }
+      ]
+    },
+    {
+      "title": "深色 · 清单成员",
+      "state": "创建者和 Zhou",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkpartner.png",
+          "actual": "shots/a-darkpartner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                13.71,
+                437.71,
+                395.43,
+                488.0
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkpartner.png",
+          "actual": "shots/h-darkpartner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                352,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                12.19,
+                429.46,
+                351.49,
+                474.16
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkpartner.png",
+          "actual": "shots/i-darkpartner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "链接邀请核对说明",
+              "points": 2,
+              "detail": "主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。",
+              "designBox": [
+                14,
+                450,
+                388,
+                489
+              ],
+              "matrixBox": [
+                14,
+                450,
+                397,
+                489
+              ],
+              "actualBox": [
+                13.4,
+                599.07,
+                386.37,
+                648.2
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "定向邀请附加入口",
+              "points": 2,
+              "detail": "用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。",
+              "designBox": [
+                14,
+                241,
+                388,
+                414
+              ],
+              "matrixBox": [
+                14,
+                241,
+                397,
+                414
+              ],
+              "actualBox": [
+                312.67,
+                336.65,
+                388.6,
+                424.87
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "深色 · 个人资料",
+      "state": "默认头像",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkprofile.png",
+          "actual": "shots/a-darkprofile.png",
+          "issues": [],
+          "passed": "已核对头像与更换操作、昵称、未填写和女男三段选择。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkprofile.png",
+          "actual": "shots/h-darkprofile.png",
+          "issues": [],
+          "passed": "已核对头像与更换操作、昵称、未填写和女男三段选择。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkprofile.png",
+          "actual": "shots/i-darkprofile.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "资料页顶部按钮底色",
+              "points": 2,
+              "detail": "主稿取消和保存为透明底文字，实测有系统圆角背景。",
+              "designBox": [
+                0,
+                0,
+                402.0,
+                48
+              ],
+              "matrixBox": [
+                0,
+                0,
+                411.42,
+                48
+              ],
+              "actualBox": [
+                13.4,
+                0,
+                387.48,
+                53.02
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "深色 · 加入协作",
+      "state": "手输空表单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-darkjoin.png",
+          "actual": "shots/a-darkjoin.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                307.43,
+                2.29,
+                396.57,
+                49.14
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkjoin.png",
+          "actual": "shots/h-darkjoin.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                275.3,
+                0.76,
+                351.49,
+                48.51
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkjoin.png",
+          "actual": "shots/i-darkjoin.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                326,
+                0,
+                394,
+                47
+              ],
+              "matrixBox": [
+                335,
+                0,
+                403,
+                47
+              ],
+              "actualBox": [
+                279.17,
+                0,
+                387.48,
+                48.55
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "深色 · 取景",
+      "state": "相机可用",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2337,
+          "density": 2.625,
+          "top": 0,
+          "bottom": 63,
+          "design": "ref/a-darkscan.png",
+          "actual": "shots/a-darkscan.png",
+          "issues": [],
+          "passed": "深色取景面、扫码框、引导、手动输入和取消均出现。虚拟摄像头图案随场景变化。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未获相机权限，另列回退画面"
+        },
+        {
+          "platform": "iOS",
+          "skip": "模拟器无可用相机，另列回退画面"
+        }
+      ]
+    },
+    {
+      "title": "深色 · 扫码回退",
+      "state": "相机不可用",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "采用虚拟相机，未采集不可用状态"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-darkcamera.png",
+          "actual": "shots/h-darkcamera.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "matrixBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "actualBox": [
+                275.3,
+                0.76,
+                351.49,
+                48.51
+              ]
+            }
+          ],
+          "passed": ""
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-darkcamera.png",
+          "actual": "shots/i-darkcamera.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "邀请码核对步骤",
+              "points": 5,
+              "detail": "主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。",
+              "designBox": [
+                326,
+                0,
+                394,
+                47
+              ],
+              "matrixBox": [
+                290,
+                0,
+                358,
+                47
+              ],
+              "actualBox": [
+                279.17,
+                0,
+                387.48,
+                48.55
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "关系首页",
+      "state": "多组并列与组内新建",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+        }
+      ],
+      "design": "ref/a-demo_board.png"
+    },
+    {
+      "title": "建立关系",
+      "state": "共用名称及指定账号",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "建立关系入口现为统一切换前说明，未接入建立表单。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "建立关系入口现为统一切换前说明，未接入建立表单。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "建立关系入口现为统一切换前说明，未接入建立表单。"
+        }
+      ],
+      "design": "ref/a-demo_setup.png"
+    },
+    {
+      "title": "待建立关系",
+      "state": "预建清单与已发邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "本轮版本无可进入的待建立关系。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "本轮版本无可进入的待建立关系。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本轮版本无可进入的待建立关系。"
+        }
+      ],
+      "design": "ref/a-demo_pending.png"
+    },
+    {
+      "title": "R01 加入前的历史",
+      "state": "离开者与现成员的记录",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "已测单张共享记录，未取得加入关系前的历史样本。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "已测单张共享记录，未取得加入关系前的历史样本。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "已测单张共享记录，未取得加入关系前的历史样本。"
+        }
+      ],
+      "design": "ref/a-demo_history.png"
+    },
+    {
+      "title": "R02 成员组合与互邀",
+      "state": "同名已有关系 · 邀请暂停",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "当前邀请仅针对单张清单，未能触发关系互邀。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "当前邀请仅针对单张清单，未能触发关系互邀。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "当前邀请仅针对单张清单，未能触发关系互邀。"
+        }
+      ],
+      "design": "ref/a-demo_mutual.png"
+    },
+    {
+      "title": "R03 名称与辨认",
+      "state": "选择范围 · 区分同名关系",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+        }
+      ],
+      "design": "ref/a-demo_names.png"
+    },
+    {
+      "title": "R03 修改关系名称",
+      "state": "核对共用名称",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未见关系管理入口，无法进入共用名称编辑。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未见关系管理入口，无法进入共用名称编辑。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未见关系管理入口，无法进入共用名称编辑。"
+        }
+      ],
+      "design": "ref/a-demo_relation_rename.png"
+    },
+    {
+      "title": "R04 加人与移除",
+      "state": "管理员审批邀请提议",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "实测只有清单成员页，未取得管理关系和提议的页面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "实测只有清单成员页，未取得管理关系和提议的页面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "实测只有清单成员页，未取得管理关系和提议的页面。"
+        }
+      ],
+      "design": "ref/a-demo_relation.png"
+    },
+    {
+      "title": "R04 邀请提议",
+      "state": "提议过期",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "没有可供观察到期的关系提议。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "没有可供观察到期的关系提议。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "没有可供观察到期的关系提议。"
+        }
+      ],
+      "design": "ref/a-demo_relation_rejected.png"
+    },
+    {
+      "title": "R05 按张共享",
+      "state": "仅本人留下 · 待接受与已拒绝并存",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+        }
+      ],
+      "design": "ref/a-demo_members.png"
+    },
+    {
+      "title": "R06 确认与生效",
+      "state": "提议人、批准人及加入范围",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "当前收件箱未提供关系邀请样本。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "当前收件箱未提供关系邀请样本。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "当前收件箱未提供关系邀请样本。"
+        }
+      ],
+      "design": "ref/a-demo_invite.png"
+    },
+    {
+      "title": "R06 重新加入邀请",
+      "state": "重入后删除限制提示",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "没有可退出后再次加入的关系样本。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "没有可退出后再次加入的关系样本。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "没有可退出后再次加入的关系样本。"
+        }
+      ],
+      "design": "ref/a-demo_invite_return-invite.png"
+    },
+    {
+      "title": "R06 单张邀请",
+      "state": "仅加入这张清单",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-preview.png",
+          "actual": "shots/a-preview.png",
+          "issues": [],
+          "passed": "确认页已列出邀请类型、清单名称、邀请人、有效期、单张共享说明及两个操作。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-preview.png",
+          "actual": "shots/h-preview.png",
+          "issues": [],
+          "passed": "确认页已列出邀请类型、清单名称、邀请人、有效期、单张共享说明及两个操作。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-preview.png",
+          "actual": "shots/i-preview.png",
+          "issues": [],
+          "passed": "确认页已列出邀请类型、清单名称、邀请人、有效期、单张共享说明及两个操作。"
+        }
+      ]
+    },
+    {
+      "title": "R07 编辑和删除",
+      "state": "三人关系清单与他人事项",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+        }
+      ],
+      "design": "ref/a-demo_detail.png"
+    },
+    {
+      "title": "R08 选错范围",
+      "state": "重建空清单并单独处理原件",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-wrong.png",
+          "actual": "shots/a-wrong.png",
+          "issues": [],
+          "passed": "已核对原件名称、风险提示、手动新建和另行删除入口。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-wrong.png",
+          "actual": "shots/h-wrong.png",
+          "issues": [],
+          "passed": "已核对原件名称、风险提示、手动新建和另行删除入口。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-wrong.png",
+          "actual": "shots/i-wrong.png",
+          "issues": [],
+          "passed": "已核对原件名称、风险提示、手动新建和另行删除入口。"
+        }
+      ]
+    },
+    {
+      "title": "R09 离开与重入",
+      "state": "普通成员重入后的删除限制",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "缺少退出后重入的成员角色。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "缺少退出后重入的成员角色。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "缺少退出后重入的成员角色。"
+        }
+      ],
+      "design": "ref/a-demo_returning.png"
+    },
+    {
+      "title": "R09 解散关系",
+      "state": "核对成员及含归档清单",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "实测未进入关系管理，无法取得解散确认页。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "实测未进入关系管理，无法取得解散确认页。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "实测未进入关系管理，无法取得解散确认页。"
+        }
+      ],
+      "design": "ref/a-demo_end.png"
+    },
+    {
+      "title": "R10 过渡",
+      "state": "旧单与旧邀请码",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+        }
+      ],
+      "design": "ref/a-demo_migration.png"
+    },
+    {
+      "title": "R11 防误共享",
+      "state": "核对关系与所有成员",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "新建清单页不能选择关系。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "新建清单页不能选择关系。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "新建清单页不能选择关系。"
+        }
+      ],
+      "design": "ref/a-demo_compose.png"
+    },
+    {
+      "title": "R11 保存前增员",
+      "state": "变化提示与再确认",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未见保存至关系的操作，无法取得变更确认页。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未见保存至关系的操作，无法取得变更确认页。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未见保存至关系的操作，无法取得变更确认页。"
+        }
+      ],
+      "design": "ref/a-demo_compose_grow.png"
+    },
+    {
+      "title": "R11 大名单",
+      "state": "20 人核对",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "当前构建无法选择 20 人关系。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "当前构建无法选择 20 人关系。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "当前构建无法选择 20 人关系。"
+        }
+      ],
+      "design": "ref/a-demo_compose_wide.png"
+    },
+    {
+      "title": "R11 原关系不可用",
+      "state": "保留标题并重选范围",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未见选择关系流程，无法取得失权后的重选页。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未见选择关系流程，无法取得失权后的重选页。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未见选择关系流程，无法取得失权后的重选页。"
+        }
+      ],
+      "design": "ref/a-demo_compose_unavailable.png"
+    },
+    {
+      "title": "R12 管理员接任",
+      "state": "退出并指定接任者",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+        }
+      ],
+      "design": "ref/a-demo_handover.png"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "切换前提前安装",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "ref/a-early.png",
+          "actual": "shots/a-early.png",
+          "issues": [],
+          "passed": "已核对当前版本、金色通知、旧邀请码期限和提前安装设备说明。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "ref/h-early.png",
+          "actual": "shots/h-early.png",
+          "issues": [],
+          "passed": "已核对当前版本、金色通知、旧邀请码期限和提前安装设备说明。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-early.png",
+          "actual": "shots/i-early.png",
+          "issues": [],
+          "passed": "已核对当前版本、金色通知、旧邀请码期限和提前安装设备说明。"
+        }
+      ]
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "旧版本必须更新",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "本轮未触发旧版拦截。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "本轮未触发旧版拦截。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本轮未触发旧版拦截。"
+        }
+      ],
+      "design": "ref/a-demo_upgrade.png"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "更新后离线核对权限",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "本轮无统一切换后的离线安装样本。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "本轮无统一切换后的离线安装样本。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本轮无统一切换后的离线安装样本。"
+        }
+      ],
+      "design": "ref/a-demo_upgrade_updated.png"
+    },
+    {
+      "title": "R14 取消建立",
+      "state": "预建清单与待接受邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "无待建立关系，未能取得永久删除前的核对页。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "无待建立关系，未能取得永久删除前的核对页。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "无待建立关系，未能取得永久删除前的核对页。"
+        }
+      ],
+      "design": "ref/a-demo_cancel.png"
+    },
+    {
+      "title": "R15 离线草稿",
+      "state": "断网后尚未提交",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+        }
+      ],
+      "design": "ref/a-demo_draft.png"
+    },
+    {
+      "title": "R15 新增事项失权",
+      "state": "复制文字或放弃草稿",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未取得原清单失权后仅保留新增内容的画面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未取得原清单失权后仅保留新增内容的画面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未取得原清单失权后仅保留新增内容的画面。"
+        }
+      ],
+      "design": "ref/a-demo_draft_draftloss.png"
+    },
+    {
+      "title": "R15 编辑失权",
+      "state": "关闭原文并返回首页",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未取得确认失去访问权限后清除原文的画面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未取得确认失去访问权限后清除原文的画面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未取得确认失去访问权限后清除原文的画面。"
+        }
+      ],
+      "design": "ref/a-demo_editor_draftloss.png"
+    },
+    {
+      "title": "登录",
+      "state": "连接中",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "连接过程短暂，未取得稳定的同状态截图。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "连接过程短暂，未取得稳定的同状态截图。"
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "ref/i-busy.png",
+          "actual": "shots/i-busy.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "连接中按钮底色",
+              "points": 2,
+              "detail": "主稿提交期间为淡色按钮，实测文字已切换为正在连接，按钮仍为深色。",
+              "designBox": [
+                14,
+                418,
+                388,
+                466
+              ],
+              "matrixBox": [
+                14,
+                418,
+                397,
+                466
+              ],
+              "actualBox": [
+                13.4,
+                407.0,
+                388.6,
+                460.6
+              ]
+            }
+          ],
+          "passed": ""
+        }
+      ]
+    },
+    {
+      "title": "登录",
+      "state": "连接失败后重试",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "测试服务正常连接，未采集相同错误提示。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "测试服务正常连接，未采集相同错误提示。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "测试服务正常连接，未采集相同错误提示。"
+        }
+      ],
+      "design": "ref/a-failure.png"
+    },
+    {
+      "title": "登录",
+      "state": "登录已失效",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未触发会话失效，退出登录确认另评。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未触发会话失效，退出登录确认另评。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未触发会话失效，退出登录确认另评。"
+        }
+      ],
+      "design": "ref/a-session.png"
+    },
+    {
+      "title": "编辑事项",
+      "state": "修改后放弃确认",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未取得已有输入时的放弃确认画面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未取得已有输入时的放弃确认画面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未取得已有输入时的放弃确认画面。"
+        }
+      ],
+      "design": "ref/a-discard.png"
+    },
+    {
+      "title": "编辑事项",
+      "state": "保存失败和草稿重试",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未取得服务保存失败的同状态截图。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未取得服务保存失败的同状态截图。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未取得服务保存失败的同状态截图。"
+        }
+      ],
+      "design": "ref/a-savefail.png"
+    },
+    {
+      "title": "编辑事项",
+      "state": "正文冲突 · 最新版与本地草稿",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "已测编辑锁及只读，未复现失锁后两版冲突。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "已测编辑锁及只读，未复现失锁后两版冲突。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "已测编辑锁及只读，未复现失锁后两版冲突。"
+        }
+      ],
+      "design": "ref/a-conflict.png"
+    },
+    {
+      "title": "归档",
+      "state": "请求失败保留原位",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "归档和恢复样本正常，未取得归档失败截图。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "归档和恢复样本正常，未取得归档失败截图。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "归档和恢复样本正常，未取得归档失败截图。"
+        }
+      ],
+      "design": "ref/a-archivefail.png"
+    },
+    {
+      "title": "邀请码",
+      "state": "生成后的二维码、分享和复制",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+        }
+      ]
+    },
+    {
+      "title": "扫码",
+      "state": "识别回填、重扫与无关二维码",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "未使用真实二维码对拍，取景和手动输入回退另评。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "未使用真实二维码对拍，取景和手动输入回退另评。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "未使用真实二维码对拍，取景和手动输入回退另评。"
+        }
+      ]
+    },
+    {
+      "title": "个人资料",
+      "state": "更换头像与加载失败",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+        }
+      ]
+    },
+    {
+      "title": "定向邀请",
+      "state": "无效受邀人或邀请本人",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "无同状态的错误页实测和匹配主稿。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "无同状态的错误页实测和匹配主稿。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "无同状态的错误页实测和匹配主稿。"
+        }
+      ]
+    },
+    {
+      "title": "操作记录",
+      "state": "展开加载中和失败重试",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "已测正常折叠与展开，未捕获加载中和失败提示。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "已测正常折叠与展开，未捕获加载中和失败提示。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "已测正常折叠与展开，未捕获加载中和失败提示。"
+        }
+      ]
+    },
+    {
+      "title": "账号校验",
+      "state": "重名注册、密码错误与长度边界",
+      "results": [
+        {
+          "platform": "Android",
+          "skip": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+        },
+        {
+          "platform": "HarmonyOS",
+          "skip": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+        },
+        {
+          "platform": "iOS",
+          "skip": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+        }
+      ]
+    }
+  ]
+}

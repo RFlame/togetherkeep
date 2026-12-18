@@ -1,0 +1,615 @@
+﻿序号,画面,状态,平台,图中编号,分类,差异,扣分,说明,原始截图,参考稿,对照页
+1,登录,空表单,iOS,1,布局,标题和切换区下移,2,主稿标题上留约 24 个逻辑单位，实测首行前有明显空白，分段控件外另有白色圆角底。,shots/i-login.png,ref/i-login.png,report.html#page-1
+1,登录,空表单,iOS,2,布局,账号字段标签合入占位符,5,主稿分行标注用户名、密码和服务地址。实测前两项只在输入框内提示，服务地址无独立标签，三项改成白色分组。,shots/i-login.png,ref/i-login.png,report.html#page-1
+1,登录,空表单,iOS,3,样式,提交按钮失去强调,5,主稿是整行深金色按钮、白字居中。实测白底浅灰字靠左，和输入组接近。,shots/i-login.png,ref/i-login.png,report.html#page-1
+2,注册,空表单,iOS,1,布局,标题和切换区下移,2,主稿标题上留约 24 个逻辑单位，实测首行前有明显空白，分段控件外另有白色圆角底。,shots/i-register.png,ref/i-register.png,report.html#page-2
+2,注册,空表单,iOS,2,布局,账号字段标签合入占位符,5,主稿分行标注用户名、密码和服务地址。实测前两项只在输入框内提示，服务地址无独立标签，三项改成白色分组。,shots/i-register.png,ref/i-register.png,report.html#page-2
+2,注册,空表单,iOS,3,样式,提交按钮失去强调,5,主稿是整行深金色按钮、白字居中。实测白底浅灰字靠左，和输入组接近。,shots/i-register.png,ref/i-register.png,report.html#page-2
+3,首次使用,全部 · 暂无清单,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-empty.png,ref/a-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-empty.png,ref/a-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-empty.png,ref/a-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,Android,4,布局,首次新建的主次层级,5,主稿有清单图标、引导语和宽幅「新建个人清单」。实测为左侧两行小字「暂无 Todo」「创建第一张清单」。,shots/a-empty.png,ref/a-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-empty.png,ref/h-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-empty.png,ref/h-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-empty.png,ref/h-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,HarmonyOS,4,布局,首次新建的主次层级,5,主稿有清单图标、引导语和宽幅「新建个人清单」。实测虚线框内为「暂无 Todo」和小号新建按钮。,shots/h-empty.png,ref/h-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-empty.png,ref/i-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-empty.png,ref/i-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-empty.png,ref/i-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,iOS,4,布局,首次新建的主次层级,5,主稿有清单图标、引导语和宽幅「新建个人清单」。实测图标下为「暂无 Todo」「新建 Todo」，无整行强调按钮。,shots/i-empty.png,ref/i-empty.png,report.html#page-3
+4,账户菜单,无清单,Android,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在左上角打开紧凑浮层，未显示面板标题和取消行。,shots/a-account.png,ref/a-account.png,report.html#page-4
+4,账户菜单,无清单,Android,2,样式,退出操作缺少危险色,2,主稿在服务地址下使用红色退出入口。实测与普通菜单项同色。,shots/a-account.png,ref/a-account.png,report.html#page-4
+4,账户菜单,无清单,HarmonyOS,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在左上角打开紧凑浮层，未显示面板标题和取消行。,shots/h-account.png,ref/h-account.png,report.html#page-4
+4,账户菜单,无清单,HarmonyOS,2,样式,退出操作缺少危险色,2,主稿在服务地址下使用红色退出入口。实测与普通菜单项同色。,shots/h-account.png,ref/h-account.png,report.html#page-4
+4,账户菜单,无清单,iOS,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在左上角打开紧凑浮层，未显示面板标题和取消行。,shots/i-account.png,ref/i-account.png,report.html#page-4
+5,个人资料,默认头像 · 性别未填写,Android,1,文案,头像操作文案,2,主稿为「更换头像」。实测为「选择头像」，空头像时还显示灰色移除入口。,shots/a-profile.png,ref/a-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,Android,3,布局,昵称区的标签与边框,2,主稿标签独立、浅色圆角框。实测标签嵌在描边上，另有字符数说明。,shots/a-profile.png,ref/a-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,Android,4,布局,性别选项呈现不同,5,主稿三段平分。实测为靠左四项，含额外的「其他」，默认显示「未设置」。,shots/a-profile.png,ref/a-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,HarmonyOS,1,文案,头像操作文案,2,主稿为「更换头像」。实测为「选择头像」，使用强调底色。,shots/h-profile.png,ref/h-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,HarmonyOS,3,布局,昵称区的标签与边框,2,主稿输入框为浅色描边小圆角，实测为无描边灰底胶囊。,shots/h-profile.png,ref/h-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,HarmonyOS,4,布局,性别选项呈现不同,5,主稿三段平分，实测为靠左的四个独立按钮，新增「其他」，男、女顺序相反。,shots/h-profile.png,ref/h-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,iOS,2,布局,头像区另加整块容器,5,主稿头像居中、下接小按钮。实测整块圆角容器占据首屏上部，头像与按钮整体下移。,shots/i-profile.png,ref/i-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,iOS,3,布局,昵称区的标签与边框,5,主稿单列标明昵称，实测沿用「个人资料」组名，值直接与性别同行组展示。,shots/i-profile.png,ref/i-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,iOS,4,布局,性别选项呈现不同,5,主稿展开三个分段选项。实测是单行下拉，初始显示「未设置」。,shots/i-profile.png,ref/i-profile.png,report.html#page-5
+6,退出登录,确认框,Android,1,文案,缺少重新登录说明,5,主稿说明重新登录后可继续查看清单。实测问题下方直接放置操作按钮。,shots/a-logout.png,ref/a-logout.png,report.html#page-6
+6,退出登录,确认框,Android,2,布局,退出确认布局不同,5,主稿为底部确认面板，上下排列退出和取消。实测为居中弹窗，两个操作左右并列。,shots/a-logout.png,ref/a-logout.png,report.html#page-6
+6,退出登录,确认框,HarmonyOS,2,布局,退出确认布局不同,5,主稿为底部确认面板，上下排列退出和取消。实测为居中弹窗，两个操作左右并列。,shots/h-logout.png,ref/h-logout.png,report.html#page-6
+6,退出登录,确认框,iOS,1,文案,缺少重新登录说明,5,主稿说明重新登录后可继续查看清单。实测问题下方直接放置操作按钮。,shots/i-logout.png,ref/i-logout.png,report.html#page-6
+6,退出登录,确认框,iOS,2,布局,退出确认布局不同,5,主稿为底部确认面板，上下排列退出和取消。实测为居中弹窗，两个操作左右并列。,shots/i-logout.png,ref/i-logout.png,report.html#page-6
+7,更多菜单,无邀请,Android,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在右上角打开紧凑浮层，未显示面板标题和取消行。,shots/a-more.png,ref/a-more.png,report.html#page-7
+7,更多菜单,无邀请,HarmonyOS,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在右上角打开紧凑浮层，未显示面板标题和取消行。,shots/h-more.png,ref/h-more.png,report.html#page-7
+7,更多菜单,无邀请,iOS,1,布局,底部操作面板变为顶栏菜单,5,主稿为底部面板，有标题、遮罩和独立取消行。实测在右上角打开紧凑浮层，未显示面板标题和取消行。,shots/i-more.png,ref/i-more.png,report.html#page-7
+8,协作邀请,空收件箱,Android,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测标题紧接返回按钮，缺分组标题。,shots/a-noinvite.png,ref/a-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,Android,2,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/a-noinvite.png,ref/a-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,HarmonyOS,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测标题紧接返回按钮，缺分组标题。,shots/h-noinvite.png,ref/h-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,HarmonyOS,2,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/h-noinvite.png,ref/h-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,iOS,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测为灰底大标题及右侧完成按钮，无分组标题。,shots/i-noinvite.png,ref/i-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,iOS,2,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/i-noinvite.png,ref/i-noinvite.png,report.html#page-8
+9,加入协作,手输空表单,Android,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/a-join.png,ref/a-join.png,report.html#page-9
+9,加入协作,手输空表单,Android,2,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/a-join.png,ref/a-join.png,report.html#page-9
+9,加入协作,手输空表单,HarmonyOS,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/h-join.png,ref/h-join.png,report.html#page-9
+9,加入协作,手输空表单,HarmonyOS,2,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/h-join.png,ref/h-join.png,report.html#page-9
+9,加入协作,手输空表单,iOS,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」。,shots/i-join.png,ref/i-join.png,report.html#page-9
+9,加入协作,手输空表单,iOS,2,文案,邀请码输入区说明,5,主稿在扫码入口下保留核对说明和失效提示。实测为两行原生表单，下方未显示两段说明。,shots/i-join.png,ref/i-join.png,report.html#page-9
+10,扫码取景,相机可用,Android,1,文案,取景提示限定为创建者,2,主稿为「将收到的邀请二维码对准相机」，实测为「将创建者出示的邀请二维码对准相机」。,shots/a-scan.png,ref/a-scan.png,report.html#page-10
+11,扫码回退,相机不可用,HarmonyOS,1,布局,相机不可用时仍停留在扫描页,5,主稿回到加入页，在输入框上方展示相机不可用提示。实测权限拒绝后保留黑色取景框及提示，另需点手动输入。,shots/h-camera.png,ref/h-camera.png,report.html#page-11
+11,扫码回退,相机不可用,iOS,1,布局,相机不可用时仍停留在扫描页,5,主稿回到加入页，在输入框上方展示相机不可用提示。实测显示无法扫码提示，需点底部手动输入才可返回。,shots/i-camera.png,ref/i-camera.png,report.html#page-11
+12,加入协作,邀请码无效,Android,1,布局,无效码提示脱离表单,5,主稿提示放在导航下方，采用金色信息条。实测红色提示在导航上方，整个表单向下移动。,shots/a-invalid.png,ref/a-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,Android,2,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/a-invalid.png,ref/a-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,Android,3,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/a-invalid.png,ref/a-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,HarmonyOS,1,布局,无效码提示脱离表单,5,主稿提示放在导航下方，采用金色信息条。实测红色提示在导航上方，整个表单向下移动。,shots/h-invalid.png,ref/h-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,HarmonyOS,2,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/h-invalid.png,ref/h-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,HarmonyOS,3,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/h-invalid.png,ref/h-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,iOS,1,布局,无效码提示脱离表单,5,主稿提示放在导航下方，采用金色信息条。实测提示位于键盘上方。,shots/i-invalid.png,ref/i-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,iOS,2,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」。,shots/i-invalid.png,ref/i-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,iOS,3,文案,邀请码输入区说明,5,主稿在扫码入口下保留核对说明和失效提示。实测为两行原生表单，下方未显示两段说明。,shots/i-invalid.png,ref/i-invalid.png,report.html#page-12
+13,归档筛选,无归档,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,Android,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,5,文案,空状态缺少归档限定,2,主稿为「暂无归档清单」，实测只显示「暂无 Todo」。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+14,新建清单,默认个人 · 空标题,Android,1,文案,新建标题沿用 Todo,2,主稿标题为「新建清单」，实测为「新建 Todo」。,shots/a-create.png,ref/a-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,Android,2,布局,保存操作未写明归属,5,主稿在底部显示「保存为个人清单」，实测右上角仅为「创建」。,shots/a-create.png,ref/a-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,Android,3,入口,缺少共享范围与更改入口,10,主稿在标题下标出「个人」「仅自己可见」和「更改范围」。实测只列出邀请协作及最近协作人。,shots/a-create.png,ref/a-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,HarmonyOS,1,文案,新建标题沿用 Todo,2,主稿标题为「新建清单」，实测为「新建 Todo」。,shots/h-create.png,ref/h-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,HarmonyOS,2,布局,保存操作未写明归属,5,主稿在底部显示「保存为个人清单」，实测右上角仅为「创建」。,shots/h-create.png,ref/h-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,HarmonyOS,3,入口,缺少共享范围与更改入口,10,主稿在标题下标出「个人」「仅自己可见」和「更改范围」。实测只列出邀请协作及最近协作人。,shots/h-create.png,ref/h-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,iOS,1,文案,新建标题沿用 Todo,2,主稿标题为「新建清单」，实测为「新建 Todo」。,shots/i-create.png,ref/i-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,iOS,2,布局,保存操作未写明归属,5,主稿在底部显示「保存为个人清单」，实测右上角仅为「创建」。,shots/i-create.png,ref/i-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,iOS,3,入口,缺少共享范围与更改入口,10,主稿在标题下标出「个人」「仅自己可见」和「更改范围」。实测只列出邀请协作及最近协作人。,shots/i-create.png,ref/i-create.png,report.html#page-14
+15,最近协作人,无历史协作人,Android,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/a-recent.png,ref/a-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,Android,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/a-recent.png,ref/a-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,Android,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/a-recent.png,ref/a-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,HarmonyOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/h-recent.png,ref/h-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,HarmonyOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/h-recent.png,ref/h-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,HarmonyOS,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/h-recent.png,ref/h-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,iOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/i-recent.png,ref/i-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,iOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/i-recent.png,ref/i-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,iOS,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/i-recent.png,ref/i-recent.png,report.html#page-15
+16,首页卡片,个人清单 · 暂无事项,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,Android,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+17,清单详情,个人清单 · 暂无事项,Android,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/a-blankdetail.png,ref/a-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-blankdetail.png,ref/a-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,Android,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-blankdetail.png,ref/a-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/h-blankdetail.png,ref/h-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-blankdetail.png,ref/h-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,HarmonyOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-blankdetail.png,ref/h-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,4,布局,缺少居中空态,5,主稿在进度说明下居中显示「暂无事项」，实测只保留左侧进度行。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,6,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+18,添加事项,空白 · 无人持锁,Android,1,状态,新增状态显示为本地草稿,5,无人持锁时主稿为「新增事项」。实测空白新建即显示「本地草稿」。,shots/a-add.png,ref/a-add.png,report.html#page-18
+18,添加事项,空白 · 无人持锁,HarmonyOS,1,状态,新增状态显示为本地草稿,5,无人持锁时主稿为「新增事项」。实测空白新建即显示「本地草稿」。,shots/h-add.png,ref/h-add.png,report.html#page-18
+18,添加事项,空白 · 无人持锁,HarmonyOS,2,布局,额外显示保留草稿操作,5,主稿此处为留白，实测另有「保留草稿并返回」按钮。,shots/h-add.png,ref/h-add.png,report.html#page-18
+18,添加事项,空白 · 无人持锁,iOS,1,状态,新增状态显示为本地草稿,5,无人持锁时主稿为「新增事项」。实测空白新建即显示「本地草稿」。,shots/i-add.png,ref/i-add.png,report.html#page-18
+19,首页卡片,个人清单 · 0/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,Android,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-board.png,ref/i-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-board.png,ref/i-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-board.png,ref/i-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-board.png,ref/i-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-board.png,ref/i-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-board.png,ref/i-board.png,report.html#page-19
+20,个人筛选,瀑布流 · 0/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,Android,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+21,首页列表,单列 · 0/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,Android,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-list.png,ref/i-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-list.png,ref/i-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-list.png,ref/i-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-list.png,ref/i-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-list.png,ref/i-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,6,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-list.png,ref/i-list.png,report.html#page-21
+22,长按清单,个人 · 未归档,Android,2,文案,删除提示写成权限说明,2,主稿在删除右侧提示「永久删除」，实测为「仅创建者」。,shots/a-menu.png,ref/a-menu.png,report.html#page-22
+22,长按清单,个人 · 未归档,HarmonyOS,2,文案,删除提示写成权限说明,2,主稿在删除右侧提示「永久删除」，实测为「仅创建者」。,shots/h-menu.png,ref/h-menu.png,report.html#page-22
+22,长按清单,个人 · 未归档,iOS,1,布局,长按菜单缺少底部取消行,5,主稿为底部操作面板，有标题、操作图标、删除提示和取消。实测为顶部气泡，三行按钮，无独立取消行。,shots/i-menu.png,ref/i-menu.png,report.html#page-22
+23,左滑清单,单列 · 展开删除,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,6,样式,删除按钮底色和形态,2,主稿为浅红色块配红字。实测仅有红字。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,7,遮挡,左滑后清单名开头被裁切,5,主稿仍完整显示「周末采购」，实测标题开头移到左边界外。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,Android,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,6,样式,删除按钮底色和形态,2,主稿为浅红色块配红字。实测为独立圆角按钮。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,7,遮挡,左滑后清单名开头被裁切,5,主稿仍完整显示「周末采购」，实测标题开头移到左边界外。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,6,样式,删除按钮底色和形态,2,主稿为浅红色块配红字。实测为金色圆形垃圾桶，下方单列灰字。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,7,遮挡,左滑后清单名开头被裁切,5,主稿仍完整显示「周末采购」，实测标题开头移到左边界外。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+24,删除整张清单,创建者确认,Android,1,文案,永久删除的影响范围提示不完整,5,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只提示协作者将失去此 Todo 且不可恢复，未列标题、操作记录和归档范围。,shots/a-delete.png,ref/a-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,Android,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测为居中弹窗，取消和删除并排。,shots/a-delete.png,ref/a-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,HarmonyOS,1,文案,永久删除的影响范围提示不完整,5,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只提示协作者将失去此 Todo 且不可恢复，未列标题、操作记录和归档范围。,shots/h-delete.png,ref/h-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,HarmonyOS,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测为居中弹窗，取消和删除并排。,shots/h-delete.png,ref/h-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,iOS,1,文案,永久删除的影响范围提示不完整,5,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只提示协作者将失去此 Todo 且不可恢复，未列标题、操作记录和归档范围。,shots/i-delete.png,ref/i-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,iOS,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测为居中弹窗，取消和删除并排。,shots/i-delete.png,ref/i-delete.png,report.html#page-24
+25,事项详情列表,个人 · 六项,Android,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/a-detail.png,ref/a-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-detail.png,ref/a-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-detail.png,ref/a-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/h-detail.png,ref/h-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-detail.png,ref/h-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-detail.png,ref/h-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+26,编辑标题,持锁 · 原标题,Android,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/a-title.png,ref/a-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,Android,2,样式,标题字段样式不同,2,主稿「Todo 标题」单列在框上方，实测为浮动标签和方角描边。,shots/a-title.png,ref/a-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,HarmonyOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测用间隔点接在标题后。,shots/h-title.png,ref/h-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,HarmonyOS,2,样式,标题字段样式不同,2,主稿「Todo 标题」单列在框上方，实测仅有灰底圆角输入框，未见字段名。,shots/h-title.png,ref/h-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,HarmonyOS,3,布局,额外显示保留草稿操作,5,主稿此处为留白，实测另有「保留草稿并返回」按钮。,shots/h-title.png,ref/h-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,iOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/i-title.png,ref/i-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,iOS,4,布局,标题编辑区下移且缺少字段名,5,主稿标题框紧随导航和上下文。实测上方大面积留白，输入区接近屏幕中央且无「Todo 标题」独立标签。,shots/i-title.png,ref/i-title.png,report.html#page-26
+27,编辑事项,持锁 · 两行正文,Android,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/a-edit.png,ref/a-edit.png,report.html#page-27
+27,编辑事项,持锁 · 两行正文,HarmonyOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测用间隔点接在标题后。,shots/h-edit.png,ref/h-edit.png,report.html#page-27
+27,编辑事项,持锁 · 两行正文,HarmonyOS,2,布局,额外显示保留草稿操作,5,主稿此处为留白，实测另有「保留草稿并返回」按钮。,shots/h-edit.png,ref/h-edit.png,report.html#page-27
+27,编辑事项,持锁 · 两行正文,iOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/i-edit.png,ref/i-edit.png,report.html#page-27
+28,左滑事项,首项有备注,Android,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,Android,3,遮挡,左滑时事项首行和备注被裁切,10,主稿保留圆圈及完整的「采购牛奶」「要无糖」。实测首部移出屏幕，删除前看不全对象。,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,Android,4,样式,删除按钮颜色,2,主稿使用浅红底和红字。实测为无底色红字。,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,Android,5,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,Android,6,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/h-itemswipe.png,ref/h-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,HarmonyOS,3,遮挡,左滑时事项首行和备注被裁切,10,主稿保留圆圈及完整的「采购牛奶」「要无糖」。实测首部移出屏幕，删除前看不全对象。,shots/h-itemswipe.png,ref/h-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,HarmonyOS,5,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-itemswipe.png,ref/h-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,HarmonyOS,6,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-itemswipe.png,ref/h-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,3,遮挡,左滑时事项首行和备注被裁切,10,主稿保留圆圈及完整的「采购牛奶」「要无糖」。实测首部移出屏幕，删除前看不全对象。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,4,样式,删除按钮颜色,2,主稿使用浅红底和红字。实测为深金色胶囊和白字。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,5,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,6,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,7,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+29,删除事项,首项确认,Android,1,文案,永久删除的影响范围提示不完整,10,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只显示「删除此事项？」和事项首行，未说明删除影响。,shots/a-itemdelete.png,ref/a-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,Android,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测为居中弹窗，取消和删除并排。,shots/a-itemdelete.png,ref/a-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,HarmonyOS,1,文案,永久删除的影响范围提示不完整,10,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只显示「删除此事项？」和事项首行，未说明删除影响。,shots/h-itemdelete.png,ref/h-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,HarmonyOS,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测为居中弹窗，取消和删除并排。,shots/h-itemdelete.png,ref/h-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,iOS,1,文案,永久删除的影响范围提示不完整,10,主稿指明对象、操作记录、所有成员、归档和不可恢复。实测只显示「删除此事项？」和事项首行，未说明删除影响。,shots/i-itemdelete.png,ref/i-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,iOS,2,布局,确认面板布局和操作样式,5,主稿为底部面板，红色「确认永久删除」和独立取消行。实测气泡只显示「删除事项」，无显式取消。,shots/i-itemdelete.png,ref/i-itemdelete.png,report.html#page-29
+30,清单成员,仅创建者 · 首次共享前,Android,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,Android,2,内容,缺少共享范围提示,5,主稿明确首次发邀请或生成码后永久归类。实测导航下直接显示成员组。,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,Android,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,2,内容,缺少共享范围提示,5,主稿明确首次发邀请或生成码后永久归类。实测导航下直接显示成员组。,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/i-members.png,ref/i-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,2,内容,缺少共享范围提示,5,主稿明确首次发邀请或生成码后永久归类。实测导航下直接显示成员组。,shots/i-members.png,ref/i-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,3,布局,定向邀请区分组不同,5,主稿用户名输入后提供独立发送按钮。实测合并为原生表单，并多一行「邀请协作人」。,shots/i-members.png,ref/i-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,4,文案,链接邀请未说明核对范围,5,主稿提示核对后选择「仅加入这张清单」。实测只有生成入口，未见有效期和使用说明。,shots/i-members.png,ref/i-members.png,report.html#page-30
+31,首页卡片,双人成员 · 0/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,Android,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+32,单独共享筛选,仅有一张双人共享清单,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,Android,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+33,事项详情列表,双人共享 · 六项,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-shared.png,ref/a-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-shared.png,ref/a-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-shared.png,ref/a-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-shared.png,ref/h-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-shared.png,ref/h-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-shared.png,ref/h-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+34,清单成员,创建者和 Zhou,Android,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/a-partner.png,ref/a-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,Android,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/a-partner.png,ref/a-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,Android,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/a-partner.png,ref/a-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,HarmonyOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/h-partner.png,ref/h-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,HarmonyOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/h-partner.png,ref/h-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,HarmonyOS,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/h-partner.png,ref/h-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,3,布局,定向邀请区分组不同,5,主稿用户名输入后提供独立发送按钮。实测合并为原生表单，并多一行「邀请协作人」。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,4,文案,链接邀请未说明核对范围,5,主稿提示核对后选择「仅加入这张清单」。实测只有生成入口，未见有效期和使用说明。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+35,成员资料,Zhou · 未填写性别,iOS,1,布局,成员信息变成左右对齐的表单,5,主稿在分隔线下逐行紧排昵称与性别，实测为卡片内两列，值右对齐，未填写显示成未设置。,shots/i-memberprofile.png,ref/i-memberprofile.png,report.html#page-35
+36,最近协作人,一名候选 · 零人已选,Android,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/a-picker.png,ref/a-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,Android,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/a-picker.png,ref/a-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,Android,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/a-picker.png,ref/a-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,HarmonyOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/h-picker.png,ref/h-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,HarmonyOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/h-picker.png,ref/h-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,HarmonyOS,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/h-picker.png,ref/h-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,iOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/i-picker.png,ref/i-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,iOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/i-picker.png,ref/i-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,iOS,3,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/i-picker.png,ref/i-picker.png,report.html#page-36
+37,最近协作人,一名候选 · 一人已选,Android,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/a-selected.png,ref/a-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,Android,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/a-selected.png,ref/a-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,Android,4,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/a-selected.png,ref/a-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,3,样式,选中色不同,2,主稿复选框为金色方框，实测为蓝色圆形。,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,4,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,iOS,1,布局,人数确认操作移至导航,5,主稿在底部固定整行按钮。实测仅在右上角显示完成和人数。,shots/i-selected.png,ref/i-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,iOS,2,文案,缺少永久分类说明,5,主稿告知接受后仅共享一张且分类永久保留。实测未见此说明，另增搜索框。,shots/i-selected.png,ref/i-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,iOS,4,入口,缺少改为仅自己,10,主稿候选区后提供「改为仅自己」。实测没有直接切换入口。,shots/i-selected.png,ref/i-selected.png,report.html#page-37
+38,他人编辑中,双人共享 · 只读,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-readonly.png,ref/a-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,Android,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-readonly.png,ref/a-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-readonly.png,ref/h-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,HarmonyOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-readonly.png,ref/h-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,3,布局,只读标记并入标题,2,主稿在横幅右端单列「只读」，实测合入编辑人行。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+39,只读事项正文,首项与备注,iOS,1,布局,只读标识并入锁信息,2,主稿右侧为独立只读标签。实测合入编辑人标题，第二行写保存或取消后解锁。,shots/i-read.png,ref/i-read.png,report.html#page-39
+39,只读事项正文,首项与备注,iOS,2,布局,只读事项两行未分层,5,主稿首行加粗放大，备注为次一级。实测两行字号和字重接近。,shots/i-read.png,ref/i-read.png,report.html#page-39
+40,新增草稿,他人持锁 · 未输入,Android,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/a-draft.png,ref/a-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,Android,2,状态,空草稿已有额外说明,5,主稿此时直接进入空白输入区。实测先显示其他成员正在编辑的提示横幅。,shots/a-draft.png,ref/a-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,HarmonyOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测用间隔点接在标题后。,shots/h-draft.png,ref/h-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,HarmonyOS,3,布局,额外显示保留草稿操作,5,主稿此处为留白，实测另有「保留草稿并返回」按钮。,shots/h-draft.png,ref/h-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,iOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/i-draft.png,ref/i-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,iOS,2,状态,空草稿已有额外说明,5,主稿此时直接进入空白输入区。实测尚未输入便显示「草稿已保留」。,shots/i-draft.png,ref/i-draft.png,report.html#page-40
+41,归档筛选,已归档 · 0/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在归档清单上方保留单独共享组头，实测筛选后直接显示卡片。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,Android,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在归档清单上方保留单独共享组头，实测筛选后直接显示卡片。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在归档清单上方保留单独共享组头，实测筛选后直接显示卡片。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+42,长按清单,双人共享 · 已归档,Android,2,文案,删除提示写成权限说明,2,主稿在删除右侧提示「永久删除」，实测为「仅创建者」。,shots/a-archivemenu.png,ref/a-archivemenu.png,report.html#page-42
+42,长按清单,双人共享 · 已归档,HarmonyOS,2,文案,删除提示写成权限说明,2,主稿在删除右侧提示「永久删除」，实测为「仅创建者」。,shots/h-archivemenu.png,ref/h-archivemenu.png,report.html#page-42
+42,长按清单,双人共享 · 已归档,iOS,1,布局,长按菜单缺少底部取消行,5,主稿为底部操作面板，有标题、操作图标、删除提示和取消。实测为顶部气泡，三行按钮，无独立取消行。,shots/i-archivemenu.png,ref/i-archivemenu.png,report.html#page-42
+43,归档详情,无锁 · 0/6,Android,3,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-archivedetail.png,ref/a-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,Android,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-archivedetail.png,ref/a-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,Android,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-archivedetail.png,ref/a-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,HarmonyOS,3,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-archivedetail.png,ref/h-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,HarmonyOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-archivedetail.png,ref/h-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,HarmonyOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-archivedetail.png,ref/h-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,2,布局,归档横幅说明缺失,5,主稿独立横幅解释恢复后重新出现在面板。实测仅显示已归档与取消归档。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,3,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,6,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+44,卡片操作记录,勾选后撤销,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,7,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,Android,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,7,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,7,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,8,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+45,详情操作记录,折叠两条记录,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-history.png,ref/a-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-history.png,ref/a-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-history.png,ref/a-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-history.png,ref/h-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-history.png,ref/h-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-history.png,ref/h-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-history.png,ref/i-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-history.png,ref/i-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-history.png,ref/i-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-history.png,ref/i-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-history.png,ref/i-history.png,report.html#page-45
+46,详情操作记录,展开两条记录,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-expanded.png,ref/a-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-expanded.png,ref/a-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-expanded.png,ref/a-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-expanded.png,ref/h-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-expanded.png,ref/h-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-expanded.png,ref/h-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,2,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,3,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,4,布局,邀请横幅位置和摘要,5,主稿在视图切换下方显示待确认的份数。实测在筛选上方显示邀请人与清单名称。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,5,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,6,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,7,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,8,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,9,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,10,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,2,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,3,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,4,布局,邀请横幅位置和摘要,5,主稿在视图切换下方显示待确认的份数。实测在筛选上方显示邀请人与清单名称。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,5,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,6,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,7,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,8,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,9,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,10,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,1,样式,邀请角标外沿被裁切,2,主稿为完整圆形数字角标。实测右上角被工具栏边界切去一部分，数字仍可读。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,2,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,3,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,4,布局,邀请横幅位置和摘要,5,主稿在视图切换下方显示待确认的份数。实测在筛选上方显示邀请人与清单名称。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,5,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,6,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,7,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,8,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,9,文案,卡片记录未用「我」代称,2,首页主稿为「我 取消勾选」。实测是测试账号名加动作，缺少本人的标识。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,10,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+48,协作邀请,收到单张清单邀请,Android,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测标题紧接返回按钮，缺分组标题。,shots/a-inbox.png,ref/a-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,Android,2,入口,邀请行未呈现确认入口,10,主稿标「仅此清单 · 待接受」并显示详情箭头。实测直接展示拒绝与接受，未见先核对范围的入口。,shots/a-inbox.png,ref/a-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,Android,3,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/a-inbox.png,ref/a-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,HarmonyOS,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测标题紧接返回按钮，缺分组标题。,shots/h-inbox.png,ref/h-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,HarmonyOS,2,入口,邀请行未呈现确认入口,10,主稿标「仅此清单 · 待接受」并显示详情箭头。实测直接展示拒绝与接受，未见先核对范围的入口。,shots/h-inbox.png,ref/h-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,HarmonyOS,3,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/h-inbox.png,ref/h-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,iOS,1,布局,收件箱标题层级,5,主稿为居中标题，列表上方另有「收到的邀请」。实测为灰底大标题及右侧完成按钮，无分组标题。,shots/i-inbox.png,ref/i-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,iOS,2,入口,邀请行未呈现确认入口,10,主稿标「仅此清单 · 待接受」并显示详情箭头。实测直接展示拒绝与接受，未见先核对范围的入口。,shots/i-inbox.png,ref/i-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,iOS,3,入口,收件箱没有邀请码入口,10,主稿在收到的邀请下提供「用邀请码加入」，实测该区域留白。,shots/i-inbox.png,ref/i-inbox.png,report.html#page-48
+49,长标题面板,个人和共享各一张,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,5,布局,缺少归属分组和范围说明,5,主稿按个人、单独共享分组，各自列出范围和加号。实测两张清单并排，无法从组头核对共享范围。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,Android,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿按个人、单独共享分组，各自列出范围和加号。实测两张清单并排，无法从组头核对共享范围。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,5,布局,缺少归属分组和范围说明,5,主稿按个人、单独共享分组，各自列出范围和加号。实测两张清单并排，无法从组头核对共享范围。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-long.png,ref/i-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-long.png,ref/i-long.png,report.html#page-49
+50,长标题详情,长标题及长事项,Android,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/a-longdetail.png,ref/a-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-longdetail.png,ref/a-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-longdetail.png,ref/a-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/h-longdetail.png,ref/h-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-longdetail.png,ref/h-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-longdetail.png,ref/h-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「个人」，实测直接从创建时间开始。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+51,完成项后置,第一项完成 · 1/6,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-checked.png,ref/a-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,Android,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-checked.png,ref/a-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,Android,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-checked.png,ref/a-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-checked.png,ref/h-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,HarmonyOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-checked.png,ref/h-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,HarmonyOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-checked.png,ref/h-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,3,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,4,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,5,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+52,清单成员,一份待接受 · 一份已拒绝,Android,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,Android,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,Android,4,样式,撤回操作未用危险色,2,主稿为红色「撤回」，实测为金色「撤回邀请」。,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,Android,5,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,3,布局,状态组排在定向邀请之前,5,主稿为定向邀请、待接受、已拒绝。实测先列两组状态，再列定向邀请。,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,5,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,3,布局,状态组排在定向邀请之前,5,主稿为定向邀请、待接受、已拒绝。实测先列两组状态，再列定向邀请。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,5,文案,链接邀请未说明核对范围,5,主稿提示核对后选择「仅加入这张清单」。实测只有生成入口，未见有效期和使用说明。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,6,布局,定向邀请区分组不同,5,主稿用户名输入后提供独立发送按钮。实测合并为原生表单，并多一行「邀请协作人」。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+53,深色 · 单独共享,双人清单 · 1/6,Android,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,Android,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建 Todo和更多，页面未提供建立关系。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排，瀑布流写成「卡片」。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,1,入口,未见建立关系入口,10,主稿在顶栏和正文提供建立关系。实测右上为新建加号和更多，页面未提供建立关系。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,2,内容,首页标题及头像缺失,5,主稿顶栏居中显示「相互记」，左侧用账号首字头像。实测标题处为空白，左侧为通用人物图标。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,3,状态,范围筛选缺少分类,5,主稿五项筛选区分关系和单独共享。实测只有全部、个人、协作和归档。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,4,布局,视图切换布局,5,主稿在筛选下另排瀑布流和列表。实测与筛选同排且只有图标，缺少文字。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,5,布局,缺少归属分组和范围说明,5,主稿在清单上方标注分组、可见范围并提供组内加号。实测直接显示清单。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,6,内容,共享卡片缺少实际成员名单,5,主稿除头像外另列「我、Zhou」。实测只有创建者行和叠放头像，未列成员姓名。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,7,布局,固定新建操作移至顶部,5,主稿底部为「＋ 新建清单 · 默认个人」。实测底部留白，顶栏提供新建但未注明归属。,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+54,深色 · 详情,完成项后置 · 1/6,Android,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/a-darkchecked.png,ref/a-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,Android,3,样式,深色事项行额外铺底,2,主稿事项与页面同底。实测每一项有更亮的圆角底。,shots/a-darkchecked.png,ref/a-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,Android,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/a-darkchecked.png,ref/a-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,Android,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/a-darkchecked.png,ref/a-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,HarmonyOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/h-darkchecked.png,ref/h-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,HarmonyOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/h-darkchecked.png,ref/h-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,HarmonyOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/h-darkchecked.png,ref/h-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,1,内容,导航没有成员人数,5,主稿右侧为成员图标及人数。实测只有成员图标和更多按钮。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,2,内容,时间前缺少归属说明,5,主稿先显示「单独共享」与「我、Zhou」，实测直接从创建时间开始。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,3,样式,深色事项行额外铺底,2,主稿事项与页面同底。实测整段列表为较浅棕底。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,4,入口,未见「建错地方了？」,5,主稿在内容下方提供手动重建说明入口，实测该区域留白。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,5,入口,详情底部未列整张删除,5,主稿在重建入口下另列「删除整张清单」。实测未在正文下显示，长按菜单另有删除。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,6,样式,添加入口使用金色填充,2,主稿底部为次级底色按钮，实测整行强调色。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+55,深色 · 编辑事项,持锁 · 带袋,Android,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/a-darkedit.png,ref/a-darkedit.png,report.html#page-55
+55,深色 · 编辑事项,持锁 · 带袋,HarmonyOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测用间隔点接在标题后。,shots/h-darkedit.png,ref/h-darkedit.png,report.html#page-55
+55,深色 · 编辑事项,持锁 · 带袋,HarmonyOS,2,布局,额外显示保留草稿操作,5,主稿此处为留白，实测另有「保留草稿并返回」按钮。,shots/h-darkedit.png,ref/h-darkedit.png,report.html#page-55
+55,深色 · 编辑事项,持锁 · 带袋,iOS,1,样式,上下文状态未使用标签样式,2,主稿以浅金色标签区分状态。实测右侧仅保留文字，无标签底色。,shots/i-darkedit.png,ref/i-darkedit.png,report.html#page-55
+56,深色 · 清单成员,创建者和 Zhou,Android,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/a-darkpartner.png,ref/a-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,Android,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/a-darkpartner.png,ref/a-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,Android,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/a-darkpartner.png,ref/a-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,HarmonyOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/h-darkpartner.png,ref/h-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,HarmonyOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/h-darkpartner.png,ref/h-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,HarmonyOS,4,文案,链接邀请未说明核对范围,2,主稿提示核对后选择「仅加入这张清单」。实测引导点击「确认加入」，未说明核对范围。,shots/h-darkpartner.png,ref/h-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,1,文案,成员页标题仍用协作成员,2,主稿为「清单成员」，实测为「协作成员」。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,2,内容,缺少共享范围提示,5,主稿说明只共享这一张，不影响关系和其他清单。实测导航下直接显示成员组。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,3,布局,定向邀请区分组不同,5,主稿用户名输入后提供独立发送按钮。实测合并为原生表单，并多一行「邀请协作人」。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,4,文案,链接邀请未说明核对范围,5,主稿提示核对后选择「仅加入这张清单」。实测只有生成入口，未见有效期和使用说明。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+57,深色 · 个人资料,默认头像,Android,1,文案,头像操作文案,2,主稿为「更换头像」。实测为「选择头像」，空头像时还显示灰色移除入口。,shots/a-darkprofile.png,ref/a-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,Android,3,布局,昵称区的标签与边框,2,主稿标签独立、浅色圆角框。实测标签嵌在描边上，另有字符数说明。,shots/a-darkprofile.png,ref/a-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,Android,4,布局,性别选项呈现不同,5,主稿三段平分。实测为靠左四项，含额外的「其他」，默认显示「未设置」。,shots/a-darkprofile.png,ref/a-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,HarmonyOS,1,文案,头像操作文案,2,主稿为「更换头像」。实测为「选择头像」，使用强调底色。,shots/h-darkprofile.png,ref/h-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,HarmonyOS,3,布局,昵称区的标签与边框,2,主稿输入框为浅色描边小圆角，实测为无描边灰底胶囊。,shots/h-darkprofile.png,ref/h-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,HarmonyOS,4,布局,性别选项呈现不同,5,主稿三段平分，实测为靠左的四个独立按钮，新增「其他」，男、女顺序相反。,shots/h-darkprofile.png,ref/h-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,iOS,2,布局,头像区另加整块容器,5,主稿头像居中、下接小按钮。实测整块圆角容器占据首屏上部，头像与按钮整体下移。,shots/i-darkprofile.png,ref/i-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,iOS,3,布局,昵称区的标签与边框,5,主稿单列标明昵称，实测沿用「个人资料」组名，值直接与性别同行组展示。,shots/i-darkprofile.png,ref/i-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,iOS,4,布局,性别选项呈现不同,5,主稿展开三个分段选项。实测是单行下拉，初始显示「未设置」。,shots/i-darkprofile.png,ref/i-darkprofile.png,report.html#page-57
+58,深色 · 加入协作,手输空表单,Android,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/a-darkjoin.png,ref/a-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,Android,2,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/a-darkjoin.png,ref/a-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,HarmonyOS,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」，正文也直接提示提交。,shots/h-darkjoin.png,ref/h-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,HarmonyOS,2,文案,邀请码输入区说明,2,主稿提示「输入收到的邀请码」。实测限定为创建者分享。,shots/h-darkjoin.png,ref/h-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,iOS,1,文案,加入操作未体现预览步骤,5,主稿按钮为「查看邀请」，输入区提示核对范围。实测按钮写「确认加入」。,shots/i-darkjoin.png,ref/i-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,iOS,2,文案,邀请码输入区说明,5,主稿在扫码入口下保留核对说明和失效提示。实测为两行原生表单，下方未显示两段说明。,shots/i-darkjoin.png,ref/i-darkjoin.png,report.html#page-58
+59,深色 · 取景,相机可用,Android,1,文案,取景提示限定为创建者,2,主稿为「将收到的邀请二维码对准相机」，实测为「将创建者出示的邀请二维码对准相机」。,shots/a-darkscan.png,ref/a-darkscan.png,report.html#page-59
+60,深色 · 扫码回退,相机不可用,HarmonyOS,1,布局,相机不可用时仍停留在扫描页,5,主稿回到加入页，在输入框上方展示相机不可用提示。实测权限拒绝后保留黑色取景框及提示，另需点手动输入。,shots/h-darkcamera.png,ref/h-darkcamera.png,report.html#page-60
+60,深色 · 扫码回退,相机不可用,iOS,1,布局,相机不可用时仍停留在扫描页,5,主稿回到加入页，在输入框上方展示相机不可用提示。实测显示无法扫码提示，需点底部手动输入才可返回。,shots/i-darkcamera.png,ref/i-darkcamera.png,report.html#page-60

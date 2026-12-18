@@ -1,0 +1,672 @@
+{
+  "batch": "RUN-20261217-000019-7869",
+  "kind": "regress",
+  "phase": "已中断",
+  "time": "2026-12-17 00:00:19 至 2026-12-17 00:12:56 +08:00",
+  "scope": "Mobile Lab MCP 三端定向回归。六方向覆盖双端用例，三端同步单列。前台自动传播默认观察 10 秒，区分回传延迟。",
+  "baseline": "目标 dev a77bb94，对照 1d72725。未提交的验收资料按 baseline.json 固定，鸿蒙工作区有包名差异。",
+  "environment": "允许默认服务临时测试账号和本批数据，禁止退出原账号。已授权同包名覆盖，不卸载不清数据。",
+  "summary": "用户按 Escape 停止电脑操作。鸿蒙登录与注册空表单往返通过，三端修复和四项待核问题尚未完成验收。",
+  "devices": [
+    {
+      "role": "Android 云真机",
+      "target": "ANA AN00 · Android · 在线空闲，MCP 可用",
+      "app": "com.togetherkeep.android 原包版本未知。独立 APK com.togetherkeep.android.qa7869 SHA-256 15b42fb3408d3ee576864e2bb7efb7bbc33704fcc9dddbc74ee7b04ad60733f5",
+      "startup": "原包前台 PASS，已有登录态，已释放 MCP。网页仅确认到文件选择，未核实上传、安装、释放。"
+    },
+    {
+      "role": "iOS 云真机",
+      "target": "iPhone 13 Pro · iOS 26.6.1 · 在线空闲，MCP 可用",
+      "app": "com.togetherkeep.ios · 1.0 (1) 用户重装，摘要及提交关联未独立确认",
+      "startup": "初次 WDA_REJECTED，用户重装后重连，前台 PASS，原登录态保留。未提交退出或注册。"
+    },
+    {
+      "role": "HarmonyOS 云真机",
+      "target": "HUAWEI Pura 90 Pro Max · HarmonyOS 7.0.0.111 · 在线空闲，MCP 可用",
+      "app": "com.togetherkeep.hm · 目标 1.0.0 (1000000) debug · 签名 HAP SHA-256 2b84fd1d143c03724156df6e1453d27f3584ff8d2c5ab66be17afa54e842c65d",
+      "startup": "签名包 uploaded，发起 replace=true 覆盖，前台和登录页已确认，MCP verify PASS。"
+    }
+  ],
+  "items": [
+    {
+      "case": "AUTH-001",
+      "target": "Android",
+      "status": "BLOCKED",
+      "result": "进入已有账号的面板，未满足空登录表单前提。新包网页安装未确认。",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "未完成空表单校验。"
+    },
+    {
+      "case": "AUTH-001",
+      "target": "iOS",
+      "status": "BLOCKED",
+      "result": "进入已有账号的面板，未满足空登录表单前提。中断前未完成切换。",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "未完成空表单校验。"
+    },
+    {
+      "case": "AUTH-001",
+      "target": "HarmonyOS",
+      "status": "PASS",
+      "result": "登录和注册空态往返、密码提示与默认服务地址符合预期。",
+      "steps": [
+        {
+          "step": "1 初始页",
+          "when": "2026-12-17 00:06 +08:00",
+          "expected": "空登录页不可提交",
+          "actual": "相互记、用户名、密码和默认地址可见，登录按钮禁用。",
+          "evidence": "MCP 前台核验 PASS，末行登录 Button enabled=false。",
+          "status": "PASS",
+          "files": [
+            "evidence/H-login.png"
+          ]
+        },
+        {
+          "step": "2 注册",
+          "when": "2026-12-17 00:07 +08:00",
+          "expected": "至少六字符提示，空提交不可用",
+          "actual": "密码（至少 6 个字符）可见，地址不变。",
+          "evidence": "注册并进入面板 enabled=false",
+          "status": "PASS",
+          "files": [
+            "evidence/H-register.png"
+          ]
+        },
+        {
+          "step": "3 切回登录",
+          "when": "2026-12-17 00:07 +08:00",
+          "expected": "恢复登录，不提交",
+          "actual": "显示登录，地址与起始一致，未进入面板。",
+          "evidence": "末行登录 enabled=false，两个输入框仍为空。",
+          "status": "PASS",
+          "files": [
+            "evidence/H-back.png"
+          ]
+        }
+      ],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "在本轮构建上观察到预期行为，无旧版同条件运行对照。"
+    },
+    {
+      "case": "ITEM-001",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "已登录，空清单、多行、3 到 4 条阈值、6 条详情、勾选排序与撤销",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "ITEM-001",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "已登录，空清单、多行、3 到 4 条阈值、6 条详情、勾选排序与撤销",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "ITEM-001",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "已登录，空清单、多行、3 到 4 条阈值、6 条详情、勾选排序与撤销",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B05/B22",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "空列表显示暂无事项，同设备换测试账号保留视图",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B05/B22",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "空列表显示暂无事项，同设备换测试账号保留视图",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B05/B22",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "空列表显示暂无事项，同设备换测试账号保留视图",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B24/B25",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "普通行与带记录行混排，测 44 热区边缘与重叠点只切下行",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B24/B25",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "普通行与带记录行混排，测 44 热区边缘与重叠点只切下行",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B24/B25",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "普通行与带记录行混排，测 44 热区边缘与重叠点只切下行",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 标准",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "普通动态设置下录制勾选和重排，核对 150 与 200 ms 设计值及位置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 标准",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "普通动态设置下录制勾选和重排，核对 150 与 200 ms 设计值及位置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 标准",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "普通动态设置下录制勾选和重排，核对 150 与 200 ms 设计值及位置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 减弱",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "减弱动态设置下重排、动效变化和最终顺序，保留原设备设置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 减弱",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "减弱动态设置下重排、动效变化和最终顺序，保留原设备设置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "B27 减弱",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "减弱动态设置下重排、动效变化和最终顺序，保留原设备设置",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R06/R09",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "隔离历史接口故障，首次和二次加载失败保留最新摘要、重试和迟到响应",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R06/R09",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "隔离历史接口故障，首次和二次加载失败保留最新摘要、重试和迟到响应",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R06/R09",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "隔离历史接口故障，首次和二次加载失败保留最新摘要、重试和迟到响应",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R05/R10/R12",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "受控数据，日期三种格式、未知动作回退、记录区竖线与完成色",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R05/R10/R12",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "受控数据，日期三种格式、未知动作回退、记录区竖线与完成色",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "R05/R10/R12",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "受控数据，日期三种格式、未知动作回退、记录区竖线与完成色",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A10 发邀请",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "仅发送邀请返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A10 发邀请",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "仅发送邀请返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A10 发邀请",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "仅发送邀请返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A11 续租",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "仅续租返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A11 续租",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "仅续租返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A11 续租",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "仅续租返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "Y06 收件箱",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "仅收件箱返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "Y06 收件箱",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "仅收件箱返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "Y06 收件箱",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "仅收件箱返回 401，明确重登",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A13 草稿",
+      "target": "Android",
+      "status": "NOT RUN",
+      "result": "重新认证恢复时验证租约和版本，保留未提交草稿",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A13 草稿",
+      "target": "iOS",
+      "status": "NOT RUN",
+      "result": "重新认证恢复时验证租约和版本，保留未提交草稿",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "A13 草稿",
+      "target": "HarmonyOS",
+      "status": "NOT RUN",
+      "result": "重新认证恢复时验证租约和版本，保留未提交草稿",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "Android → iOS",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "Android → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "iOS → Android",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "iOS → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "HarmonyOS → Android",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "RECORD-001",
+      "target": "HarmonyOS → iOS",
+      "status": "NOT RUN",
+      "result": "双账号交替勾选，两端卡片、详情、展开与收起，重复目标状态补证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "Android → iOS",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "Android → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "iOS → Android",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "iOS → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "HarmonyOS → Android",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "I05/I15",
+      "target": "HarmonyOS → iOS",
+      "status": "NOT RUN",
+      "result": "现有清单从最近协作人邀请，完成返回和收件方验证",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "Android → iOS",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "Android → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "iOS → Android",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "iOS → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "HarmonyOS → Android",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 拒绝重邀",
+      "target": "HarmonyOS → iOS",
+      "status": "NOT RUN",
+      "result": "拒绝后重邀再撤回，双方可见范围",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "Android → iOS",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "Android → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "iOS → Android",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "iOS → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "HarmonyOS → Android",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "INVITE-002 过期及 I11",
+      "target": "HarmonyOS → iOS",
+      "status": "NOT RUN",
+      "result": "24 小时过期样本不可接受，待确认者仍能撤回",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "Android → iOS",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "Android → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "iOS → Android",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "iOS → HarmonyOS",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "HarmonyOS → Android",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "P07/P09/R11",
+      "target": "HarmonyOS → iOS",
+      "status": "NOT RUN",
+      "result": "协作人改名和同地址换头像，已展开历史、保存后刷新、持续停留和重进，观察两个 300 秒缓存周期",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    },
+    {
+      "case": "SYNC-001 / Y07",
+      "target": "Android A · iOS B · HarmonyOS C",
+      "status": "NOT RUN",
+      "result": "三端在线，A 建单，B 加 X、Y，C 勾选 X，B 持锁再保存，自动同步进度、顺序、操作人和锁提示",
+      "steps": [],
+      "before": "基线 1d72725 仅有源码对照，无本次同配置真机结论",
+      "comparison": "待核验 a77bb94 及可见行为"
+    }
+  ],
+  "findings": "尚无设备证据\niOS · Hub BLOCKED · https://hub-ksbgekvv.sealosbja.site/?report=95e97d7b-9c03-423a-949d-2417456a6d87\nAndroid · Hub BLOCKED · https://hub-ksbgekvv.sealosbja.site/?report=e0f0791e-5af1-4843-a5d0-533130da5cb2\nHarmonyOS · Hub BLOCKED · https://hub-ksbgekvv.sealosbja.site/?report=e85fa8e4-082c-488b-9370-9dc239eb6066\niOS · Hub BLOCKED · https://hub-ksbgekvv.sealosbja.site/?report=35db4dd8-4eaa-4e67-9775-26fc9449c89f",
+  "cleanup": "本批 MCP 已确认结束的重连和鸿蒙会话为 ['HarmonyOS', 'iOS']。Android 原包与 iOS 首次 MCP 已结束。Android 网页占用需核实，未提交注册或退出原账号。鸿蒙保留测试版与未提交的表单。",
+  "next": "恢复时先检查 Hub 网页安卓设备占用、是否已上传及安装，不重复提交。核对三台设备状态后继续。"
+}

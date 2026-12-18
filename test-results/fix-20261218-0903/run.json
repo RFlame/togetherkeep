@@ -1,0 +1,2904 @@
+{
+  "phase": "已完成本轮取证，未通过全量验收",
+  "cases": [
+    {
+      "title": "登录",
+      "state": "空表单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:35:32.465298",
+      "build": 8,
+      "screenshot": "shots/a-login.png",
+      "sha256": "3a6ba12e90fea527cce481a4e505e257ac8ed147fa9cf5d8fde5b8f11f006618"
+    },
+    {
+      "title": "注册",
+      "state": "空表单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:09:22.171350",
+      "build": 5,
+      "screenshot": "shots/a-register.png",
+      "sha256": "8dfc287b773e0fe4631f041d5176085000fc3d83f53ea02216fd1f75001ebc4d"
+    },
+    {
+      "title": "首次使用",
+      "state": "全部 · 暂无清单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:10.024291",
+      "build": 7,
+      "screenshot": "shots/a-empty.png",
+      "sha256": "bb94946865ee1ae06e7c2ab1bf39961502b2f6bd9ee26dddefecb8339aff5b60"
+    },
+    {
+      "title": "账户菜单",
+      "state": "无清单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:11:55.406603",
+      "build": 5,
+      "screenshot": "shots/a-account.png",
+      "sha256": "bbe2f17b66e1c1bdf116c81dc147d3b5775f684c71eba411e74d9e6f4fab4061"
+    },
+    {
+      "title": "个人资料",
+      "state": "默认头像 · 性别未填写",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:11:59.492061",
+      "build": 5,
+      "screenshot": "shots/a-profile.png",
+      "sha256": "3696794346a457a91d177041d640ec119a140b20fdc77d0722524276d77098c6"
+    },
+    {
+      "title": "退出登录",
+      "state": "确认框",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:11:56.618933",
+      "build": 5,
+      "screenshot": "shots/a-logout.png",
+      "sha256": "089acb9dad7f2f7a0aea00a16afa92e3ae2b4b4399ab265fb9c8f47ec3019e34"
+    },
+    {
+      "title": "更多菜单",
+      "state": "无邀请",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:01.669837",
+      "build": 5,
+      "screenshot": "shots/a-more.png",
+      "sha256": "ec870ce7b0f954fccec15b17979161a7b08135d3735c5ec03ecb0551c3677e33"
+    },
+    {
+      "title": "协作邀请",
+      "state": "空收件箱",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:02.692621",
+      "build": 5,
+      "screenshot": "shots/a-noinvite.png",
+      "sha256": "68e4efe08bf822551e376e92b0191caa98d7fbd41edb86aa1120320df17ed97f"
+    },
+    {
+      "title": "加入协作",
+      "state": "手输空表单",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:13:52.637826",
+      "build": 5,
+      "screenshot": "shots/a-join.png",
+      "sha256": "d378db977f01a3a841c7a447a2b721fe9b16b3ab1e129455f08759436766c275"
+    },
+    {
+      "title": "扫码取景",
+      "state": "相机可用",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:57.143991",
+      "build": 5,
+      "screenshot": "shots/a-scan.png",
+      "sha256": "45bab3085f17329382373a050b457fe82852d03c701ba3e95cfbd163b544d138"
+    },
+    {
+      "title": "扫码回退",
+      "state": "相机不可用",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "采用虚拟相机，未采集不可用状态"
+    },
+    {
+      "title": "加入协作",
+      "state": "邀请码无效",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:19:48.939485",
+      "build": 5,
+      "screenshot": "shots/a-invalid.png",
+      "sha256": "7f01773127dcbf36c8819fa24198a01a1c293f6eec68f5dc7e76bd0832e0afe9"
+    },
+    {
+      "title": "归档筛选",
+      "state": "无归档",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:48.764832",
+      "build": 5,
+      "screenshot": "shots/a-emptyarchive.png",
+      "sha256": "3fa08099ff20017bc40535e0d16fc31db02c942c097d1e36595fdeb24a99e6f4"
+    },
+    {
+      "title": "新建清单",
+      "state": "默认个人 · 空标题",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:13.763280",
+      "build": 5,
+      "screenshot": "shots/a-create.png",
+      "sha256": "78f56bf1940e3f635638a92539c99ff51b9b119e299e2dc00b77a20ab0728eb4"
+    },
+    {
+      "title": "最近协作人",
+      "state": "无历史协作人",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:12:15.445231",
+      "build": 5,
+      "screenshot": "shots/a-recent.png",
+      "sha256": "baec9676078a68e0219153369db5f61a682cd726a68827f7627cc690467590c9"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 暂无事项",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:20.192687",
+      "build": 5,
+      "screenshot": "shots/a-blankcard.png",
+      "sha256": "c4955594ee896bbe97107219d5f608745cf52b3dbcac31078f843d273f35784b"
+    },
+    {
+      "title": "清单详情",
+      "state": "个人清单 · 暂无事项",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:21.139524",
+      "build": 5,
+      "screenshot": "shots/a-blankdetail.png",
+      "sha256": "6facd16f67deaa054cfd51fdd81091184f1b09d05d9ab966bc77a8dc6510f2bc"
+    },
+    {
+      "title": "添加事项",
+      "state": "空白 · 无人持锁",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:23.430730",
+      "build": 5,
+      "screenshot": "shots/a-add.png",
+      "sha256": "127bcd8bdb19e918abeec92d91319052fb5df12251a5f442c3e369c89448decb"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:43.421897",
+      "build": 7,
+      "screenshot": "shots/a-board.png",
+      "sha256": "e8bd5856078c2a22236a0ccac8fa7cb11a30e3b5c2587fa0ac20e6b7353320c2"
+    },
+    {
+      "title": "个人筛选",
+      "state": "瀑布流 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:56.705925",
+      "build": 5,
+      "screenshot": "shots/a-personal.png",
+      "sha256": "8b898b4ade5cc0e4a308073560138a4a6cec810d8ee24d71e0cd58d66944f2ae"
+    },
+    {
+      "title": "首页列表",
+      "state": "单列 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:44.461162",
+      "build": 7,
+      "screenshot": "shots/a-list.png",
+      "sha256": "602abbec6c4b31fdd3a75b5c42c052ccc7fb184ba04304e9f682d7df647d55e9"
+    },
+    {
+      "title": "长按清单",
+      "state": "个人 · 未归档",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:00.589137",
+      "build": 5,
+      "screenshot": "shots/a-menu.png",
+      "sha256": "c998127f20785d418608c4656ecb490e406510de7e4f37e849ec8324aa414d13"
+    },
+    {
+      "title": "左滑清单",
+      "state": "单列 · 展开删除",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:45.573038",
+      "build": 7,
+      "screenshot": "shots/a-swipe.png",
+      "sha256": "17732a357bef6bf28d5bb1ff92319d4b845ada68ada05bc0d61ef2d291232331"
+    },
+    {
+      "title": "删除整张清单",
+      "state": "创建者确认",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:10.106421",
+      "build": 7,
+      "screenshot": "shots/a-delete.png",
+      "sha256": "19b41ba2d35a287cac220d8ebf4d35269b81a2f823d129bb3d49fd19eeda1e63"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "个人 · 六项",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:11.708578",
+      "build": 7,
+      "screenshot": "shots/a-detail.png",
+      "sha256": "f9d72cc5a9452b12710bd5508226d5bfdafe5b9110edde5a22b93c1a8524ec95"
+    },
+    {
+      "title": "编辑标题",
+      "state": "持锁 · 原标题",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:10.485109",
+      "build": 5,
+      "screenshot": "shots/a-title.png",
+      "sha256": "b26d28f959105dac5f2ee1eb9cf7144600a183d2244bbcfbc5baba7b1a4fd212"
+    },
+    {
+      "title": "编辑事项",
+      "state": "持锁 · 两行正文",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:14.174212",
+      "build": 5,
+      "screenshot": "shots/a-edit.png",
+      "sha256": "d6c77b25fcff2eacea0581947cad3245b9c3bf4b40a6ae616ae6eb96662b2276"
+    },
+    {
+      "title": "左滑事项",
+      "state": "首项有备注",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:12.851154",
+      "build": 7,
+      "screenshot": "shots/a-itemswipe.png",
+      "sha256": "e56feb38b3486b6047b798e9e8c9526862bcef2127b6c7c7d04ea515a7f99d5e"
+    },
+    {
+      "title": "删除事项",
+      "state": "首项确认",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:13.848934",
+      "build": 7,
+      "screenshot": "shots/a-itemdelete.png",
+      "sha256": "b95f250ce0d12d6bb19dd29ede60320f4bdb733253b2fae8bcf526db871680b5"
+    },
+    {
+      "title": "清单成员",
+      "state": "仅创建者 · 首次共享前",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 93,
+      "capture": "2026-12-18T10:13:07.557831",
+      "build": 5,
+      "screenshot": "shots/a-members.png",
+      "sha256": "8ef1cd4ae4a3e4838128a0acc75c8c89095b318ea09244adb72611101289756c"
+    },
+    {
+      "title": "首页卡片",
+      "state": "双人成员 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:41.412950",
+      "build": 7,
+      "screenshot": "shots/a-sharedboard.png",
+      "sha256": "b619bcdf37563b8ff26679237174fcd50f5b7a97f4af727c9e8ef1acec3e9459"
+    },
+    {
+      "title": "单独共享筛选",
+      "state": "仅有一张双人共享清单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:42.400284",
+      "build": 7,
+      "screenshot": "shots/a-sharedfilter.png",
+      "sha256": "a9f7116917f4b8eaf8a7129eb183a02bcc3f14fd944bfb2a3b0b7575d8e1f2d3"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "双人共享 · 六项",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:43.260924",
+      "build": 7,
+      "screenshot": "shots/a-shared.png",
+      "sha256": "f78215986f0fad376f263fcb03e734f1e64035aba5a67d58920d3f7b7db1bed6"
+    },
+    {
+      "title": "清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:14:05.938004",
+      "build": 5,
+      "screenshot": "shots/a-partner.png",
+      "sha256": "7d7e59c76b197656f0406c04d3ff93da3920cef63a3e6df46d346591ca6c7362"
+    },
+    {
+      "title": "成员资料",
+      "state": "Zhou · 未填写性别",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:06.825402",
+      "build": 5,
+      "screenshot": "shots/a-memberprofile.png",
+      "sha256": "a3157177fca458c618aaaef718313cfd6385f0a4d9e8377f40381ec14ab0a618"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 零人已选",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:14:21.077247",
+      "build": 5,
+      "screenshot": "shots/a-picker.png",
+      "sha256": "38aabe585f80ca6b470e24a63cf85781f6a318ad36933400f679bf851ba2e54b"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 一人已选",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:14:22.156201",
+      "build": 5,
+      "screenshot": "shots/a-selected.png",
+      "sha256": "08c013476c607c3d67a2012ccffd40464c26abddaa1ea7b6af5dbeb98d3948b6"
+    },
+    {
+      "title": "他人编辑中",
+      "state": "双人共享 · 只读",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:21:49.611427",
+      "build": 6,
+      "screenshot": "shots/a-readonly.png",
+      "sha256": "df79f4fe87afec3a0e6d2bad8d59be87a8664915b4e37552f35479828cd88d6d"
+    },
+    {
+      "title": "只读事项正文",
+      "state": "首项与备注",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:13.117794",
+      "build": 5,
+      "screenshot": "shots/a-read.png",
+      "sha256": "bf649090f954f77ae8450c5768117685506cd106dbac186e019714b41b975326"
+    },
+    {
+      "title": "新增草稿",
+      "state": "他人持锁 · 未输入",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:16.301619",
+      "build": 5,
+      "screenshot": "shots/a-draft.png",
+      "sha256": "e915896c0080f2ca179d805eb1c02c520db066c9d55c10e0bbaf7f032af23a6d"
+    },
+    {
+      "title": "归档筛选",
+      "state": "已归档 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:43.140289",
+      "build": 5,
+      "screenshot": "shots/a-archive.png",
+      "sha256": "9e72f3d1d99a815c5bfab4871aabcbf4e1663b766eb51287c2b692ad319dc8d1"
+    },
+    {
+      "title": "长按清单",
+      "state": "双人共享 · 已归档",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:45.988122",
+      "build": 5,
+      "screenshot": "shots/a-archivemenu.png",
+      "sha256": "0e2c8868070a71843dadbb7507b294476b7573474537cefeff6a5132ffefe5df"
+    },
+    {
+      "title": "归档详情",
+      "state": "无锁 · 0/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:47.519916",
+      "build": 5,
+      "screenshot": "shots/a-archivedetail.png",
+      "sha256": "c5809eda900a979f3fcb4766c3a1946a19ab7788fd01141ce14139e395a0184e"
+    },
+    {
+      "title": "卡片操作记录",
+      "state": "勾选后撤销",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:51.761180",
+      "build": 5,
+      "screenshot": "shots/a-historyboard.png",
+      "sha256": "75232394f30a61170a1ef44d89ff765c3cdff125f60f9ba1518868d2771ad0c6"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "折叠两条记录",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:52.666274",
+      "build": 5,
+      "screenshot": "shots/a-history.png",
+      "sha256": "a57c9a89ddb033b0a4d85a01d49636314892e89a42be49f708f886273489d4b6"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "展开两条记录",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:53.822992",
+      "build": 5,
+      "screenshot": "shots/a-expanded.png",
+      "sha256": "b8b3cd121530dac2a14d0cd26f6847105e46e8b4288850fd52fe1386e3ef1d19"
+    },
+    {
+      "title": "首页邀请横幅",
+      "state": "待处理一份 · 周末野餐",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:57.854763",
+      "build": 5,
+      "screenshot": "shots/a-invite.png",
+      "sha256": "700bfc694d133f0ea0f029dc8e9722b0e64e5bad3941eea8b959cf8798fbe5f6"
+    },
+    {
+      "title": "协作邀请",
+      "state": "收到单张清单邀请",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:58.807116",
+      "build": 5,
+      "screenshot": "shots/a-inbox.png",
+      "sha256": "8c49cc221ccd0b2a35f2293bcb781b22f14968fc51a4c1957e83a9f38b1c4658"
+    },
+    {
+      "title": "长标题面板",
+      "state": "个人和共享各一张",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:24.863841",
+      "build": 8,
+      "screenshot": "shots/a-long.png",
+      "sha256": "6a9145cd90731e6d4caece06603aacae20ff660c3faa2e8fd8657aef2dafc707"
+    },
+    {
+      "title": "长标题详情",
+      "state": "长标题及长事项",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:34:26.657997",
+      "build": 8,
+      "screenshot": "shots/a-longdetail.png",
+      "sha256": "669a125f962f75697f1eaf1dc2bbc8b4a6da0ba527737cb7cc0ee9c68cd22402"
+    },
+    {
+      "title": "完成项后置",
+      "state": "第一项完成 · 1/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:55.958783",
+      "build": 8,
+      "screenshot": "shots/a-checked.png",
+      "sha256": "85ebca798381637654efaa26cfa81076cd31b352c730678337f7b3d277c8b519"
+    },
+    {
+      "title": "清单成员",
+      "state": "一份待接受 · 一份已拒绝",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:17:02.072886",
+      "build": 5,
+      "screenshot": "shots/a-pending.png",
+      "sha256": "72e37e97f38e00be7605fd180fd28c76c3e2e39a8811abd72423349931cac0c9"
+    },
+    {
+      "title": "深色 · 单独共享",
+      "state": "双人清单 · 1/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:00.559571",
+      "build": 5,
+      "screenshot": "shots/a-darkfilter.png",
+      "sha256": "ee192ec0188f0b5f41e006168a03a63e2dd7b91781e66f93255b505680f154e0"
+    },
+    {
+      "title": "深色 · 详情",
+      "state": "完成项后置 · 1/6",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:01.494874",
+      "build": 5,
+      "screenshot": "shots/a-darkchecked.png",
+      "sha256": "033f1504fe3d143f49a0b074c5d39292a40e5c87aa8679eeb7f242d97a6e63da"
+    },
+    {
+      "title": "深色 · 编辑事项",
+      "state": "持锁 · 带袋",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:03.813706",
+      "build": 5,
+      "screenshot": "shots/a-darkedit.png",
+      "sha256": "3d8469806a46fb30e9012bb005633a2fec0cd22e3f027b7df415e266088fc0ff"
+    },
+    {
+      "title": "深色 · 清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:16:06.611407",
+      "build": 5,
+      "screenshot": "shots/a-darkpartner.png",
+      "sha256": "401155fd6e00b21c9f95ddf4e8eb854b4702aa20e1ae7efe26d9c9d6443a4052"
+    },
+    {
+      "title": "深色 · 个人资料",
+      "state": "默认头像",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:31.367246",
+      "build": 5,
+      "screenshot": "shots/a-darkprofile.png",
+      "sha256": "516759dd986a14626cb3c3e294a0f50ca6974841cdbaf432b5e2dffd0008ed94"
+    },
+    {
+      "title": "深色 · 加入协作",
+      "state": "手输空表单",
+      "platform": "Android",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:16:33.654642",
+      "build": 5,
+      "screenshot": "shots/a-darkjoin.png",
+      "sha256": "a2b00fbc73b0d5db2fc86d83d7c639b3a85c98064fd4e9aabf9e4c684ab51fd3"
+    },
+    {
+      "title": "深色 · 取景",
+      "state": "相机可用",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:35.815903",
+      "build": 5,
+      "screenshot": "shots/a-darkscan.png",
+      "sha256": "e9c215f2445dc4e210bd8941763da769acbbe3e338ebf2ff2c7d0cdc871da896"
+    },
+    {
+      "title": "深色 · 扫码回退",
+      "state": "相机不可用",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "采用虚拟相机，未采集不可用状态"
+    },
+    {
+      "title": "关系首页",
+      "state": "多组并列与组内新建",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+    },
+    {
+      "title": "建立关系",
+      "state": "共用名称及指定账号",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "建立关系入口现为统一切换前说明，未接入建立表单。"
+    },
+    {
+      "title": "待建立关系",
+      "state": "预建清单与已发邀请",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "本轮版本无可进入的待建立关系。"
+    },
+    {
+      "title": "R01 加入前的历史",
+      "state": "离开者与现成员的记录",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "已测单张共享记录，未取得加入关系前的历史样本。"
+    },
+    {
+      "title": "R02 成员组合与互邀",
+      "state": "同名已有关系 · 邀请暂停",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "当前邀请仅针对单张清单，未能触发关系互邀。"
+    },
+    {
+      "title": "R03 名称与辨认",
+      "state": "选择范围 · 区分同名关系",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+    },
+    {
+      "title": "R03 修改关系名称",
+      "state": "核对共用名称",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未见关系管理入口，无法进入共用名称编辑。"
+    },
+    {
+      "title": "R04 加人与移除",
+      "state": "管理员审批邀请提议",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "实测只有清单成员页，未取得管理关系和提议的页面。"
+    },
+    {
+      "title": "R04 邀请提议",
+      "state": "提议过期",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "没有可供观察到期的关系提议。"
+    },
+    {
+      "title": "R05 按张共享",
+      "state": "仅本人留下 · 待接受与已拒绝并存",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+    },
+    {
+      "title": "R06 确认与生效",
+      "state": "提议人、批准人及加入范围",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "当前收件箱未提供关系邀请样本。"
+    },
+    {
+      "title": "R06 重新加入邀请",
+      "state": "重入后删除限制提示",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "没有可退出后再次加入的关系样本。"
+    },
+    {
+      "title": "R06 单张邀请",
+      "state": "仅加入这张清单",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:59.695840",
+      "build": 5,
+      "screenshot": "shots/a-preview.png",
+      "sha256": "b856ba865ab43a1881394967782abcdf5a21005c2dc582bbf225740c842780f1"
+    },
+    {
+      "title": "R07 编辑和删除",
+      "state": "三人关系清单与他人事项",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+    },
+    {
+      "title": "R08 选错范围",
+      "state": "重建空清单并单独处理原件",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:58.047382",
+      "build": 8,
+      "screenshot": "shots/a-wrong.png",
+      "sha256": "e581bddc1c57a2c8a264ac03f8b247befe5bc3e1cbd4fcd6e49606e227def612"
+    },
+    {
+      "title": "R09 离开与重入",
+      "state": "普通成员重入后的删除限制",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "缺少退出后重入的成员角色。"
+    },
+    {
+      "title": "R09 解散关系",
+      "state": "核对成员及含归档清单",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "实测未进入关系管理，无法取得解散确认页。"
+    },
+    {
+      "title": "R10 过渡",
+      "state": "旧单与旧邀请码",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+    },
+    {
+      "title": "R11 防误共享",
+      "state": "核对关系与所有成员",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "新建清单页不能选择关系。"
+    },
+    {
+      "title": "R11 保存前增员",
+      "state": "变化提示与再确认",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未见保存至关系的操作，无法取得变更确认页。"
+    },
+    {
+      "title": "R11 大名单",
+      "state": "20 人核对",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "当前构建无法选择 20 人关系。"
+    },
+    {
+      "title": "R11 原关系不可用",
+      "state": "保留标题并重选范围",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未见选择关系流程，无法取得失权后的重选页。"
+    },
+    {
+      "title": "R12 管理员接任",
+      "state": "退出并指定接任者",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "切换前提前安装",
+      "platform": "Android",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:11.749400",
+      "build": 7,
+      "screenshot": "shots/a-early.png",
+      "sha256": "dbff9c38b53cdf0d320cd46beebf5b31fdfe96e3b51eb992bb86c5d674cb22c4"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "旧版本必须更新",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "本轮未触发旧版拦截。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "更新后离线核对权限",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "本轮无统一切换后的离线安装样本。"
+    },
+    {
+      "title": "R14 取消建立",
+      "state": "预建清单与待接受邀请",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "无待建立关系，未能取得永久删除前的核对页。"
+    },
+    {
+      "title": "R15 离线草稿",
+      "state": "断网后尚未提交",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+    },
+    {
+      "title": "R15 新增事项失权",
+      "state": "复制文字或放弃草稿",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未取得原清单失权后仅保留新增内容的画面。"
+    },
+    {
+      "title": "R15 编辑失权",
+      "state": "关闭原文并返回首页",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未取得确认失去访问权限后清除原文的画面。"
+    },
+    {
+      "title": "登录",
+      "state": "连接中",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "连接过程短暂，未取得稳定的同状态截图。"
+    },
+    {
+      "title": "登录",
+      "state": "连接失败后重试",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "测试服务正常连接，未采集相同错误提示。"
+    },
+    {
+      "title": "登录",
+      "state": "登录已失效",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未触发会话失效，退出登录确认另评。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "修改后放弃确认",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未取得已有输入时的放弃确认画面。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "保存失败和草稿重试",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未取得服务保存失败的同状态截图。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "正文冲突 · 最新版与本地草稿",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "已测编辑锁及只读，未复现失锁后两版冲突。"
+    },
+    {
+      "title": "归档",
+      "state": "请求失败保留原位",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "归档和恢复样本正常，未取得归档失败截图。"
+    },
+    {
+      "title": "邀请码",
+      "state": "生成后的二维码、分享和复制",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+    },
+    {
+      "title": "扫码",
+      "state": "识别回填、重扫与无关二维码",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "未使用真实二维码对拍，取景和手动输入回退另评。"
+    },
+    {
+      "title": "个人资料",
+      "state": "更换头像与加载失败",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+    },
+    {
+      "title": "定向邀请",
+      "state": "无效受邀人或邀请本人",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "无同状态的错误页实测和匹配主稿。"
+    },
+    {
+      "title": "操作记录",
+      "state": "展开加载中和失败重试",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "已测正常折叠与展开，未捕获加载中和失败提示。"
+    },
+    {
+      "title": "账号校验",
+      "state": "重名注册、密码错误与长度边界",
+      "platform": "Android",
+      "status": "NOT RUN",
+      "reason": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+    },
+    {
+      "title": "登录",
+      "state": "空表单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:35:32.859344",
+      "build": 8,
+      "screenshot": "shots/h-login.png",
+      "sha256": "5171ca9b25d7a755c09c8856127a933de0d3cdc19b191fe743ec04b7ec51bc9e"
+    },
+    {
+      "title": "注册",
+      "state": "空表单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:09:24.610467",
+      "build": 5,
+      "screenshot": "shots/h-register.png",
+      "sha256": "bfb1c997ab6a06a4d107effc14b3d2b040d6206888dc607f58303d1ee13f44b2"
+    },
+    {
+      "title": "首次使用",
+      "state": "全部 · 暂无清单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:12.418823",
+      "build": 7,
+      "screenshot": "shots/h-empty.png",
+      "sha256": "48aa5f42c794c8b2a112325baefcc50f7af37480bb1fc1d34610b124bf212aa5"
+    },
+    {
+      "title": "账户菜单",
+      "state": "无清单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:12.768477",
+      "build": 5,
+      "screenshot": "shots/h-account.png",
+      "sha256": "f087e3de696125868075af3f4ffc81affcf7d4406e5bdc9ba20ab558318e8d93"
+    },
+    {
+      "title": "个人资料",
+      "state": "默认头像 · 性别未填写",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:59.582375",
+      "build": 8,
+      "screenshot": "shots/h-profile.png",
+      "sha256": "f4633f428fdd1aefc11104fd0e4f0249aef4a5ce8b5a27fd38fa3f6bcb53d621"
+    },
+    {
+      "title": "退出登录",
+      "state": "确认框",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:17.223643",
+      "build": 5,
+      "screenshot": "shots/h-logout.png",
+      "sha256": "b4e27d04a98121be271b79b3acc3582b5cc93b37b0ffc9acc91eefe716e4cdf3"
+    },
+    {
+      "title": "更多菜单",
+      "state": "无邀请",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:24.631232",
+      "build": 5,
+      "screenshot": "shots/h-more.png",
+      "sha256": "15fe7fc1d57df78ad5ee8271fced19930126642ae03d452729dcee7890659810"
+    },
+    {
+      "title": "协作邀请",
+      "state": "空收件箱",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:26.841754",
+      "build": 5,
+      "screenshot": "shots/h-noinvite.png",
+      "sha256": "f18b30be5660eea2694c93d2d705c76446ec27687057f4f8471b9e7b13ec720c"
+    },
+    {
+      "title": "加入协作",
+      "state": "手输空表单",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:31.096375",
+      "build": 5,
+      "screenshot": "shots/h-join.png",
+      "sha256": "2924ce3db98d2beadf04fd9a5aab3d00bacac39e150e487e5e801f5a59a596af"
+    },
+    {
+      "title": "扫码取景",
+      "state": "相机可用",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未获相机权限，另列回退画面"
+    },
+    {
+      "title": "扫码回退",
+      "state": "相机不可用",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:36.019150",
+      "build": 5,
+      "screenshot": "shots/h-camera.png",
+      "sha256": "240d23f33614c2b97a6e5c53829e7a6326c3287e5b3a563dcca55ddcf4f17445"
+    },
+    {
+      "title": "加入协作",
+      "state": "邀请码无效",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:19:49.944411",
+      "build": 5,
+      "screenshot": "shots/h-invalid.png",
+      "sha256": "e2f46d512ac4103572a7251ba0a28c282d61bfd654d0fa5a53b744a2c63ed10d"
+    },
+    {
+      "title": "归档筛选",
+      "state": "无归档",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:38.758660",
+      "build": 5,
+      "screenshot": "shots/h-emptyarchive.png",
+      "sha256": "a7b18f986aa282856582ff8e554685d510bac2af360e1e42aff3e55170b8a91c"
+    },
+    {
+      "title": "新建清单",
+      "state": "默认个人 · 空标题",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:59.725543",
+      "build": 8,
+      "screenshot": "shots/h-create.png",
+      "sha256": "d322cd7740afe1b732632ac868814e1f8319bc4d9e7f24342e759aa01bb88d1d"
+    },
+    {
+      "title": "最近协作人",
+      "state": "无历史协作人",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:44.765615",
+      "build": 5,
+      "screenshot": "shots/h-recent.png",
+      "sha256": "4c3547f84a1614904c55d60020dcefb492ace790926787eb19937074ac0f25a5"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 暂无事项",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:51.001590",
+      "build": 5,
+      "screenshot": "shots/h-blankcard.png",
+      "sha256": "b027026174884fbecd6bfe477eeff75b524eb0a785049bf6ced564175ab29da4"
+    },
+    {
+      "title": "清单详情",
+      "state": "个人清单 · 暂无事项",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:52.829626",
+      "build": 5,
+      "screenshot": "shots/h-blankdetail.png",
+      "sha256": "080db4e5bbca0b2933ebd58f38878789a897730c75453ca42da3c07ae6c09a60"
+    },
+    {
+      "title": "添加事项",
+      "state": "空白 · 无人持锁",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:55.232841",
+      "build": 5,
+      "screenshot": "shots/h-add.png",
+      "sha256": "36a8f37ff417dbdf3e12bbef2d2b66b95568c5e390f54a0432683c960af0232d"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:49.873810",
+      "build": 7,
+      "screenshot": "shots/h-board.png",
+      "sha256": "1eb5ecfae598359de0feb6d200806805dadb53856c57231073f6a1d40bade872"
+    },
+    {
+      "title": "个人筛选",
+      "state": "瀑布流 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:11:55.277936",
+      "build": 5,
+      "screenshot": "shots/h-personal.png",
+      "sha256": "ed47720a5d378032030ccc6d81a9402fb102a0e7d56529e4c0e88638f3b6cbb8"
+    },
+    {
+      "title": "首页列表",
+      "state": "单列 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:52.053507",
+      "build": 7,
+      "screenshot": "shots/h-list.png",
+      "sha256": "0fdf5add20d1ca6120f5b5849934e0f44f155f954d77d09031b31e42d17f6400"
+    },
+    {
+      "title": "长按清单",
+      "state": "个人 · 未归档",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:04.051782",
+      "build": 5,
+      "screenshot": "shots/h-menu.png",
+      "sha256": "9a7cffffd83bc20780bd1a97f8e562fac511be5e76ac6d03b6dc60c72e5152f8"
+    },
+    {
+      "title": "左滑清单",
+      "state": "单列 · 展开删除",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:54.733978",
+      "build": 7,
+      "screenshot": "shots/h-swipe.png",
+      "sha256": "fe8a8e937a4c86f7db41fc05cf5851134ebda76efc162e244060da6769babb2e"
+    },
+    {
+      "title": "删除整张清单",
+      "state": "创建者确认",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:10.574972",
+      "build": 7,
+      "screenshot": "shots/h-delete.png",
+      "sha256": "0ca189d60bfe2309824b1e0d0aebaa0bc06c5dcd22a3d4e06a42260016032fab"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "个人 · 六项",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:13.025868",
+      "build": 7,
+      "screenshot": "shots/h-detail.png",
+      "sha256": "766f3722f565e3cb468d5a92fdf5fe1d10498f8a8a0d215811cff283bf84c4cf"
+    },
+    {
+      "title": "编辑标题",
+      "state": "持锁 · 原标题",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:15.194051",
+      "build": 7,
+      "screenshot": "shots/h-title.png",
+      "sha256": "5d4664379b0ef1533ae23249e78e962f4df825fb461765687a3f3ef7d91d67e6"
+    },
+    {
+      "title": "编辑事项",
+      "state": "持锁 · 两行正文",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:23.744388",
+      "build": 5,
+      "screenshot": "shots/h-edit.png",
+      "sha256": "98092b1ef55b3381d36d58c9349c174feadbdb8ab552cef9b3fe1efb7dca49f7"
+    },
+    {
+      "title": "左滑事项",
+      "state": "首项有备注",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:18.392464",
+      "build": 7,
+      "screenshot": "shots/h-itemswipe.png",
+      "sha256": "41f9e29e546b970d0c690c512daf5e2d2a0df416c6fd32f1fd6c5c195d47fea5"
+    },
+    {
+      "title": "删除事项",
+      "state": "首项确认",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:19.966461",
+      "build": 7,
+      "screenshot": "shots/h-itemdelete.png",
+      "sha256": "e994406fc91df7b64874265367f0a7f903446a6f78c767e67928240772fc31f0"
+    },
+    {
+      "title": "清单成员",
+      "state": "仅创建者 · 首次共享前",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 93,
+      "capture": "2026-12-18T10:12:17.352811",
+      "build": 5,
+      "screenshot": "shots/h-members.png",
+      "sha256": "b6b7312f6fe031c2080e61e3263ea3c38a34f123a4998f38508b2dba11d8495e"
+    },
+    {
+      "title": "首页卡片",
+      "state": "双人成员 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:42.650729",
+      "build": 7,
+      "screenshot": "shots/h-sharedboard.png",
+      "sha256": "8ab2ed406db6d0c9ed12a42158c7085a0c212f6881ff72ab83a9d2346039ba96"
+    },
+    {
+      "title": "单独共享筛选",
+      "state": "仅有一张双人共享清单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:44.039160",
+      "build": 7,
+      "screenshot": "shots/h-sharedfilter.png",
+      "sha256": "d9ec7f277d9c9d86317db54e10c08516279d48e54fa6ce3afb0d15db73d95a2f"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "双人共享 · 六项",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:45.387826",
+      "build": 7,
+      "screenshot": "shots/h-shared.png",
+      "sha256": "fdd990e08abd2d33e53deee8579227d8a8b2a1789387f48a5c9ed77f8c8d790a"
+    },
+    {
+      "title": "清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:28:46.794272",
+      "build": 7,
+      "screenshot": "shots/h-partner.png",
+      "sha256": "bd75be3d607800f461e4f808e8b74ec1f7eb3737b859782a2b53d955d962df9f"
+    },
+    {
+      "title": "成员资料",
+      "state": "Zhou · 未填写性别",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:28:48.394395",
+      "build": 7,
+      "screenshot": "shots/h-memberprofile.png",
+      "sha256": "d4586b9499982bdc27a34d7173ebdbe2470395bd6c404d78f3eaf5776bec8f38"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 零人已选",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:13:23.790126",
+      "build": 5,
+      "screenshot": "shots/h-picker.png",
+      "sha256": "a5405d8ed67f05cbacc86a0a747a164212e1b90c44ded8462158a9aac9bf8e73"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 一人已选",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:13:25.257146",
+      "build": 5,
+      "screenshot": "shots/h-selected.png",
+      "sha256": "c73bc3e54a5be56d4e10774a543f38c480428e6695f25629c47031ac5666726d"
+    },
+    {
+      "title": "他人编辑中",
+      "state": "双人共享 · 只读",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:21:49.701034",
+      "build": 6,
+      "screenshot": "shots/h-readonly.png",
+      "sha256": "197272a10c2f2e96edb7b8426676b15535cd4e156ef986d1fb2b625f917129c2"
+    },
+    {
+      "title": "只读事项正文",
+      "state": "首项与备注",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:14.096377",
+      "build": 5,
+      "screenshot": "shots/h-read.png",
+      "sha256": "c61cc2736e199ec252c84a25ccbf29f89a9dba193a343906a302a508ce4bdb24"
+    },
+    {
+      "title": "新增草稿",
+      "state": "他人持锁 · 未输入",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:18.149290",
+      "build": 5,
+      "screenshot": "shots/h-draft.png",
+      "sha256": "b5bf320d710d45673f58a707a8f0ccd24f1cd5b9f5132093f936f4f51a9f426c"
+    },
+    {
+      "title": "归档筛选",
+      "state": "已归档 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:51.182734",
+      "build": 5,
+      "screenshot": "shots/h-archive.png",
+      "sha256": "e2bbee8293647a198e549347ae21268e69d9e093918198300e2ec6f6bbe155de"
+    },
+    {
+      "title": "长按清单",
+      "state": "双人共享 · 已归档",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:55.493757",
+      "build": 5,
+      "screenshot": "shots/h-archivemenu.png",
+      "sha256": "fa3cdf56532225bbdb1255d2c8dcb91a60feade154fd25e90e31cbe605b099d9"
+    },
+    {
+      "title": "归档详情",
+      "state": "无锁 · 0/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:58.344141",
+      "build": 5,
+      "screenshot": "shots/h-archivedetail.png",
+      "sha256": "89f4c2d3148d4e8853a97571b08224d03f9e929b30eaf4b4000353bf4cedf75d"
+    },
+    {
+      "title": "卡片操作记录",
+      "state": "勾选后撤销",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:03.149882",
+      "build": 5,
+      "screenshot": "shots/h-historyboard.png",
+      "sha256": "ff3539c44c2331265b955a748a832c9441d4552944dd7f6673a60a6c02dcf90c"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "折叠两条记录",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:05.013591",
+      "build": 5,
+      "screenshot": "shots/h-history.png",
+      "sha256": "a5a1d90b26ec34b3d08a5fd176eb8fd574aaf62a291236f2c075aea6f9c91782"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "展开两条记录",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:06.769931",
+      "build": 5,
+      "screenshot": "shots/h-expanded.png",
+      "sha256": "fd0a48ee9eeab3d6f8204f1568bed1802a701acb4a9cd37afadca52e362a5afd"
+    },
+    {
+      "title": "首页邀请横幅",
+      "state": "待处理一份 · 周末野餐",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:11.349392",
+      "build": 5,
+      "screenshot": "shots/h-invite.png",
+      "sha256": "f20e77470df3358ec089468aae1aba94c7fb7f8c14827dc68616c5f98b68a490"
+    },
+    {
+      "title": "协作邀请",
+      "state": "收到单张清单邀请",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:12.954077",
+      "build": 5,
+      "screenshot": "shots/h-inbox.png",
+      "sha256": "4e98d5b0ae6597dd56785715564eaead7910112a3d680d42d44facc3b6d02b25"
+    },
+    {
+      "title": "长标题面板",
+      "state": "个人和共享各一张",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:44.652168",
+      "build": 5,
+      "screenshot": "shots/h-long.png",
+      "sha256": "633173ee3725b5defd9c6907a05da8794dde801aef72aab609d9763731e1632a"
+    },
+    {
+      "title": "长标题详情",
+      "state": "长标题及长事项",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:46.651804",
+      "build": 5,
+      "screenshot": "shots/h-longdetail.png",
+      "sha256": "1cb101f190c36fa2af730f764be85e275a2f49541ccd24ff89d5a1e6839c76f8"
+    },
+    {
+      "title": "完成项后置",
+      "state": "第一项完成 · 1/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:04.588138",
+      "build": 8,
+      "screenshot": "shots/h-checked.png",
+      "sha256": "171d273fcc3d22feeba847a0c8457e92339c9fee2b584bb903a4558ad930dc22"
+    },
+    {
+      "title": "清单成员",
+      "state": "一份待接受 · 一份已拒绝",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:31:06.620180",
+      "build": 7,
+      "screenshot": "shots/h-pending.png",
+      "sha256": "06242bb50c1728fefc39ffb19d3b237f203b4d3cc2a162c95031b655ab3e5d46"
+    },
+    {
+      "title": "深色 · 单独共享",
+      "state": "双人清单 · 1/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:01.181372",
+      "build": 5,
+      "screenshot": "shots/h-darkfilter.png",
+      "sha256": "72cf605ab44f059aaf19c3f7cc900b89c38820d850486c8dc80738eded1d3ab3"
+    },
+    {
+      "title": "深色 · 详情",
+      "state": "完成项后置 · 1/6",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:03.160590",
+      "build": 5,
+      "screenshot": "shots/h-darkchecked.png",
+      "sha256": "488aee929765d3b19512d072e1403057bca5ec71c4e2cdb999de7d5df65630da"
+    },
+    {
+      "title": "深色 · 编辑事项",
+      "state": "持锁 · 带袋",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:05.752284",
+      "build": 5,
+      "screenshot": "shots/h-darkedit.png",
+      "sha256": "d7591fdab1f9399b4bc5cf5cf88a30732d227c1a62990bd2f41ff5516bf9a0f3"
+    },
+    {
+      "title": "深色 · 清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:16:08.730953",
+      "build": 5,
+      "screenshot": "shots/h-darkpartner.png",
+      "sha256": "025a6dcfae228d0271472c19dcbe129ad6ded262f222a0214c541578d6241194"
+    },
+    {
+      "title": "深色 · 个人资料",
+      "state": "默认头像",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:37.194356",
+      "build": 8,
+      "screenshot": "shots/h-darkprofile.png",
+      "sha256": "390308e0c77f6ab7647a1a18dbc1c5703155831c3d85cbebdef759f75bf48610"
+    },
+    {
+      "title": "深色 · 加入协作",
+      "state": "手输空表单",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:16:37.754722",
+      "build": 5,
+      "screenshot": "shots/h-darkjoin.png",
+      "sha256": "9135f2e57ed428b0f73eddb3cf69f9ad2bbfc31cc88455dc912aa7d1c05ad77c"
+    },
+    {
+      "title": "深色 · 取景",
+      "state": "相机可用",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未获相机权限，另列回退画面"
+    },
+    {
+      "title": "深色 · 扫码回退",
+      "state": "相机不可用",
+      "platform": "HarmonyOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:16:40.298490",
+      "build": 5,
+      "screenshot": "shots/h-darkcamera.png",
+      "sha256": "2f07aa03efe818b163732fe60b58a3187130f8d9df5dcc7cec20daf709e80e66"
+    },
+    {
+      "title": "关系首页",
+      "state": "多组并列与组内新建",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+    },
+    {
+      "title": "建立关系",
+      "state": "共用名称及指定账号",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "建立关系入口现为统一切换前说明，未接入建立表单。"
+    },
+    {
+      "title": "待建立关系",
+      "state": "预建清单与已发邀请",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "本轮版本无可进入的待建立关系。"
+    },
+    {
+      "title": "R01 加入前的历史",
+      "state": "离开者与现成员的记录",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "已测单张共享记录，未取得加入关系前的历史样本。"
+    },
+    {
+      "title": "R02 成员组合与互邀",
+      "state": "同名已有关系 · 邀请暂停",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "当前邀请仅针对单张清单，未能触发关系互邀。"
+    },
+    {
+      "title": "R03 名称与辨认",
+      "state": "选择范围 · 区分同名关系",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+    },
+    {
+      "title": "R03 修改关系名称",
+      "state": "核对共用名称",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未见关系管理入口，无法进入共用名称编辑。"
+    },
+    {
+      "title": "R04 加人与移除",
+      "state": "管理员审批邀请提议",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "实测只有清单成员页，未取得管理关系和提议的页面。"
+    },
+    {
+      "title": "R04 邀请提议",
+      "state": "提议过期",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "没有可供观察到期的关系提议。"
+    },
+    {
+      "title": "R05 按张共享",
+      "state": "仅本人留下 · 待接受与已拒绝并存",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+    },
+    {
+      "title": "R06 确认与生效",
+      "state": "提议人、批准人及加入范围",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "当前收件箱未提供关系邀请样本。"
+    },
+    {
+      "title": "R06 重新加入邀请",
+      "state": "重入后删除限制提示",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "没有可退出后再次加入的关系样本。"
+    },
+    {
+      "title": "R06 单张邀请",
+      "state": "仅加入这张清单",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:14.929347",
+      "build": 5,
+      "screenshot": "shots/h-preview.png",
+      "sha256": "c72b0eb3fd16bf3eb2ffc5622f55191b392532bacc9f8441b14f0769f0e946c9"
+    },
+    {
+      "title": "R07 编辑和删除",
+      "state": "三人关系清单与他人事项",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+    },
+    {
+      "title": "R08 选错范围",
+      "state": "重建空清单并单独处理原件",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:07.162611",
+      "build": 8,
+      "screenshot": "shots/h-wrong.png",
+      "sha256": "8a933064b5cf1783e52c0a2a0ad5e8f450eacd150fb299c8ce158a0e054150c7"
+    },
+    {
+      "title": "R09 离开与重入",
+      "state": "普通成员重入后的删除限制",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "缺少退出后重入的成员角色。"
+    },
+    {
+      "title": "R09 解散关系",
+      "state": "核对成员及含归档清单",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "实测未进入关系管理，无法取得解散确认页。"
+    },
+    {
+      "title": "R10 过渡",
+      "state": "旧单与旧邀请码",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+    },
+    {
+      "title": "R11 防误共享",
+      "state": "核对关系与所有成员",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "新建清单页不能选择关系。"
+    },
+    {
+      "title": "R11 保存前增员",
+      "state": "变化提示与再确认",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未见保存至关系的操作，无法取得变更确认页。"
+    },
+    {
+      "title": "R11 大名单",
+      "state": "20 人核对",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "当前构建无法选择 20 人关系。"
+    },
+    {
+      "title": "R11 原关系不可用",
+      "state": "保留标题并重选范围",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未见选择关系流程，无法取得失权后的重选页。"
+    },
+    {
+      "title": "R12 管理员接任",
+      "state": "退出并指定接任者",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "切换前提前安装",
+      "platform": "HarmonyOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:14.757991",
+      "build": 7,
+      "screenshot": "shots/h-early.png",
+      "sha256": "c94a0de73962e8299ad22d7e8810e88d4478c3ee56e947ee40289fc75ec07d53"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "旧版本必须更新",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "本轮未触发旧版拦截。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "更新后离线核对权限",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "本轮无统一切换后的离线安装样本。"
+    },
+    {
+      "title": "R14 取消建立",
+      "state": "预建清单与待接受邀请",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "无待建立关系，未能取得永久删除前的核对页。"
+    },
+    {
+      "title": "R15 离线草稿",
+      "state": "断网后尚未提交",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+    },
+    {
+      "title": "R15 新增事项失权",
+      "state": "复制文字或放弃草稿",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未取得原清单失权后仅保留新增内容的画面。"
+    },
+    {
+      "title": "R15 编辑失权",
+      "state": "关闭原文并返回首页",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未取得确认失去访问权限后清除原文的画面。"
+    },
+    {
+      "title": "登录",
+      "state": "连接中",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "连接过程短暂，未取得稳定的同状态截图。"
+    },
+    {
+      "title": "登录",
+      "state": "连接失败后重试",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "测试服务正常连接，未采集相同错误提示。"
+    },
+    {
+      "title": "登录",
+      "state": "登录已失效",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未触发会话失效，退出登录确认另评。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "修改后放弃确认",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未取得已有输入时的放弃确认画面。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "保存失败和草稿重试",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未取得服务保存失败的同状态截图。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "正文冲突 · 最新版与本地草稿",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "已测编辑锁及只读，未复现失锁后两版冲突。"
+    },
+    {
+      "title": "归档",
+      "state": "请求失败保留原位",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "归档和恢复样本正常，未取得归档失败截图。"
+    },
+    {
+      "title": "邀请码",
+      "state": "生成后的二维码、分享和复制",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+    },
+    {
+      "title": "扫码",
+      "state": "识别回填、重扫与无关二维码",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "未使用真实二维码对拍，取景和手动输入回退另评。"
+    },
+    {
+      "title": "个人资料",
+      "state": "更换头像与加载失败",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+    },
+    {
+      "title": "定向邀请",
+      "state": "无效受邀人或邀请本人",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "无同状态的错误页实测和匹配主稿。"
+    },
+    {
+      "title": "操作记录",
+      "state": "展开加载中和失败重试",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "已测正常折叠与展开，未捕获加载中和失败提示。"
+    },
+    {
+      "title": "账号校验",
+      "state": "重名注册、密码错误与长度边界",
+      "platform": "HarmonyOS",
+      "status": "NOT RUN",
+      "reason": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+    },
+    {
+      "title": "登录",
+      "state": "空表单",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:09:47.452899",
+      "build": 5,
+      "screenshot": "shots/i-login.png",
+      "sha256": "af9900918bbf4deafe5492a6d69ec999275f52b990f9db0f2bfbdd7103b4d309"
+    },
+    {
+      "title": "注册",
+      "state": "空表单",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:09:47.526447",
+      "build": 5,
+      "screenshot": "shots/i-register.png",
+      "sha256": "262eea915fd84111650971ad880b8198ed338b90fbef148b365bb5e24310c08c"
+    },
+    {
+      "title": "首次使用",
+      "state": "全部 · 暂无清单",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:35.743025",
+      "build": 7,
+      "screenshot": "shots/i-empty.png",
+      "sha256": "a3126ace147bf82a64da90d460a3cbab06109386778cbb43d7943edcd041280f"
+    },
+    {
+      "title": "账户菜单",
+      "state": "无清单",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:10:58.006561",
+      "build": 5,
+      "screenshot": "shots/i-account.png",
+      "sha256": "b192c72612a1f51d3112a6a28b134683387683bc7d4d57096425de4ebcff0783"
+    },
+    {
+      "title": "个人资料",
+      "state": "默认头像 · 性别未填写",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:36:31.681185",
+      "build": 8,
+      "screenshot": "shots/i-profile.png",
+      "sha256": "6af135b89633f75218d3674f6a49389c92e3dec40e1bfd0c9570ea49d7c78945"
+    },
+    {
+      "title": "退出登录",
+      "state": "确认框",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:10:58.092520",
+      "build": 5,
+      "screenshot": "shots/i-logout.png",
+      "sha256": "652d4f71f0df62afc6d75d4da7110ec2252d787ebf9366cce415841209b7f074"
+    },
+    {
+      "title": "更多菜单",
+      "state": "无邀请",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:36:31.940618",
+      "build": 8,
+      "screenshot": "shots/i-more.png",
+      "sha256": "50b60c2a6258a065b5ad055023f451ad32126b624e547fdb5bc7da1129aecaa7"
+    },
+    {
+      "title": "协作邀请",
+      "state": "空收件箱",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:58.346390",
+      "build": 5,
+      "screenshot": "shots/i-noinvite.png",
+      "sha256": "a4c4cabb99c875e8a46715cc3e0a44ff3f11049e3ab7ee80836f713df9990b63"
+    },
+    {
+      "title": "加入协作",
+      "state": "手输空表单",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:58.412161",
+      "build": 5,
+      "screenshot": "shots/i-join.png",
+      "sha256": "157abadfb8499bf24336eb1e5a174d41ad54cf225cd865a4a096f21a2fc2a71e"
+    },
+    {
+      "title": "扫码取景",
+      "state": "相机可用",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "模拟器无可用相机，另列回退画面"
+    },
+    {
+      "title": "扫码回退",
+      "state": "相机不可用",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:58.480178",
+      "build": 5,
+      "screenshot": "shots/i-camera.png",
+      "sha256": "48925361c8f37b27c9ea880b5f84a6cb9c6ab90d3bdb2f9cd1d2d00142008a70"
+    },
+    {
+      "title": "加入协作",
+      "state": "邀请码无效",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:58.554683",
+      "build": 5,
+      "screenshot": "shots/i-invalid.png",
+      "sha256": "b580079f8b75462608d543dd4d8adb1088cb20e83f21f77c22aed7148b2e730c"
+    },
+    {
+      "title": "归档筛选",
+      "state": "无归档",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:58.634555",
+      "build": 5,
+      "screenshot": "shots/i-emptyarchive.png",
+      "sha256": "05ad81f3a8722844e236e2dcca17ba07971d0bc26d12cee8725a23fed63cd476"
+    },
+    {
+      "title": "新建清单",
+      "state": "默认个人 · 空标题",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:10:58.713189",
+      "build": 5,
+      "screenshot": "shots/i-create.png",
+      "sha256": "8445ec3190590e16d446cbcc392753b5b51b30c053f83812f183eae953b813bf"
+    },
+    {
+      "title": "最近协作人",
+      "state": "无历史协作人",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:10:58.781806",
+      "build": 5,
+      "screenshot": "shots/i-recent.png",
+      "sha256": "f1d84b4ea46c1a66eb087538c5e05be8bd8329b5bf0c77085df2bd938b7548ef"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 暂无事项",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:48.972873",
+      "build": 7,
+      "screenshot": "shots/i-blankcard.png",
+      "sha256": "65c5872333ddce8b13fec809104777c4dc7b661755ecd7d829c4b2f13bc5027a"
+    },
+    {
+      "title": "清单详情",
+      "state": "个人清单 · 暂无事项",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:27:49.038918",
+      "build": 7,
+      "screenshot": "shots/i-blankdetail.png",
+      "sha256": "a166ee17700bb5806b7e16247686046fef31ce4b2f91e736c9e492f75a6598aa"
+    },
+    {
+      "title": "添加事项",
+      "state": "空白 · 无人持锁",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:11:42.186491",
+      "build": 5,
+      "screenshot": "shots/i-add.png",
+      "sha256": "58157b2e7b56c70df93cfda356d3d6ac9e2bd24e82403fa25f45bec86840606f"
+    },
+    {
+      "title": "首页卡片",
+      "state": "个人清单 · 0/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:32:16.676985",
+      "build": 8,
+      "screenshot": "shots/i-board.png",
+      "sha256": "01e679c9cb3583be6812f979256f1a5f18b640cffe2e5227ba7bcfada3153f7d"
+    },
+    {
+      "title": "个人筛选",
+      "state": "瀑布流 · 0/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:32.785703",
+      "build": 5,
+      "screenshot": "shots/i-personal.png",
+      "sha256": "35c2ddfc70edb7b002d4d7ee1629d2cd9c76cc86aefb17e8b4ca5d1d36f33e28"
+    },
+    {
+      "title": "首页列表",
+      "state": "单列 · 0/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:32:16.747355",
+      "build": 8,
+      "screenshot": "shots/i-list.png",
+      "sha256": "773528bd966ddc1e2af990e418cc015fb4f19bcf5870db780d66505afeea2b2d"
+    },
+    {
+      "title": "长按清单",
+      "state": "个人 · 未归档",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:32:16.808841",
+      "build": 8,
+      "screenshot": "shots/i-menu.png",
+      "sha256": "2b3f28dc4b390d8c6378cf286dab5ce888b9e6c926260b4123aa17c59fcd29fe"
+    },
+    {
+      "title": "左滑清单",
+      "state": "单列 · 展开删除",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:32:16.865805",
+      "build": 8,
+      "screenshot": "shots/i-swipe.png",
+      "sha256": "01a277c23749ca4c27141c6d12ff6688ece948685777173ad4ca29ee1dcfbc14"
+    },
+    {
+      "title": "删除整张清单",
+      "state": "创建者确认",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:32:16.916370",
+      "build": 8,
+      "screenshot": "shots/i-delete.png",
+      "sha256": "cf39f04a195c742bb6fe012a0e9d4f1edef8d88bd3ea09c1adce69bd0ff05d75"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "个人 · 六项",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:32:16.965989",
+      "build": 8,
+      "screenshot": "shots/i-detail.png",
+      "sha256": "d5edd188e01c4bba2d728343809981c3c1348d22a756c39d0b23cb8fe5527567"
+    },
+    {
+      "title": "编辑标题",
+      "state": "持锁 · 原标题",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:33.202827",
+      "build": 5,
+      "screenshot": "shots/i-title.png",
+      "sha256": "b7cd269a5ba11a0e17d5e3453afb1e7615f8c7b8f36e83bd6fb7d6dd111ee2c3"
+    },
+    {
+      "title": "编辑事项",
+      "state": "持锁 · 两行正文",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:12:33.261925",
+      "build": 5,
+      "screenshot": "shots/i-edit.png",
+      "sha256": "009aa47b4f2c9d538f76e6a08b36817222b129cdd18e00b5b528c8caeab30b58"
+    },
+    {
+      "title": "左滑事项",
+      "state": "首项有备注",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 96,
+      "capture": "2026-12-18T10:32:17.014360",
+      "build": 8,
+      "screenshot": "shots/i-itemswipe.png",
+      "sha256": "23b1b6dce7e7ff7a34488a0d17c597925e1e22d43ab259e7d23cbd936aeab33d"
+    },
+    {
+      "title": "删除事项",
+      "state": "首项确认",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:06.748178",
+      "build": 8,
+      "screenshot": "shots/i-itemdelete.png",
+      "sha256": "032805645e457b18cb613ceb69684fc7e11545d5898a7d0bf3bbb70af9cc4743"
+    },
+    {
+      "title": "清单成员",
+      "state": "仅创建者 · 首次共享前",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 91,
+      "capture": "2026-12-18T10:33:06.845518",
+      "build": 8,
+      "screenshot": "shots/i-members.png",
+      "sha256": "8624c9977ac28d8a86fdda2709e710c196778b8a01e7e99b938eca10c2fdbde6"
+    },
+    {
+      "title": "首页卡片",
+      "state": "双人成员 · 0/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:22.311624",
+      "build": 8,
+      "screenshot": "shots/i-sharedboard.png",
+      "sha256": "b6d01ac62411be24532fcc750b3512784b9af8c3f7b2e21b2a1dbbe672a8ba23"
+    },
+    {
+      "title": "单独共享筛选",
+      "state": "仅有一张双人共享清单",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:22.389915",
+      "build": 8,
+      "screenshot": "shots/i-sharedfilter.png",
+      "sha256": "976b31779414fc369d7e74482296baf6fbbd0a9406ab230acdffaa6620adcd40"
+    },
+    {
+      "title": "事项详情列表",
+      "state": "双人共享 · 六项",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:33:22.433985",
+      "build": 8,
+      "screenshot": "shots/i-shared.png",
+      "sha256": "a8d76af90397cd5dd142b53a300854626fa510e24274eed010586282fa92d5e0"
+    },
+    {
+      "title": "清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 96,
+      "capture": "2026-12-18T10:35:37.984885",
+      "build": 8,
+      "screenshot": "shots/i-partner.png",
+      "sha256": "d6237ac0f2da5cf672b7845dc06711a2bbbe0e9b6bf3fa975f1bcaf3079e689e"
+    },
+    {
+      "title": "成员资料",
+      "state": "Zhou · 未填写性别",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:13:34.438248",
+      "build": 5,
+      "screenshot": "shots/i-memberprofile.png",
+      "sha256": "add89a86b9213a61347ac4e45fe33991cdafbae9fbefaa3310f789f27012d800"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 零人已选",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:14:08.597395",
+      "build": 5,
+      "screenshot": "shots/i-picker.png",
+      "sha256": "9665136e8d8deb88142c83eb35302b6a223d505e9a5cd5530dd2c8e94c2aaafd"
+    },
+    {
+      "title": "最近协作人",
+      "state": "一名候选 · 一人已选",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:14:08.639047",
+      "build": 5,
+      "screenshot": "shots/i-selected.png",
+      "sha256": "b9530a9a2ddf7ec333728a23f5a5732d7040438f8ed9235cd0f15aa1f588afed"
+    },
+    {
+      "title": "他人编辑中",
+      "state": "双人共享 · 只读",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:33:41.109351",
+      "build": 8,
+      "screenshot": "shots/i-readonly.png",
+      "sha256": "6a6565d1727b0460c765113a25f257483ce8804dd76ab7886e1607a4014f82c6"
+    },
+    {
+      "title": "只读事项正文",
+      "state": "首项与备注",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:08.512545",
+      "build": 5,
+      "screenshot": "shots/i-read.png",
+      "sha256": "d0bd8ee017afe16c4713527f4e8b2b9cd7cb16692f7bd2afe3523e0560d02424"
+    },
+    {
+      "title": "新增草稿",
+      "state": "他人持锁 · 未输入",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:14:08.553846",
+      "build": 5,
+      "screenshot": "shots/i-draft.png",
+      "sha256": "15f6b529fdaddfed47bc14c77b6d9ddb2479bc59f60cad98a73ddd8f431207cf"
+    },
+    {
+      "title": "归档筛选",
+      "state": "已归档 · 0/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:33:54.985846",
+      "build": 8,
+      "screenshot": "shots/i-archive.png",
+      "sha256": "f127c7dda62c710988958c7876dad4b977df474aecf8d31fc63c8e0e04feabc9"
+    },
+    {
+      "title": "长按清单",
+      "state": "双人共享 · 已归档",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:15:23.103632",
+      "build": 5,
+      "screenshot": "shots/i-archivemenu.png",
+      "sha256": "4833e207a9a4508a03de2190fc0a84a8f5ba8afdcd1777162e34c3816b4fcd7a"
+    },
+    {
+      "title": "归档详情",
+      "state": "无锁 · 0/6",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:33:55.065207",
+      "build": 8,
+      "screenshot": "shots/i-archivedetail.png",
+      "sha256": "18d702f37d023c94861ab1aa9f551c357ee473c8b3e8612d6e9fefc1879f4fdf"
+    },
+    {
+      "title": "卡片操作记录",
+      "state": "勾选后撤销",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:14.593937",
+      "build": 8,
+      "screenshot": "shots/i-historyboard.png",
+      "sha256": "570e8fcf8a95107004b0ca0976e8d61f8bd7b3e3ec18138c8274476f86f0572b"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "折叠两条记录",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:34:14.665347",
+      "build": 8,
+      "screenshot": "shots/i-history.png",
+      "sha256": "e7a65cae95f1e909e7260a29f32789a37b6a972dbeffe01d3c970bf509ec89c8"
+    },
+    {
+      "title": "详情操作记录",
+      "state": "展开两条记录",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:34:14.715424",
+      "build": 8,
+      "screenshot": "shots/i-expanded.png",
+      "sha256": "f86e88b1cbc584e1de3cea91878cd41e17cabd569c853fd7a8a7280bb39b586d"
+    },
+    {
+      "title": "首页邀请横幅",
+      "state": "待处理一份 · 周末野餐",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:05.944371",
+      "build": 5,
+      "screenshot": "shots/i-invite.png",
+      "sha256": "2d4a8fea00eaacf9911da6d8f350ae71de67d7631e232f59d1a172fd2c87ec4d"
+    },
+    {
+      "title": "协作邀请",
+      "state": "收到单张清单邀请",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:06.028386",
+      "build": 5,
+      "screenshot": "shots/i-inbox.png",
+      "sha256": "510d8d5fa7919c804088d080a1c375558663392db98746f94b5dd3e86254a24b"
+    },
+    {
+      "title": "长标题面板",
+      "state": "个人和共享各一张",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:34:36.503544",
+      "build": 8,
+      "screenshot": "shots/i-long.png",
+      "sha256": "7e76ef91d67579a60e5a21cc9b346fa4d0047799659ffbcc931e5397e1581874"
+    },
+    {
+      "title": "长标题详情",
+      "state": "长标题及长事项",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 96,
+      "capture": "2026-12-18T10:34:36.593090",
+      "build": 8,
+      "screenshot": "shots/i-longdetail.png",
+      "sha256": "c87ed21df545d75cb607c28c3906b249f451e92a386548a7c82733b066bffa8a"
+    },
+    {
+      "title": "完成项后置",
+      "state": "第一项完成 · 1/6",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:35:17.592603",
+      "build": 8,
+      "screenshot": "shots/i-checked.png",
+      "sha256": "c6a1a6ef820e79c3413ee40ed303221ba53a4459ba5bd8c15f18e43f2ae2af3c"
+    },
+    {
+      "title": "清单成员",
+      "state": "一份待接受 · 一份已拒绝",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:36:42.568753",
+      "build": 8,
+      "screenshot": "shots/i-pending.png",
+      "sha256": "158250a46bdf8a055e510290874711f86f76c03b26685241bf77e1ec0b70a362"
+    },
+    {
+      "title": "深色 · 单独共享",
+      "state": "双人清单 · 1/6",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:19:58.596078",
+      "build": 5,
+      "screenshot": "shots/i-darkfilter.png",
+      "sha256": "dd68312e63f6390016954076f1c12c1a76be586e3ab370f76dab3b9029187d03"
+    },
+    {
+      "title": "深色 · 详情",
+      "state": "完成项后置 · 1/6",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:35:56.815063",
+      "build": 8,
+      "screenshot": "shots/i-darkchecked.png",
+      "sha256": "82d9e9cff6cf7b13f58ffed336931fbc065287802533ee869d9944a68acbe9cd"
+    },
+    {
+      "title": "深色 · 编辑事项",
+      "state": "持锁 · 带袋",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:19:58.549327",
+      "build": 5,
+      "screenshot": "shots/i-darkedit.png",
+      "sha256": "61bf4f17eaceea113ce1ba1079324375fb999967ba489909c5947952db15d460"
+    },
+    {
+      "title": "深色 · 清单成员",
+      "state": "创建者和 Zhou",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 96,
+      "capture": "2026-12-18T10:35:56.743732",
+      "build": 8,
+      "screenshot": "shots/i-darkpartner.png",
+      "sha256": "5e5ce937f079ee9218af0feb5df4284bdc479a32b8e506393455eaf99c5f63ef"
+    },
+    {
+      "title": "深色 · 个人资料",
+      "state": "默认头像",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:35:56.863711",
+      "build": 8,
+      "screenshot": "shots/i-darkprofile.png",
+      "sha256": "6cfc693c03fbb86215f26951d9deb57955223a577a2a1b7b41b3eec93f55da30"
+    },
+    {
+      "title": "深色 · 加入协作",
+      "state": "手输空表单",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:19:58.689793",
+      "build": 5,
+      "screenshot": "shots/i-darkjoin.png",
+      "sha256": "33c18a114597d21bc0f28df15a2d213f142cc5c22ee99ac83a04ecd01f5ae54b"
+    },
+    {
+      "title": "深色 · 取景",
+      "state": "相机可用",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "模拟器无可用相机，另列回退画面"
+    },
+    {
+      "title": "深色 · 扫码回退",
+      "state": "相机不可用",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 95,
+      "capture": "2026-12-18T10:19:58.745488",
+      "build": 5,
+      "screenshot": "shots/i-darkcamera.png",
+      "sha256": "c4df31686cccbac65bb50f728196bdd8546e18ccba79657776ff88c3a2cd0f61"
+    },
+    {
+      "title": "关系首页",
+      "state": "多组并列与组内新建",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "首页已提供个人、单独共享分组，当前服务未提供关系分组。"
+    },
+    {
+      "title": "建立关系",
+      "state": "共用名称及指定账号",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "建立关系入口现为统一切换前说明，未接入建立表单。"
+    },
+    {
+      "title": "待建立关系",
+      "state": "预建清单与已发邀请",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "本轮版本无可进入的待建立关系。"
+    },
+    {
+      "title": "R01 加入前的历史",
+      "state": "离开者与现成员的记录",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "已测单张共享记录，未取得加入关系前的历史样本。"
+    },
+    {
+      "title": "R02 成员组合与互邀",
+      "state": "同名已有关系 · 邀请暂停",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "当前邀请仅针对单张清单，未能触发关系互邀。"
+    },
+    {
+      "title": "R03 名称与辨认",
+      "state": "选择范围 · 区分同名关系",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "更改范围只进入单张协作人选择，未接入关系重名选择。"
+    },
+    {
+      "title": "R03 修改关系名称",
+      "state": "核对共用名称",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未见关系管理入口，无法进入共用名称编辑。"
+    },
+    {
+      "title": "R04 加人与移除",
+      "state": "管理员审批邀请提议",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "实测只有清单成员页，未取得管理关系和提议的页面。"
+    },
+    {
+      "title": "R04 邀请提议",
+      "state": "提议过期",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "没有可供观察到期的关系提议。"
+    },
+    {
+      "title": "R05 按张共享",
+      "state": "仅本人留下 · 待接受与已拒绝并存",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。"
+    },
+    {
+      "title": "R06 确认与生效",
+      "state": "提议人、批准人及加入范围",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "当前收件箱未提供关系邀请样本。"
+    },
+    {
+      "title": "R06 重新加入邀请",
+      "state": "重入后删除限制提示",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "没有可退出后再次加入的关系样本。"
+    },
+    {
+      "title": "R06 单张邀请",
+      "state": "仅加入这张清单",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:16:06.083237",
+      "build": 5,
+      "screenshot": "shots/i-preview.png",
+      "sha256": "377fc2e9ad4ac197bedf39b2cf55f246442875e307f5ec7eb7bdef09b8540f36"
+    },
+    {
+      "title": "R07 编辑和删除",
+      "state": "三人关系清单与他人事项",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "已测个人及双人单张协作，未取得关系角色和同权限清单。"
+    },
+    {
+      "title": "R08 选错范围",
+      "state": "重建空清单并单独处理原件",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:35:17.659441",
+      "build": 8,
+      "screenshot": "shots/i-wrong.png",
+      "sha256": "b936f1dd7cfca552f48c70695f6094ba684aca4d70e836032cbb5549ce216654"
+    },
+    {
+      "title": "R09 离开与重入",
+      "state": "普通成员重入后的删除限制",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "缺少退出后重入的成员角色。"
+    },
+    {
+      "title": "R09 解散关系",
+      "state": "核对成员及含归档清单",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "实测未进入关系管理，无法取得解散确认页。"
+    },
+    {
+      "title": "R10 过渡",
+      "state": "旧单与旧邀请码",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "本次全新安装使用独立空库，没有跨版本迁移样本。"
+    },
+    {
+      "title": "R11 防误共享",
+      "state": "核对关系与所有成员",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "新建清单页不能选择关系。"
+    },
+    {
+      "title": "R11 保存前增员",
+      "state": "变化提示与再确认",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未见保存至关系的操作，无法取得变更确认页。"
+    },
+    {
+      "title": "R11 大名单",
+      "state": "20 人核对",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "当前构建无法选择 20 人关系。"
+    },
+    {
+      "title": "R11 原关系不可用",
+      "state": "保留标题并重选范围",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未见选择关系流程，无法取得失权后的重选页。"
+    },
+    {
+      "title": "R12 管理员接任",
+      "state": "退出并指定接任者",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "当前清单创建者与关系管理员角色不同，未取得对应页面。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "切换前提前安装",
+      "platform": "iOS",
+      "status": "PASS",
+      "score": 100,
+      "capture": "2026-12-18T10:27:35.803054",
+      "build": 7,
+      "screenshot": "shots/i-early.png",
+      "sha256": "0578821a2acee9e47d318df8a68c457c27e2916ca5552bb8e923e1286fc760db"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "旧版本必须更新",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "本轮未触发旧版拦截。"
+    },
+    {
+      "title": "R13 新旧版本",
+      "state": "更新后离线核对权限",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "本轮无统一切换后的离线安装样本。"
+    },
+    {
+      "title": "R14 取消建立",
+      "state": "预建清单与待接受邀请",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "无待建立关系，未能取得永久删除前的核对页。"
+    },
+    {
+      "title": "R15 离线草稿",
+      "state": "断网后尚未提交",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "已测他人持锁时的新增草稿，未取得同状态的断网截图。"
+    },
+    {
+      "title": "R15 新增事项失权",
+      "state": "复制文字或放弃草稿",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未取得原清单失权后仅保留新增内容的画面。"
+    },
+    {
+      "title": "R15 编辑失权",
+      "state": "关闭原文并返回首页",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未取得确认失去访问权限后清除原文的画面。"
+    },
+    {
+      "title": "登录",
+      "state": "连接中",
+      "platform": "iOS",
+      "status": "FAIL",
+      "score": 98,
+      "capture": "2026-12-18T10:27:00.624145",
+      "build": 7,
+      "screenshot": "shots/i-busy.png",
+      "sha256": "96d0ab9f6b6c1725b9befecc3b7f5119f6f740c9a618d6750c8d46c1d8de59d7"
+    },
+    {
+      "title": "登录",
+      "state": "连接失败后重试",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "测试服务正常连接，未采集相同错误提示。"
+    },
+    {
+      "title": "登录",
+      "state": "登录已失效",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未触发会话失效，退出登录确认另评。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "修改后放弃确认",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未取得已有输入时的放弃确认画面。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "保存失败和草稿重试",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未取得服务保存失败的同状态截图。"
+    },
+    {
+      "title": "编辑事项",
+      "state": "正文冲突 · 最新版与本地草稿",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "已测编辑锁及只读，未复现失锁后两版冲突。"
+    },
+    {
+      "title": "归档",
+      "state": "请求失败保留原位",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "归档和恢复样本正常，未取得归档失败截图。"
+    },
+    {
+      "title": "邀请码",
+      "state": "生成后的二维码、分享和复制",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未保留含有效邀请码的二维码图，无同状态实测证据。"
+    },
+    {
+      "title": "扫码",
+      "state": "识别回填、重扫与无关二维码",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "未使用真实二维码对拍，取景和手动输入回退另评。"
+    },
+    {
+      "title": "个人资料",
+      "state": "更换头像与加载失败",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "实测默认头像，未采集选取图片和加载失败的可比画面。"
+    },
+    {
+      "title": "定向邀请",
+      "state": "无效受邀人或邀请本人",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "无同状态的错误页实测和匹配主稿。"
+    },
+    {
+      "title": "操作记录",
+      "state": "展开加载中和失败重试",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "已测正常折叠与展开，未捕获加载中和失败提示。"
+    },
+    {
+      "title": "账号校验",
+      "state": "重名注册、密码错误与长度边界",
+      "platform": "iOS",
+      "status": "NOT RUN",
+      "reason": "注册及登录空表单已测，未取得校验分支的同状态画面。"
+    }
+  ]
+}

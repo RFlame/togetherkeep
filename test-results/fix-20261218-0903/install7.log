@@ -1,0 +1,24 @@
+2026-12-18T10:26:28.7852790+08:00
+C1B9CBA9AED3D63B3C1F52DAF88E24973ADF6B539152E49CAA61F6923F200EF8
+E335922C0109F98C4A12E3F6A1D500C6F7F325F502C07FBB4EC5E7EC59A6C2E8
+Success
+[Info]App uninstall path: msg:uninstall bundle successfully. 
+
+AppMod finish
+
+Performing Streamed Install
+Success
+[Info]App install path:D:\AI\Work\PersonalProject\github\togetherkeep/TogetherKeepHarmony/entry/build/default/outputs/default/entry-default-unsigned.hap msg:install bundle successfully. 
+AppMod finish
+18855
+Forwardport result:OK
+
+start ability successfully.
+Starting: Intent { cmp=com.togetherkeep.android/.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.togetherkeep.android/.app.MainActivity
+TotalTime: 3711
+WaitTime: 3721
+Complete
+127.0.0.1:5557    tcp:18855 tcp:18855    [Reverse]

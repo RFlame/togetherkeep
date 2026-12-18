@@ -1,0 +1,19 @@
+[dshow @ 0000028FD11E7140] real-time buffer [Oray Remote AI Camera] [video input] too full or near too full (150% of size: 1843200 [rtbufsize parameter])! frame dropped!
+[dshow @ 0000028FD11E7140] real-time buffer [Oray Remote AI Camera] [video input] too full or near too full (150% of size: 1843200 [rtbufsize parameter])! frame dropped!
+[dshow @ 0000028FD11E7140] real-time buffer [Oray Remote AI Camera] [video input] too full or near too full (75% of size: 1843200 [rtbufsize parameter])! frame dropped!
+[CRASH] ErrorType: Emulartor Crash
+[CRASH] ErrorCode: 00802003
+[CRASH] Detail: Emulator crashed.
+Host Information: Windows 10
+CPU: x86_64
+GPU: NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2
+Emulator Version: 26.0.1.200
+HarmonyOS Version: HarmonyOS 7.0.0(26.0.1)
+Host Emulator CPU Peak: 33
+Host Emulator Memory Peak: 1970
+Guest Memory Peak: 1912
+Guest Minimum Remaining Memory: 1930
+Host Total Memory: 32622
+Host Current Free Memory: 18043
+uniqueid:df84336f-cd44-4c46-80f0-c2a755d0b896
+

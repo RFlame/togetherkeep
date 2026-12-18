@@ -1,0 +1,310 @@
+﻿序号,画面,状态,平台,判定,分数,关键差异数,差异数,核对结果或缺口,原始截图,参考稿,对照页
+1,登录,空表单,Android,通过,100,0,0,核对中文应用名、登录注册选中态、账户与同步服务分组、字段标注及提交按钮。空表单无错误提示。,shots/a-login.png,ref/a-login.png,report.html#page-1
+1,登录,空表单,HarmonyOS,通过,100,0,0,核对中文应用名、登录注册选中态、账户与同步服务分组、字段标注及提交按钮。空表单无错误提示。,shots/h-login.png,ref/h-login.png,report.html#page-1
+1,登录,空表单,iOS,未通过,88,0,3,#1 标题和切换区下移（扣 2）、#2 账号字段标签合入占位符（扣 5）、#3 提交按钮失去强调（扣 5）,shots/i-login.png,ref/i-login.png,report.html#page-1
+2,注册,空表单,Android,通过,100,0,0,核对中文应用名、登录注册选中态、账户与同步服务分组、字段标注及提交按钮。密码长度提示与注册按钮正确。,shots/a-register.png,ref/a-register.png,report.html#page-2
+2,注册,空表单,HarmonyOS,通过,100,0,0,核对中文应用名、登录注册选中态、账户与同步服务分组、字段标注及提交按钮。密码长度提示与注册按钮正确。,shots/h-register.png,ref/h-register.png,report.html#page-2
+2,注册,空表单,iOS,未通过,88,0,3,#1 标题和切换区下移（扣 2）、#2 账号字段标签合入占位符（扣 5）、#3 提交按钮失去强调（扣 5）,shots/i-register.png,ref/i-register.png,report.html#page-2
+3,首次使用,全部 · 暂无清单,Android,未通过,75,1,4,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 首次新建的主次层级（扣 5）,shots/a-empty.png,ref/a-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,HarmonyOS,未通过,75,1,4,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 首次新建的主次层级（扣 5）,shots/h-empty.png,ref/h-empty.png,report.html#page-3
+3,首次使用,全部 · 暂无清单,iOS,未通过,75,1,4,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 首次新建的主次层级（扣 5）,shots/i-empty.png,ref/i-empty.png,report.html#page-3
+4,账户菜单,无清单,Android,未通过,93,0,2,#1 底部操作面板变为顶栏菜单（扣 5）、#2 退出操作缺少危险色（扣 2）,shots/a-account.png,ref/a-account.png,report.html#page-4
+4,账户菜单,无清单,HarmonyOS,未通过,93,0,2,#1 底部操作面板变为顶栏菜单（扣 5）、#2 退出操作缺少危险色（扣 2）,shots/h-account.png,ref/h-account.png,report.html#page-4
+4,账户菜单,无清单,iOS,未通过,95,0,1,#1 底部操作面板变为顶栏菜单（扣 5）,shots/i-account.png,ref/i-account.png,report.html#page-4
+5,个人资料,默认头像 · 性别未填写,Android,未通过,91,0,3,#1 头像操作文案（扣 2）、#3 昵称区的标签与边框（扣 2）、#4 性别选项呈现不同（扣 5）,shots/a-profile.png,ref/a-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,HarmonyOS,未通过,91,0,3,#1 头像操作文案（扣 2）、#3 昵称区的标签与边框（扣 2）、#4 性别选项呈现不同（扣 5）,shots/h-profile.png,ref/h-profile.png,report.html#page-5
+5,个人资料,默认头像 · 性别未填写,iOS,未通过,85,0,3,#2 头像区另加整块容器（扣 5）、#3 昵称区的标签与边框（扣 5）、#4 性别选项呈现不同（扣 5）,shots/i-profile.png,ref/i-profile.png,report.html#page-5
+6,退出登录,确认框,Android,未通过,90,0,2,#1 缺少重新登录说明（扣 5）、#2 退出确认布局不同（扣 5）,shots/a-logout.png,ref/a-logout.png,report.html#page-6
+6,退出登录,确认框,HarmonyOS,未通过,95,0,1,#2 退出确认布局不同（扣 5）,shots/h-logout.png,ref/h-logout.png,report.html#page-6
+6,退出登录,确认框,iOS,未通过,90,0,2,#1 缺少重新登录说明（扣 5）、#2 退出确认布局不同（扣 5）,shots/i-logout.png,ref/i-logout.png,report.html#page-6
+7,更多菜单,无邀请,Android,未通过,95,0,1,#1 底部操作面板变为顶栏菜单（扣 5）,shots/a-more.png,ref/a-more.png,report.html#page-7
+7,更多菜单,无邀请,HarmonyOS,未通过,95,0,1,#1 底部操作面板变为顶栏菜单（扣 5）,shots/h-more.png,ref/h-more.png,report.html#page-7
+7,更多菜单,无邀请,iOS,未通过,95,0,1,#1 底部操作面板变为顶栏菜单（扣 5）,shots/i-more.png,ref/i-more.png,report.html#page-7
+8,协作邀请,空收件箱,Android,未通过,85,1,2,#1 收件箱标题层级（扣 5）、#2 收件箱没有邀请码入口（扣 10）,shots/a-noinvite.png,ref/a-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,HarmonyOS,未通过,85,1,2,#1 收件箱标题层级（扣 5）、#2 收件箱没有邀请码入口（扣 10）,shots/h-noinvite.png,ref/h-noinvite.png,report.html#page-8
+8,协作邀请,空收件箱,iOS,未通过,85,1,2,#1 收件箱标题层级（扣 5）、#2 收件箱没有邀请码入口（扣 10）,shots/i-noinvite.png,ref/i-noinvite.png,report.html#page-8
+9,加入协作,手输空表单,Android,未通过,93,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 2）,shots/a-join.png,ref/a-join.png,report.html#page-9
+9,加入协作,手输空表单,HarmonyOS,未通过,93,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 2）,shots/h-join.png,ref/h-join.png,report.html#page-9
+9,加入协作,手输空表单,iOS,未通过,90,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 5）,shots/i-join.png,ref/i-join.png,report.html#page-9
+10,扫码取景,相机可用,Android,未通过,98,0,1,#1 取景提示限定为创建者（扣 2）,shots/a-scan.png,ref/a-scan.png,report.html#page-10
+10,扫码取景,相机可用,HarmonyOS,未评分,,,,未获相机权限，另列回退画面,,,report.html#page-10
+10,扫码取景,相机可用,iOS,未评分,,,,模拟器无可用相机，另列回退画面,,,report.html#page-10
+11,扫码回退,相机不可用,Android,未评分,,,,采用虚拟相机，未采集不可用状态,,,report.html#page-11
+11,扫码回退,相机不可用,HarmonyOS,未通过,95,0,1,#1 相机不可用时仍停留在扫描页（扣 5）,shots/h-camera.png,ref/h-camera.png,report.html#page-11
+11,扫码回退,相机不可用,iOS,未通过,95,0,1,#1 相机不可用时仍停留在扫描页（扣 5）,shots/i-camera.png,ref/i-camera.png,report.html#page-11
+12,加入协作,邀请码无效,Android,未通过,88,0,3,#1 无效码提示脱离表单（扣 5）、#2 加入操作未体现预览步骤（扣 5）、#3 邀请码输入区说明（扣 2）,shots/a-invalid.png,ref/a-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,HarmonyOS,未通过,88,0,3,#1 无效码提示脱离表单（扣 5）、#2 加入操作未体现预览步骤（扣 5）、#3 邀请码输入区说明（扣 2）,shots/h-invalid.png,ref/h-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,iOS,未通过,85,0,3,#1 无效码提示脱离表单（扣 5）、#2 加入操作未体现预览步骤（扣 5）、#3 邀请码输入区说明（扣 5）,shots/i-invalid.png,ref/i-invalid.png,report.html#page-12
+13,归档筛选,无归档,Android,未通过,70,1,5,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/a-emptyarchive.png,ref/a-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,HarmonyOS,未通过,68,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 空状态缺少归档限定（扣 2）、#6 固定新建操作移至顶部（扣 5）,shots/h-emptyarchive.png,ref/h-emptyarchive.png,report.html#page-13
+13,归档筛选,无归档,iOS,未通过,70,1,5,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/i-emptyarchive.png,ref/i-emptyarchive.png,report.html#page-13
+14,新建清单,默认个人 · 空标题,Android,未通过,83,1,3,#1 新建标题沿用 Todo（扣 2）、#2 保存操作未写明归属（扣 5）、#3 缺少共享范围与更改入口（扣 10）,shots/a-create.png,ref/a-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,HarmonyOS,未通过,83,1,3,#1 新建标题沿用 Todo（扣 2）、#2 保存操作未写明归属（扣 5）、#3 缺少共享范围与更改入口（扣 10）,shots/h-create.png,ref/h-create.png,report.html#page-14
+14,新建清单,默认个人 · 空标题,iOS,未通过,83,1,3,#1 新建标题沿用 Todo（扣 2）、#2 保存操作未写明归属（扣 5）、#3 缺少共享范围与更改入口（扣 10）,shots/i-create.png,ref/i-create.png,report.html#page-14
+15,最近协作人,无历史协作人,Android,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/a-recent.png,ref/a-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,HarmonyOS,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/h-recent.png,ref/h-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,iOS,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/i-recent.png,ref/i-recent.png,report.html#page-15
+16,首页卡片,个人清单 · 暂无事项,Android,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/a-blankcard.png,ref/a-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,HarmonyOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/h-blankcard.png,ref/h-blankcard.png,report.html#page-16
+16,首页卡片,个人清单 · 暂无事项,iOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/i-blankcard.png,ref/i-blankcard.png,report.html#page-16
+17,清单详情,个人清单 · 暂无事项,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/a-blankdetail.png,ref/a-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/h-blankdetail.png,ref/h-blankdetail.png,report.html#page-17
+17,清单详情,个人清单 · 暂无事项,iOS,未通过,73,0,6,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 缺少居中空态（扣 5）、#5 详情底部未列整张删除（扣 5）、#6 添加入口使用金色填充（扣 2）,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+18,添加事项,空白 · 无人持锁,Android,未通过,95,0,1,#1 新增状态显示为本地草稿（扣 5）,shots/a-add.png,ref/a-add.png,report.html#page-18
+18,添加事项,空白 · 无人持锁,HarmonyOS,未通过,90,0,2,#1 新增状态显示为本地草稿（扣 5）、#2 额外显示保留草稿操作（扣 5）,shots/h-add.png,ref/h-add.png,report.html#page-18
+18,添加事项,空白 · 无人持锁,iOS,未通过,95,0,1,#1 新增状态显示为本地草稿（扣 5）,shots/i-add.png,ref/i-add.png,report.html#page-18
+19,首页卡片,个人清单 · 0/6,Android,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/a-board.png,ref/a-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,HarmonyOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/h-board.png,ref/h-board.png,report.html#page-19
+19,首页卡片,个人清单 · 0/6,iOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/i-board.png,ref/i-board.png,report.html#page-19
+20,个人筛选,瀑布流 · 0/6,Android,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/a-personal.png,ref/a-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,HarmonyOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/h-personal.png,ref/h-personal.png,report.html#page-20
+20,个人筛选,瀑布流 · 0/6,iOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/i-personal.png,ref/i-personal.png,report.html#page-20
+21,首页列表,单列 · 0/6,Android,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/a-list.png,ref/a-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,HarmonyOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/h-list.png,ref/h-list.png,report.html#page-21
+21,首页列表,单列 · 0/6,iOS,未通过,65,1,6,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 固定新建操作移至顶部（扣 5）,shots/i-list.png,ref/i-list.png,report.html#page-21
+22,长按清单,个人 · 未归档,Android,未通过,98,0,1,#2 删除提示写成权限说明（扣 2）,shots/a-menu.png,ref/a-menu.png,report.html#page-22
+22,长按清单,个人 · 未归档,HarmonyOS,未通过,98,0,1,#2 删除提示写成权限说明（扣 2）,shots/h-menu.png,ref/h-menu.png,report.html#page-22
+22,长按清单,个人 · 未归档,iOS,未通过,95,0,1,#1 长按菜单缺少底部取消行（扣 5）,shots/i-menu.png,ref/i-menu.png,report.html#page-22
+23,左滑清单,单列 · 展开删除,Android,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 删除按钮底色和形态（扣 2）、#7 左滑后清单名开头被裁切（扣 5）、#8 固定新建操作移至顶部（扣 5）,shots/a-swipe.png,ref/a-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,HarmonyOS,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 删除按钮底色和形态（扣 2）、#7 左滑后清单名开头被裁切（扣 5）、#8 固定新建操作移至顶部（扣 5）,shots/h-swipe.png,ref/h-swipe.png,report.html#page-23
+23,左滑清单,单列 · 展开删除,iOS,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 删除按钮底色和形态（扣 2）、#7 左滑后清单名开头被裁切（扣 5）、#8 固定新建操作移至顶部（扣 5）,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+24,删除整张清单,创建者确认,Android,未通过,90,0,2,#1 永久删除的影响范围提示不完整（扣 5）、#2 确认面板布局和操作样式（扣 5）,shots/a-delete.png,ref/a-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,HarmonyOS,未通过,90,0,2,#1 永久删除的影响范围提示不完整（扣 5）、#2 确认面板布局和操作样式（扣 5）,shots/h-delete.png,ref/h-delete.png,report.html#page-24
+24,删除整张清单,创建者确认,iOS,未通过,90,0,2,#1 永久删除的影响范围提示不完整（扣 5）、#2 确认面板布局和操作样式（扣 5）,shots/i-delete.png,ref/i-delete.png,report.html#page-24
+25,事项详情列表,个人 · 六项,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-detail.png,ref/a-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-detail.png,ref/h-detail.png,report.html#page-25
+25,事项详情列表,个人 · 六项,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+26,编辑标题,持锁 · 原标题,Android,未通过,96,0,2,#1 上下文状态未使用标签样式（扣 2）、#2 标题字段样式不同（扣 2）,shots/a-title.png,ref/a-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,HarmonyOS,未通过,91,0,3,#1 上下文状态未使用标签样式（扣 2）、#2 标题字段样式不同（扣 2）、#3 额外显示保留草稿操作（扣 5）,shots/h-title.png,ref/h-title.png,report.html#page-26
+26,编辑标题,持锁 · 原标题,iOS,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#4 标题编辑区下移且缺少字段名（扣 5）,shots/i-title.png,ref/i-title.png,report.html#page-26
+27,编辑事项,持锁 · 两行正文,Android,未通过,98,0,1,#1 上下文状态未使用标签样式（扣 2）,shots/a-edit.png,ref/a-edit.png,report.html#page-27
+27,编辑事项,持锁 · 两行正文,HarmonyOS,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#2 额外显示保留草稿操作（扣 5）,shots/h-edit.png,ref/h-edit.png,report.html#page-27
+27,编辑事项,持锁 · 两行正文,iOS,未通过,98,0,1,#1 上下文状态未使用标签样式（扣 2）,shots/i-edit.png,ref/i-edit.png,report.html#page-27
+28,左滑事项,首项有备注,Android,未通过,73,1,5,#2 时间前缺少归属说明（扣 5）、#3 左滑时事项首行和备注被裁切（扣 10）、#4 删除按钮颜色（扣 2）、#5 未见「建错地方了？」（扣 5）、#6 详情底部未列整张删除（扣 5）,shots/a-itemswipe.png,ref/a-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,HarmonyOS,未通过,75,1,4,#2 时间前缺少归属说明（扣 5）、#3 左滑时事项首行和备注被裁切（扣 10）、#5 未见「建错地方了？」（扣 5）、#6 详情底部未列整张删除（扣 5）,shots/h-itemswipe.png,ref/h-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,未通过,66,1,7,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 左滑时事项首行和备注被裁切（扣 10）、#4 删除按钮颜色（扣 2）、#5 未见「建错地方了？」（扣 5）、#6 详情底部未列整张删除（扣 5）、#7 添加入口使用金色填充（扣 2）,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+29,删除事项,首项确认,Android,未通过,85,1,2,#1 永久删除的影响范围提示不完整（扣 10）、#2 确认面板布局和操作样式（扣 5）,shots/a-itemdelete.png,ref/a-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,HarmonyOS,未通过,85,1,2,#1 永久删除的影响范围提示不完整（扣 10）、#2 确认面板布局和操作样式（扣 5）,shots/h-itemdelete.png,ref/h-itemdelete.png,report.html#page-29
+29,删除事项,首项确认,iOS,未通过,85,1,2,#1 永久删除的影响范围提示不完整（扣 10）、#2 确认面板布局和操作样式（扣 5）,shots/i-itemdelete.png,ref/i-itemdelete.png,report.html#page-29
+30,清单成员,仅创建者 · 首次共享前,Android,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,未通过,83,0,4,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#3 定向邀请区分组不同（扣 5）、#4 链接邀请未说明核对范围（扣 5）,shots/i-members.png,ref/i-members.png,report.html#page-30
+31,首页卡片,双人成员 · 0/6,Android,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/a-sharedboard.png,ref/a-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,HarmonyOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/h-sharedboard.png,ref/h-sharedboard.png,report.html#page-31
+31,首页卡片,双人成员 · 0/6,iOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/i-sharedboard.png,ref/i-sharedboard.png,report.html#page-31
+32,单独共享筛选,仅有一张双人共享清单,Android,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/a-sharedfilter.png,ref/a-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,HarmonyOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/h-sharedfilter.png,ref/h-sharedfilter.png,report.html#page-32
+32,单独共享筛选,仅有一张双人共享清单,iOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/i-sharedfilter.png,ref/i-sharedfilter.png,report.html#page-32
+33,事项详情列表,双人共享 · 六项,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-shared.png,ref/a-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-shared.png,ref/h-shared.png,report.html#page-33
+33,事项详情列表,双人共享 · 六项,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+34,清单成员,创建者和 Zhou,Android,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/a-partner.png,ref/a-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,HarmonyOS,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/h-partner.png,ref/h-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,未通过,83,0,4,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#3 定向邀请区分组不同（扣 5）、#4 链接邀请未说明核对范围（扣 5）,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+35,成员资料,Zhou · 未填写性别,Android,通过,100,0,0,返回、居中标题、单人头像、分隔线以及昵称和未填写性别两行均完整。,shots/a-memberprofile.png,ref/a-memberprofile.png,report.html#page-35
+35,成员资料,Zhou · 未填写性别,HarmonyOS,通过,100,0,0,返回、居中标题、单人头像、分隔线以及昵称和未填写性别两行均完整。,shots/h-memberprofile.png,ref/h-memberprofile.png,report.html#page-35
+35,成员资料,Zhou · 未填写性别,iOS,未通过,95,0,1,#1 成员信息变成左右对齐的表单（扣 5）,shots/i-memberprofile.png,ref/i-memberprofile.png,report.html#page-35
+36,最近协作人,一名候选 · 零人已选,Android,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/a-picker.png,ref/a-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,HarmonyOS,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/h-picker.png,ref/h-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,iOS,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 缺少改为仅自己（扣 10）,shots/i-picker.png,ref/i-picker.png,report.html#page-36
+37,最近协作人,一名候选 · 一人已选,Android,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#4 缺少改为仅自己（扣 10）,shots/a-selected.png,ref/a-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,未通过,78,1,4,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#3 选中色不同（扣 2）、#4 缺少改为仅自己（扣 10）,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,iOS,未通过,80,1,3,#1 人数确认操作移至导航（扣 5）、#2 缺少永久分类说明（扣 5）、#4 缺少改为仅自己（扣 10）,shots/i-selected.png,ref/i-selected.png,report.html#page-37
+38,他人编辑中,双人共享 · 只读,Android,未通过,90,0,2,#2 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）,shots/a-readonly.png,ref/a-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,HarmonyOS,未通过,90,0,2,#2 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）,shots/h-readonly.png,ref/h-readonly.png,report.html#page-38
+38,他人编辑中,双人共享 · 只读,iOS,未通过,81,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 只读标记并入标题（扣 2）、#4 未见「建错地方了？」（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+39,只读事项正文,首项与备注,Android,通过,100,0,0,已核对事项详情标题、编辑人、只读标签、解锁说明和标题与备注两级字号。,shots/a-read.png,ref/a-read.png,report.html#page-39
+39,只读事项正文,首项与备注,HarmonyOS,通过,100,0,0,已核对事项详情标题、编辑人、只读标签、解锁说明和标题与备注两级字号。,shots/h-read.png,ref/h-read.png,report.html#page-39
+39,只读事项正文,首项与备注,iOS,未通过,93,0,2,#1 只读标识并入锁信息（扣 2）、#2 只读事项两行未分层（扣 5）,shots/i-read.png,ref/i-read.png,report.html#page-39
+40,新增草稿,他人持锁 · 未输入,Android,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#2 空草稿已有额外说明（扣 5）,shots/a-draft.png,ref/a-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,HarmonyOS,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#3 额外显示保留草稿操作（扣 5）,shots/h-draft.png,ref/h-draft.png,report.html#page-40
+40,新增草稿,他人持锁 · 未输入,iOS,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#2 空草稿已有额外说明（扣 5）,shots/i-draft.png,ref/i-draft.png,report.html#page-40
+41,归档筛选,已归档 · 0/6,Android,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/a-archive.png,ref/a-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,HarmonyOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/h-archive.png,ref/h-archive.png,report.html#page-41
+41,归档筛选,已归档 · 0/6,iOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/i-archive.png,ref/i-archive.png,report.html#page-41
+42,长按清单,双人共享 · 已归档,Android,未通过,98,0,1,#2 删除提示写成权限说明（扣 2）,shots/a-archivemenu.png,ref/a-archivemenu.png,report.html#page-42
+42,长按清单,双人共享 · 已归档,HarmonyOS,未通过,98,0,1,#2 删除提示写成权限说明（扣 2）,shots/h-archivemenu.png,ref/h-archivemenu.png,report.html#page-42
+42,长按清单,双人共享 · 已归档,iOS,未通过,95,0,1,#1 长按菜单缺少底部取消行（扣 5）,shots/i-archivemenu.png,ref/i-archivemenu.png,report.html#page-42
+43,归档详情,无锁 · 0/6,Android,未通过,85,0,3,#3 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/a-archivedetail.png,ref/a-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,HarmonyOS,未通过,85,0,3,#3 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/h-archivedetail.png,ref/h-archivedetail.png,report.html#page-43
+43,归档详情,无锁 · 0/6,iOS,未通过,73,0,6,#1 导航没有成员人数（扣 5）、#2 归档横幅说明缺失（扣 5）、#3 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）、#6 添加入口使用金色填充（扣 2）,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+44,卡片操作记录,勾选后撤销,Android,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 卡片记录未用「我」代称（扣 2）、#8 固定新建操作移至顶部（扣 5）,shots/a-historyboard.png,ref/a-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,HarmonyOS,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 卡片记录未用「我」代称（扣 2）、#8 固定新建操作移至顶部（扣 5）,shots/h-historyboard.png,ref/h-historyboard.png,report.html#page-44
+44,卡片操作记录,勾选后撤销,iOS,未通过,58,1,8,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 卡片记录未用「我」代称（扣 2）、#8 固定新建操作移至顶部（扣 5）,shots/i-historyboard.png,ref/i-historyboard.png,report.html#page-44
+45,详情操作记录,折叠两条记录,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-history.png,ref/a-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-history.png,ref/h-history.png,report.html#page-45
+45,详情操作记录,折叠两条记录,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-history.png,ref/i-history.png,report.html#page-45
+46,详情操作记录,展开两条记录,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-expanded.png,ref/a-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-expanded.png,ref/h-expanded.png,report.html#page-46
+46,详情操作记录,展开两条记录,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+47,首页邀请横幅,待处理一份 · 周末野餐,Android,未通过,53,1,9,#2 未见建立关系入口（扣 10）、#3 首页标题及头像缺失（扣 5）、#4 邀请横幅位置和摘要（扣 5）、#5 范围筛选缺少分类（扣 5）、#6 视图切换布局（扣 5）、#7 缺少归属分组和范围说明（扣 5）、#8 共享卡片缺少实际成员名单（扣 5）、#9 卡片记录未用「我」代称（扣 2）、#10 固定新建操作移至顶部（扣 5）,shots/a-invite.png,ref/a-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,HarmonyOS,未通过,53,1,9,#2 未见建立关系入口（扣 10）、#3 首页标题及头像缺失（扣 5）、#4 邀请横幅位置和摘要（扣 5）、#5 范围筛选缺少分类（扣 5）、#6 视图切换布局（扣 5）、#7 缺少归属分组和范围说明（扣 5）、#8 共享卡片缺少实际成员名单（扣 5）、#9 卡片记录未用「我」代称（扣 2）、#10 固定新建操作移至顶部（扣 5）,shots/h-invite.png,ref/h-invite.png,report.html#page-47
+47,首页邀请横幅,待处理一份 · 周末野餐,iOS,未通过,51,1,10,#1 邀请角标外沿被裁切（扣 2）、#2 未见建立关系入口（扣 10）、#3 首页标题及头像缺失（扣 5）、#4 邀请横幅位置和摘要（扣 5）、#5 范围筛选缺少分类（扣 5）、#6 视图切换布局（扣 5）、#7 缺少归属分组和范围说明（扣 5）、#8 共享卡片缺少实际成员名单（扣 5）、#9 卡片记录未用「我」代称（扣 2）、#10 固定新建操作移至顶部（扣 5）,shots/i-invite.png,ref/i-invite.png,report.html#page-47
+48,协作邀请,收到单张清单邀请,Android,未通过,75,2,3,#1 收件箱标题层级（扣 5）、#2 邀请行未呈现确认入口（扣 10）、#3 收件箱没有邀请码入口（扣 10）,shots/a-inbox.png,ref/a-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,HarmonyOS,未通过,75,2,3,#1 收件箱标题层级（扣 5）、#2 邀请行未呈现确认入口（扣 10）、#3 收件箱没有邀请码入口（扣 10）,shots/h-inbox.png,ref/h-inbox.png,report.html#page-48
+48,协作邀请,收到单张清单邀请,iOS,未通过,75,2,3,#1 收件箱标题层级（扣 5）、#2 邀请行未呈现确认入口（扣 10）、#3 收件箱没有邀请码入口（扣 10）,shots/i-inbox.png,ref/i-inbox.png,report.html#page-48
+49,长标题面板,个人和共享各一张,Android,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/a-long.png,ref/a-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,HarmonyOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/h-long.png,ref/h-long.png,report.html#page-49
+49,长标题面板,个人和共享各一张,iOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/i-long.png,ref/i-long.png,report.html#page-49
+50,长标题详情,长标题及长事项,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-longdetail.png,ref/a-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-longdetail.png,ref/h-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+51,完成项后置,第一项完成 · 1/6,Android,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/a-checked.png,ref/a-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）,shots/h-checked.png,ref/h-checked.png,report.html#page-51
+51,完成项后置,第一项完成 · 1/6,iOS,未通过,78,0,5,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 未见「建错地方了？」（扣 5）、#4 详情底部未列整张删除（扣 5）、#5 添加入口使用金色填充（扣 2）,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+52,清单成员,一份待接受 · 一份已拒绝,Android,未通过,89,0,4,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 撤回操作未用危险色（扣 2）、#5 链接邀请未说明核对范围（扣 2）,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,未通过,86,0,4,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#3 状态组排在定向邀请之前（扣 5）、#5 链接邀请未说明核对范围（扣 2）,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,未通过,78,0,5,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#3 状态组排在定向邀请之前（扣 5）、#5 链接邀请未说明核对范围（扣 5）、#6 定向邀请区分组不同（扣 5）,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+53,深色 · 单独共享,双人清单 · 1/6,Android,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/a-darkfilter.png,ref/a-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,HarmonyOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/h-darkfilter.png,ref/h-darkfilter.png,report.html#page-53
+53,深色 · 单独共享,双人清单 · 1/6,iOS,未通过,60,1,7,#1 未见建立关系入口（扣 10）、#2 首页标题及头像缺失（扣 5）、#3 范围筛选缺少分类（扣 5）、#4 视图切换布局（扣 5）、#5 缺少归属分组和范围说明（扣 5）、#6 共享卡片缺少实际成员名单（扣 5）、#7 固定新建操作移至顶部（扣 5）,shots/i-darkfilter.png,ref/i-darkfilter.png,report.html#page-53
+54,深色 · 详情,完成项后置 · 1/6,Android,未通过,83,0,4,#2 时间前缺少归属说明（扣 5）、#3 深色事项行额外铺底（扣 2）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/a-darkchecked.png,ref/a-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,HarmonyOS,未通过,85,0,3,#2 时间前缺少归属说明（扣 5）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）,shots/h-darkchecked.png,ref/h-darkchecked.png,report.html#page-54
+54,深色 · 详情,完成项后置 · 1/6,iOS,未通过,76,0,6,#1 导航没有成员人数（扣 5）、#2 时间前缺少归属说明（扣 5）、#3 深色事项行额外铺底（扣 2）、#4 未见「建错地方了？」（扣 5）、#5 详情底部未列整张删除（扣 5）、#6 添加入口使用金色填充（扣 2）,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+55,深色 · 编辑事项,持锁 · 带袋,Android,未通过,98,0,1,#1 上下文状态未使用标签样式（扣 2）,shots/a-darkedit.png,ref/a-darkedit.png,report.html#page-55
+55,深色 · 编辑事项,持锁 · 带袋,HarmonyOS,未通过,93,0,2,#1 上下文状态未使用标签样式（扣 2）、#2 额外显示保留草稿操作（扣 5）,shots/h-darkedit.png,ref/h-darkedit.png,report.html#page-55
+55,深色 · 编辑事项,持锁 · 带袋,iOS,未通过,98,0,1,#1 上下文状态未使用标签样式（扣 2）,shots/i-darkedit.png,ref/i-darkedit.png,report.html#page-55
+56,深色 · 清单成员,创建者和 Zhou,Android,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/a-darkpartner.png,ref/a-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,HarmonyOS,未通过,91,0,3,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#4 链接邀请未说明核对范围（扣 2）,shots/h-darkpartner.png,ref/h-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,未通过,83,0,4,#1 成员页标题仍用协作成员（扣 2）、#2 缺少共享范围提示（扣 5）、#3 定向邀请区分组不同（扣 5）、#4 链接邀请未说明核对范围（扣 5）,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+57,深色 · 个人资料,默认头像,Android,未通过,91,0,3,#1 头像操作文案（扣 2）、#3 昵称区的标签与边框（扣 2）、#4 性别选项呈现不同（扣 5）,shots/a-darkprofile.png,ref/a-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,HarmonyOS,未通过,91,0,3,#1 头像操作文案（扣 2）、#3 昵称区的标签与边框（扣 2）、#4 性别选项呈现不同（扣 5）,shots/h-darkprofile.png,ref/h-darkprofile.png,report.html#page-57
+57,深色 · 个人资料,默认头像,iOS,未通过,85,0,3,#2 头像区另加整块容器（扣 5）、#3 昵称区的标签与边框（扣 5）、#4 性别选项呈现不同（扣 5）,shots/i-darkprofile.png,ref/i-darkprofile.png,report.html#page-57
+58,深色 · 加入协作,手输空表单,Android,未通过,93,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 2）,shots/a-darkjoin.png,ref/a-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,HarmonyOS,未通过,93,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 2）,shots/h-darkjoin.png,ref/h-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,iOS,未通过,90,0,2,#1 加入操作未体现预览步骤（扣 5）、#2 邀请码输入区说明（扣 5）,shots/i-darkjoin.png,ref/i-darkjoin.png,report.html#page-58
+59,深色 · 取景,相机可用,Android,未通过,98,0,1,#1 取景提示限定为创建者（扣 2）,shots/a-darkscan.png,ref/a-darkscan.png,report.html#page-59
+59,深色 · 取景,相机可用,HarmonyOS,未评分,,,,未获相机权限，另列回退画面,,,report.html#page-59
+59,深色 · 取景,相机可用,iOS,未评分,,,,模拟器无可用相机，另列回退画面,,,report.html#page-59
+60,深色 · 扫码回退,相机不可用,Android,未评分,,,,采用虚拟相机，未采集不可用状态,,,report.html#page-60
+60,深色 · 扫码回退,相机不可用,HarmonyOS,未通过,95,0,1,#1 相机不可用时仍停留在扫描页（扣 5）,shots/h-darkcamera.png,ref/h-darkcamera.png,report.html#page-60
+60,深色 · 扫码回退,相机不可用,iOS,未通过,95,0,1,#1 相机不可用时仍停留在扫描页（扣 5）,shots/i-darkcamera.png,ref/i-darkcamera.png,report.html#page-60
+61,关系首页,多组并列与组内新建,Android,未评分,,,,实测首页只有个人、协作和归档分类，没有关系分组。,,ref/a-demo_board.png,report.html#page-61
+61,关系首页,多组并列与组内新建,HarmonyOS,未评分,,,,实测首页只有个人、协作和归档分类，没有关系分组。,,ref/a-demo_board.png,report.html#page-61
+61,关系首页,多组并列与组内新建,iOS,未评分,,,,实测首页只有个人、协作和归档分类，没有关系分组。,,ref/a-demo_board.png,report.html#page-61
+62,建立关系,共用名称及指定账号,Android,未评分,,,,实测首页未见建立关系入口，无法取得创建表单。,,ref/a-demo_setup.png,report.html#page-62
+62,建立关系,共用名称及指定账号,HarmonyOS,未评分,,,,实测首页未见建立关系入口，无法取得创建表单。,,ref/a-demo_setup.png,report.html#page-62
+62,建立关系,共用名称及指定账号,iOS,未评分,,,,实测首页未见建立关系入口，无法取得创建表单。,,ref/a-demo_setup.png,report.html#page-62
+63,待建立关系,预建清单与已发邀请,Android,未评分,,,,本轮版本无可进入的待建立关系。,,ref/a-demo_pending.png,report.html#page-63
+63,待建立关系,预建清单与已发邀请,HarmonyOS,未评分,,,,本轮版本无可进入的待建立关系。,,ref/a-demo_pending.png,report.html#page-63
+63,待建立关系,预建清单与已发邀请,iOS,未评分,,,,本轮版本无可进入的待建立关系。,,ref/a-demo_pending.png,report.html#page-63
+64,R01 加入前的历史,离开者与现成员的记录,Android,未评分,,,,已测单张共享记录，未取得加入关系前的历史样本。,,ref/a-demo_history.png,report.html#page-64
+64,R01 加入前的历史,离开者与现成员的记录,HarmonyOS,未评分,,,,已测单张共享记录，未取得加入关系前的历史样本。,,ref/a-demo_history.png,report.html#page-64
+64,R01 加入前的历史,离开者与现成员的记录,iOS,未评分,,,,已测单张共享记录，未取得加入关系前的历史样本。,,ref/a-demo_history.png,report.html#page-64
+65,R02 成员组合与互邀,同名已有关系 · 邀请暂停,Android,未评分,,,,当前邀请仅针对单张清单，未能触发关系互邀。,,ref/a-demo_mutual.png,report.html#page-65
+65,R02 成员组合与互邀,同名已有关系 · 邀请暂停,HarmonyOS,未评分,,,,当前邀请仅针对单张清单，未能触发关系互邀。,,ref/a-demo_mutual.png,report.html#page-65
+65,R02 成员组合与互邀,同名已有关系 · 邀请暂停,iOS,未评分,,,,当前邀请仅针对单张清单，未能触发关系互邀。,,ref/a-demo_mutual.png,report.html#page-65
+66,R03 名称与辨认,选择范围 · 区分同名关系,Android,未评分,,,,新建页未见更改范围，无法打开该选择器。,,ref/a-demo_names.png,report.html#page-66
+66,R03 名称与辨认,选择范围 · 区分同名关系,HarmonyOS,未评分,,,,新建页未见更改范围，无法打开该选择器。,,ref/a-demo_names.png,report.html#page-66
+66,R03 名称与辨认,选择范围 · 区分同名关系,iOS,未评分,,,,新建页未见更改范围，无法打开该选择器。,,ref/a-demo_names.png,report.html#page-66
+67,R03 修改关系名称,核对共用名称,Android,未评分,,,,未见关系管理入口，无法进入共用名称编辑。,,ref/a-demo_relation_rename.png,report.html#page-67
+67,R03 修改关系名称,核对共用名称,HarmonyOS,未评分,,,,未见关系管理入口，无法进入共用名称编辑。,,ref/a-demo_relation_rename.png,report.html#page-67
+67,R03 修改关系名称,核对共用名称,iOS,未评分,,,,未见关系管理入口，无法进入共用名称编辑。,,ref/a-demo_relation_rename.png,report.html#page-67
+68,R04 加人与移除,管理员审批邀请提议,Android,未评分,,,,实测只有清单成员页，未取得管理关系和提议的页面。,,ref/a-demo_relation.png,report.html#page-68
+68,R04 加人与移除,管理员审批邀请提议,HarmonyOS,未评分,,,,实测只有清单成员页，未取得管理关系和提议的页面。,,ref/a-demo_relation.png,report.html#page-68
+68,R04 加人与移除,管理员审批邀请提议,iOS,未评分,,,,实测只有清单成员页，未取得管理关系和提议的页面。,,ref/a-demo_relation.png,report.html#page-68
+69,R04 邀请提议,提议过期,Android,未评分,,,,没有可供观察到期的关系提议。,,ref/a-demo_relation_rejected.png,report.html#page-69
+69,R04 邀请提议,提议过期,HarmonyOS,未评分,,,,没有可供观察到期的关系提议。,,ref/a-demo_relation_rejected.png,report.html#page-69
+69,R04 邀请提议,提议过期,iOS,未评分,,,,没有可供观察到期的关系提议。,,ref/a-demo_relation_rejected.png,report.html#page-69
+70,R05 按张共享,仅本人留下 · 待接受与已拒绝并存,Android,未评分,,,,待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。,,ref/a-demo_members.png,report.html#page-70
+70,R05 按张共享,仅本人留下 · 待接受与已拒绝并存,HarmonyOS,未评分,,,,待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。,,ref/a-demo_members.png,report.html#page-70
+70,R05 按张共享,仅本人留下 · 待接受与已拒绝并存,iOS,未评分,,,,待接受及已拒绝的实测样本仍有两位成员，未观察到移除后仅剩本人的状态。,,ref/a-demo_members.png,report.html#page-70
+71,R06 确认与生效,提议人、批准人及加入范围,Android,未评分,,,,当前收件箱未提供关系邀请样本。,,ref/a-demo_invite.png,report.html#page-71
+71,R06 确认与生效,提议人、批准人及加入范围,HarmonyOS,未评分,,,,当前收件箱未提供关系邀请样本。,,ref/a-demo_invite.png,report.html#page-71
+71,R06 确认与生效,提议人、批准人及加入范围,iOS,未评分,,,,当前收件箱未提供关系邀请样本。,,ref/a-demo_invite.png,report.html#page-71
+72,R06 重新加入邀请,重入后删除限制提示,Android,未评分,,,,没有可退出后再次加入的关系样本。,,ref/a-demo_invite_return-invite.png,report.html#page-72
+72,R06 重新加入邀请,重入后删除限制提示,HarmonyOS,未评分,,,,没有可退出后再次加入的关系样本。,,ref/a-demo_invite_return-invite.png,report.html#page-72
+72,R06 重新加入邀请,重入后删除限制提示,iOS,未评分,,,,没有可退出后再次加入的关系样本。,,ref/a-demo_invite_return-invite.png,report.html#page-72
+73,R06 单张邀请,仅加入这张清单,Android,未评分,,,,实测收件箱直接提供拒绝与接受，未取得单独的核对页面。,,ref/a-preview.png,report.html#page-73
+73,R06 单张邀请,仅加入这张清单,HarmonyOS,未评分,,,,实测收件箱直接提供拒绝与接受，未取得单独的核对页面。,,ref/a-preview.png,report.html#page-73
+73,R06 单张邀请,仅加入这张清单,iOS,未评分,,,,实测收件箱直接提供拒绝与接受，未取得单独的核对页面。,,ref/a-preview.png,report.html#page-73
+74,R07 编辑和删除,三人关系清单与他人事项,Android,未评分,,,,已测个人及双人单张协作，未取得关系角色和同权限清单。,,ref/a-demo_detail.png,report.html#page-74
+74,R07 编辑和删除,三人关系清单与他人事项,HarmonyOS,未评分,,,,已测个人及双人单张协作，未取得关系角色和同权限清单。,,ref/a-demo_detail.png,report.html#page-74
+74,R07 编辑和删除,三人关系清单与他人事项,iOS,未评分,,,,已测个人及双人单张协作，未取得关系角色和同权限清单。,,ref/a-demo_detail.png,report.html#page-74
+75,R08 选错范围,重建空清单并单独处理原件,Android,未评分,,,,详情未看到「建错地方了？」入口。,,ref/a-demo_wrong.png,report.html#page-75
+75,R08 选错范围,重建空清单并单独处理原件,HarmonyOS,未评分,,,,详情未看到「建错地方了？」入口。,,ref/a-demo_wrong.png,report.html#page-75
+75,R08 选错范围,重建空清单并单独处理原件,iOS,未评分,,,,详情未看到「建错地方了？」入口。,,ref/a-demo_wrong.png,report.html#page-75
+76,R09 离开与重入,普通成员重入后的删除限制,Android,未评分,,,,缺少退出后重入的成员角色。,,ref/a-demo_returning.png,report.html#page-76
+76,R09 离开与重入,普通成员重入后的删除限制,HarmonyOS,未评分,,,,缺少退出后重入的成员角色。,,ref/a-demo_returning.png,report.html#page-76
+76,R09 离开与重入,普通成员重入后的删除限制,iOS,未评分,,,,缺少退出后重入的成员角色。,,ref/a-demo_returning.png,report.html#page-76
+77,R09 解散关系,核对成员及含归档清单,Android,未评分,,,,实测未进入关系管理，无法取得解散确认页。,,ref/a-demo_end.png,report.html#page-77
+77,R09 解散关系,核对成员及含归档清单,HarmonyOS,未评分,,,,实测未进入关系管理，无法取得解散确认页。,,ref/a-demo_end.png,report.html#page-77
+77,R09 解散关系,核对成员及含归档清单,iOS,未评分,,,,实测未进入关系管理，无法取得解散确认页。,,ref/a-demo_end.png,report.html#page-77
+78,R10 过渡,旧单与旧邀请码,Android,未评分,,,,本次全新安装使用独立空库，没有跨版本迁移样本。,,ref/a-demo_migration.png,report.html#page-78
+78,R10 过渡,旧单与旧邀请码,HarmonyOS,未评分,,,,本次全新安装使用独立空库，没有跨版本迁移样本。,,ref/a-demo_migration.png,report.html#page-78
+78,R10 过渡,旧单与旧邀请码,iOS,未评分,,,,本次全新安装使用独立空库，没有跨版本迁移样本。,,ref/a-demo_migration.png,report.html#page-78
+79,R11 防误共享,核对关系与所有成员,Android,未评分,,,,新建清单页不能选择关系。,,ref/a-demo_compose.png,report.html#page-79
+79,R11 防误共享,核对关系与所有成员,HarmonyOS,未评分,,,,新建清单页不能选择关系。,,ref/a-demo_compose.png,report.html#page-79
+79,R11 防误共享,核对关系与所有成员,iOS,未评分,,,,新建清单页不能选择关系。,,ref/a-demo_compose.png,report.html#page-79
+80,R11 保存前增员,变化提示与再确认,Android,未评分,,,,未见保存至关系的操作，无法取得变更确认页。,,ref/a-demo_compose_grow.png,report.html#page-80
+80,R11 保存前增员,变化提示与再确认,HarmonyOS,未评分,,,,未见保存至关系的操作，无法取得变更确认页。,,ref/a-demo_compose_grow.png,report.html#page-80
+80,R11 保存前增员,变化提示与再确认,iOS,未评分,,,,未见保存至关系的操作，无法取得变更确认页。,,ref/a-demo_compose_grow.png,report.html#page-80
+81,R11 大名单,20 人核对,Android,未评分,,,,当前构建无法选择 20 人关系。,,ref/a-demo_compose_wide.png,report.html#page-81
+81,R11 大名单,20 人核对,HarmonyOS,未评分,,,,当前构建无法选择 20 人关系。,,ref/a-demo_compose_wide.png,report.html#page-81
+81,R11 大名单,20 人核对,iOS,未评分,,,,当前构建无法选择 20 人关系。,,ref/a-demo_compose_wide.png,report.html#page-81
+82,R11 原关系不可用,保留标题并重选范围,Android,未评分,,,,未见选择关系流程，无法取得失权后的重选页。,,ref/a-demo_compose_unavailable.png,report.html#page-82
+82,R11 原关系不可用,保留标题并重选范围,HarmonyOS,未评分,,,,未见选择关系流程，无法取得失权后的重选页。,,ref/a-demo_compose_unavailable.png,report.html#page-82
+82,R11 原关系不可用,保留标题并重选范围,iOS,未评分,,,,未见选择关系流程，无法取得失权后的重选页。,,ref/a-demo_compose_unavailable.png,report.html#page-82
+83,R12 管理员接任,退出并指定接任者,Android,未评分,,,,当前清单创建者与关系管理员角色不同，未取得对应页面。,,ref/a-demo_handover.png,report.html#page-83
+83,R12 管理员接任,退出并指定接任者,HarmonyOS,未评分,,,,当前清单创建者与关系管理员角色不同，未取得对应页面。,,ref/a-demo_handover.png,report.html#page-83
+83,R12 管理员接任,退出并指定接任者,iOS,未评分,,,,当前清单创建者与关系管理员角色不同，未取得对应页面。,,ref/a-demo_handover.png,report.html#page-83
+84,R13 新旧版本,切换前提前安装,Android,未评分,,,,本轮未提供统一切换环境。,,ref/a-demo_upgrade_early.png,report.html#page-84
+84,R13 新旧版本,切换前提前安装,HarmonyOS,未评分,,,,本轮未提供统一切换环境。,,ref/a-demo_upgrade_early.png,report.html#page-84
+84,R13 新旧版本,切换前提前安装,iOS,未评分,,,,本轮未提供统一切换环境。,,ref/a-demo_upgrade_early.png,report.html#page-84
+85,R13 新旧版本,旧版本必须更新,Android,未评分,,,,本轮未触发旧版拦截。,,ref/a-demo_upgrade.png,report.html#page-85
+85,R13 新旧版本,旧版本必须更新,HarmonyOS,未评分,,,,本轮未触发旧版拦截。,,ref/a-demo_upgrade.png,report.html#page-85
+85,R13 新旧版本,旧版本必须更新,iOS,未评分,,,,本轮未触发旧版拦截。,,ref/a-demo_upgrade.png,report.html#page-85
+86,R13 新旧版本,更新后离线核对权限,Android,未评分,,,,本轮无统一切换后的离线安装样本。,,ref/a-demo_upgrade_updated.png,report.html#page-86
+86,R13 新旧版本,更新后离线核对权限,HarmonyOS,未评分,,,,本轮无统一切换后的离线安装样本。,,ref/a-demo_upgrade_updated.png,report.html#page-86
+86,R13 新旧版本,更新后离线核对权限,iOS,未评分,,,,本轮无统一切换后的离线安装样本。,,ref/a-demo_upgrade_updated.png,report.html#page-86
+87,R14 取消建立,预建清单与待接受邀请,Android,未评分,,,,无待建立关系，未能取得永久删除前的核对页。,,ref/a-demo_cancel.png,report.html#page-87
+87,R14 取消建立,预建清单与待接受邀请,HarmonyOS,未评分,,,,无待建立关系，未能取得永久删除前的核对页。,,ref/a-demo_cancel.png,report.html#page-87
+87,R14 取消建立,预建清单与待接受邀请,iOS,未评分,,,,无待建立关系，未能取得永久删除前的核对页。,,ref/a-demo_cancel.png,report.html#page-87
+88,R15 离线草稿,断网后尚未提交,Android,未评分,,,,已测他人持锁时的新增草稿，未取得同状态的断网截图。,,ref/a-demo_draft.png,report.html#page-88
+88,R15 离线草稿,断网后尚未提交,HarmonyOS,未评分,,,,已测他人持锁时的新增草稿，未取得同状态的断网截图。,,ref/a-demo_draft.png,report.html#page-88
+88,R15 离线草稿,断网后尚未提交,iOS,未评分,,,,已测他人持锁时的新增草稿，未取得同状态的断网截图。,,ref/a-demo_draft.png,report.html#page-88
+89,R15 新增事项失权,复制文字或放弃草稿,Android,未评分,,,,未取得原清单失权后仅保留新增内容的画面。,,ref/a-demo_draft_draftloss.png,report.html#page-89
+89,R15 新增事项失权,复制文字或放弃草稿,HarmonyOS,未评分,,,,未取得原清单失权后仅保留新增内容的画面。,,ref/a-demo_draft_draftloss.png,report.html#page-89
+89,R15 新增事项失权,复制文字或放弃草稿,iOS,未评分,,,,未取得原清单失权后仅保留新增内容的画面。,,ref/a-demo_draft_draftloss.png,report.html#page-89
+90,R15 编辑失权,关闭原文并返回首页,Android,未评分,,,,未取得确认失去访问权限后清除原文的画面。,,ref/a-demo_editor_draftloss.png,report.html#page-90
+90,R15 编辑失权,关闭原文并返回首页,HarmonyOS,未评分,,,,未取得确认失去访问权限后清除原文的画面。,,ref/a-demo_editor_draftloss.png,report.html#page-90
+90,R15 编辑失权,关闭原文并返回首页,iOS,未评分,,,,未取得确认失去访问权限后清除原文的画面。,,ref/a-demo_editor_draftloss.png,report.html#page-90
+91,登录,连接中,Android,未评分,,,,连接过程短暂，未取得稳定的同状态截图。,,ref/a-busy.png,report.html#page-91
+91,登录,连接中,HarmonyOS,未评分,,,,连接过程短暂，未取得稳定的同状态截图。,,ref/a-busy.png,report.html#page-91
+91,登录,连接中,iOS,未评分,,,,连接过程短暂，未取得稳定的同状态截图。,,ref/a-busy.png,report.html#page-91
+92,登录,连接失败后重试,Android,未评分,,,,测试服务正常连接，未采集相同错误提示。,,ref/a-failure.png,report.html#page-92
+92,登录,连接失败后重试,HarmonyOS,未评分,,,,测试服务正常连接，未采集相同错误提示。,,ref/a-failure.png,report.html#page-92
+92,登录,连接失败后重试,iOS,未评分,,,,测试服务正常连接，未采集相同错误提示。,,ref/a-failure.png,report.html#page-92
+93,登录,登录已失效,Android,未评分,,,,未触发会话失效，退出登录确认另评。,,ref/a-session.png,report.html#page-93
+93,登录,登录已失效,HarmonyOS,未评分,,,,未触发会话失效，退出登录确认另评。,,ref/a-session.png,report.html#page-93
+93,登录,登录已失效,iOS,未评分,,,,未触发会话失效，退出登录确认另评。,,ref/a-session.png,report.html#page-93
+94,编辑事项,修改后放弃确认,Android,未评分,,,,未取得已有输入时的放弃确认画面。,,ref/a-discard.png,report.html#page-94
+94,编辑事项,修改后放弃确认,HarmonyOS,未评分,,,,未取得已有输入时的放弃确认画面。,,ref/a-discard.png,report.html#page-94
+94,编辑事项,修改后放弃确认,iOS,未评分,,,,未取得已有输入时的放弃确认画面。,,ref/a-discard.png,report.html#page-94
+95,编辑事项,保存失败和草稿重试,Android,未评分,,,,未取得服务保存失败的同状态截图。,,ref/a-savefail.png,report.html#page-95
+95,编辑事项,保存失败和草稿重试,HarmonyOS,未评分,,,,未取得服务保存失败的同状态截图。,,ref/a-savefail.png,report.html#page-95
+95,编辑事项,保存失败和草稿重试,iOS,未评分,,,,未取得服务保存失败的同状态截图。,,ref/a-savefail.png,report.html#page-95
+96,编辑事项,正文冲突 · 最新版与本地草稿,Android,未评分,,,,已测编辑锁及只读，未复现失锁后两版冲突。,,ref/a-conflict.png,report.html#page-96
+96,编辑事项,正文冲突 · 最新版与本地草稿,HarmonyOS,未评分,,,,已测编辑锁及只读，未复现失锁后两版冲突。,,ref/a-conflict.png,report.html#page-96
+96,编辑事项,正文冲突 · 最新版与本地草稿,iOS,未评分,,,,已测编辑锁及只读，未复现失锁后两版冲突。,,ref/a-conflict.png,report.html#page-96
+97,归档,请求失败保留原位,Android,未评分,,,,归档和恢复样本正常，未取得归档失败截图。,,ref/a-archivefail.png,report.html#page-97
+97,归档,请求失败保留原位,HarmonyOS,未评分,,,,归档和恢复样本正常，未取得归档失败截图。,,ref/a-archivefail.png,report.html#page-97
+97,归档,请求失败保留原位,iOS,未评分,,,,归档和恢复样本正常，未取得归档失败截图。,,ref/a-archivefail.png,report.html#page-97
+98,邀请码,生成后的二维码、分享和复制,Android,未评分,,,,三端生成后均在控件树看到分享、复制入口。为保护邀请码未保留有效码画面，不按控件文案评分。,,,report.html#page-98
+98,邀请码,生成后的二维码、分享和复制,HarmonyOS,未评分,,,,三端生成后均在控件树看到分享、复制入口。为保护邀请码未保留有效码画面，不按控件文案评分。,,,report.html#page-98
+98,邀请码,生成后的二维码、分享和复制,iOS,未评分,,,,三端生成后均在控件树看到分享、复制入口。为保护邀请码未保留有效码画面，不按控件文案评分。,,,report.html#page-98
+99,扫码,识别回填、重扫与无关二维码,Android,未评分,,,,未使用真实二维码对拍，取景和手动输入回退另评。,,,report.html#page-99
+99,扫码,识别回填、重扫与无关二维码,HarmonyOS,未评分,,,,未使用真实二维码对拍，取景和手动输入回退另评。,,,report.html#page-99
+99,扫码,识别回填、重扫与无关二维码,iOS,未评分,,,,未使用真实二维码对拍，取景和手动输入回退另评。,,,report.html#page-99
+100,个人资料,更换头像与加载失败,Android,未评分,,,,实测默认头像，未采集选取图片和加载失败的可比画面。,,,report.html#page-100
+100,个人资料,更换头像与加载失败,HarmonyOS,未评分,,,,实测默认头像，未采集选取图片和加载失败的可比画面。,,,report.html#page-100
+100,个人资料,更换头像与加载失败,iOS,未评分,,,,实测默认头像，未采集选取图片和加载失败的可比画面。,,,report.html#page-100
+101,定向邀请,无效受邀人或邀请本人,Android,未评分,,,,无同状态的错误页实测和匹配主稿。,,,report.html#page-101
+101,定向邀请,无效受邀人或邀请本人,HarmonyOS,未评分,,,,无同状态的错误页实测和匹配主稿。,,,report.html#page-101
+101,定向邀请,无效受邀人或邀请本人,iOS,未评分,,,,无同状态的错误页实测和匹配主稿。,,,report.html#page-101
+102,操作记录,展开加载中和失败重试,Android,未评分,,,,已测正常折叠与展开，未捕获加载中和失败提示。,,,report.html#page-102
+102,操作记录,展开加载中和失败重试,HarmonyOS,未评分,,,,已测正常折叠与展开，未捕获加载中和失败提示。,,,report.html#page-102
+102,操作记录,展开加载中和失败重试,iOS,未评分,,,,已测正常折叠与展开，未捕获加载中和失败提示。,,,report.html#page-102
+103,账号校验,重名注册、密码错误与长度边界,Android,未评分,,,,注册及登录空表单已测，未取得校验分支的同状态画面。,,,report.html#page-103
+103,账号校验,重名注册、密码错误与长度边界,HarmonyOS,未评分,,,,注册及登录空表单已测，未取得校验分支的同状态画面。,,,report.html#page-103
+103,账号校验,重名注册、密码错误与长度边界,iOS,未评分,,,,注册及登录空表单已测，未取得校验分支的同状态画面。,,,report.html#page-103

@@ -1,0 +1,1673 @@
+{
+  "title": "相互记 · 修复复验",
+  "source": "交互主稿 v1.4 · design/todo-ui-design.html · d60d5906bc34",
+  "mode": "模拟器 · 原报告未通过项与长按菜单 · 2026-12-17",
+  "notes": [
+    "本轮每端 14 个状态。矩阵按当前 mobile-ui-visual 的满分标准标记。与原报告比较时另按原 90 分且无关键项统计，具体分数见同目录 README.md。",
+    "卡片和列表长按后松手均能弹出操作面板。已验证取消、短按、指定清单归档、取消归档和删除前确认。菜单页对比弹层本身。",
+    "Android 1.0 (1) · Medium Phone API 37，1080×2400，上下各 63 px，扫码页顶栏隐藏。HarmonyOS 1.0.0 (1000000) · Mate 90 Pro，1280×2832，上下 136 / 98 px。中文浅色，系统栏、应用中文名、动态日期、头像取色和摄像头画面不计分。",
+    "使用本地隔离数据。沿用上次样本和主稿，鸿蒙六项详情已加入第二人，按两人版本主稿比对。未做真机解码及完整业务回归。部分截图取自修复过程中的同界面调试包，最终包另验双清单定向操作与重装启动。"
+  ],
+  "pages": [
+    {
+      "title": "长按清单菜单",
+      "state": "六项个人清单 · 长按后松手",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-menu.png",
+          "design": "ref-a-menu.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "面板和操作位置",
+              "points": 5,
+              "detail": "面板铺满底边，文字居中，无操作图标，标题未显示更多操作。",
+              "designBox": [
+                14.86,
+                614.86,
+                396.57,
+                846.86
+              ],
+              "actualBox": [
+                0.0,
+                552.0,
+                410.29,
+                857.14
+              ]
+            },
+            {
+              "group": "文案",
+              "title": "删除权限提示",
+              "points": 2,
+              "detail": "删除项右侧没有仅创建者提示。",
+              "designBox": [
+                301.71,
+                746.29,
+                389.71,
+                796.57
+              ],
+              "actualBox": [
+                300.57,
+                745.14,
+                392.0,
+                795.43
+              ]
+            }
+          ],
+          "time": "15:35:19"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-menu.png",
+          "design": "ref-h-menu.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "面板和操作位置",
+              "points": 2,
+              "detail": "各操作已左对齐，浮层改为贴底显示，未显示行首图标。",
+              "designBox": [
+                14.22,
+                492.7,
+                351.49,
+                730.41
+              ],
+              "actualBox": [
+                0.0,
+                512.0,
+                364.7,
+                741.59
+              ]
+            }
+          ],
+          "time": "15:38:59"
+        }
+      ]
+    },
+    {
+      "title": "登录",
+      "state": "空表单 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-login.png",
+          "design": "ref-a-login.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "分段选中样式",
+              "points": 2,
+              "detail": "选中段使用浅金色底，主稿为白色。",
+              "designBox": [
+                16.0,
+                66.29,
+                394.29,
+                118.86
+              ],
+              "actualBox": [
+                16.0,
+                64.0,
+                395.43,
+                117.71
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "提交按钮",
+              "points": 2,
+              "detail": "空表单按钮颜色比主稿更浅。",
+              "designBox": [
+                14.86,
+                418.29,
+                396.57,
+                465.14
+              ],
+              "actualBox": [
+                16.0,
+                408.0,
+                395.43,
+                457.14
+              ]
+            }
+          ],
+          "time": "15:47:39"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-login.png",
+          "design": "ref-h-login.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "密码可见性开关",
+              "points": 2,
+              "detail": "密码框右侧增加了显示密码的眼睛按钮。",
+              "designBox": [
+                13.21,
+                241.78,
+                351.49,
+                298.67
+              ],
+              "actualBox": [
+                310.86,
+                242.79,
+                349.46,
+                283.43
+              ],
+              "matrixBox": [
+                14.86,
+                249.14,
+                396.57,
+                299.43
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "提交按钮",
+              "points": 2,
+              "detail": "禁用状态下的背景色比主稿更浅。",
+              "designBox": [
+                14.22,
+                417.52,
+                351.49,
+                464.25
+              ],
+              "actualBox": [
+                15.24,
+                393.14,
+                350.48,
+                441.9
+              ]
+            }
+          ],
+          "time": "15:47:39"
+        }
+      ]
+    },
+    {
+      "title": "注册",
+      "state": "空表单 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-register.png",
+          "design": "ref-a-register.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "分段选中样式",
+              "points": 2,
+              "detail": "选中段使用浅金色底，主稿为白色。",
+              "designBox": [
+                16.0,
+                66.29,
+                394.29,
+                118.86
+              ],
+              "actualBox": [
+                16.0,
+                64.0,
+                395.43,
+                117.71
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "提交按钮",
+              "points": 2,
+              "detail": "空表单按钮颜色比主稿更浅。",
+              "designBox": [
+                14.86,
+                418.29,
+                396.57,
+                465.14
+              ],
+              "actualBox": [
+                16.0,
+                408.0,
+                395.43,
+                457.14
+              ]
+            }
+          ],
+          "time": "15:43:15"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-register.png",
+          "design": "ref-h-register.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "密码可见性开关",
+              "points": 2,
+              "detail": "密码框右侧增加了显示密码的眼睛按钮。",
+              "designBox": [
+                13.21,
+                241.78,
+                351.49,
+                298.67
+              ],
+              "actualBox": [
+                310.86,
+                242.79,
+                349.46,
+                283.43
+              ],
+              "matrixBox": [
+                14.86,
+                249.14,
+                396.57,
+                299.43
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "提交按钮",
+              "points": 2,
+              "detail": "禁用状态下的背景色比主稿更浅。",
+              "designBox": [
+                14.22,
+                417.52,
+                351.49,
+                464.25
+              ],
+              "actualBox": [
+                15.24,
+                393.14,
+                350.48,
+                441.9
+              ]
+            }
+          ],
+          "time": "15:43:15"
+        }
+      ]
+    },
+    {
+      "title": "空清单详情",
+      "state": "创建者 · 无事项",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-blankdetail.png",
+          "design": "ref-a-blankdetail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题中点位于屏幕中线左侧。",
+              "designBox": [
+                80.0,
+                0.0,
+                395.43,
+                45.71
+              ],
+              "actualBox": [
+                96.0,
+                1.14,
+                393.14,
+                46.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "时钟图标替换为创建于，日期与标题较紧。",
+              "designBox": [
+                14.86,
+                46.86,
+                192.0,
+                72.0
+              ],
+              "actualBox": [
+                16.0,
+                45.71,
+                196.57,
+                70.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "标题尾标",
+              "points": 2,
+              "detail": "标题尾标固定在行末，未紧跟标题。",
+              "designBox": [
+                96.0,
+                80.0,
+                125.71,
+                114.29
+              ],
+              "actualBox": [
+                363.43,
+                70.86,
+                395.43,
+                105.14
+              ]
+            }
+          ],
+          "time": "15:34:26"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-blankdetail.png",
+          "design": "ref-h-blankdetail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题略靠左，顶部留白较大。",
+              "designBox": [
+                71.11,
+                0.0,
+                351.49,
+                46.73
+              ],
+              "actualBox": [
+                87.37,
+                13.21,
+                350.48,
+                61.97
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "日期前使用创建于文字，未显示时钟图标。",
+              "designBox": [
+                15.24,
+                45.71,
+                172.7,
+                72.13
+              ],
+              "actualBox": [
+                16.25,
+                60.95,
+                178.79,
+                85.33
+              ]
+            }
+          ],
+          "time": "15:34:29"
+        }
+      ]
+    },
+    {
+      "title": "六项详情",
+      "state": "六项未完成 · Android 一人，鸿蒙两人，各按成员数对稿",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-detail.png",
+          "design": "ref-a-detail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题中点位于屏幕中线左侧。",
+              "designBox": [
+                80.0,
+                0.0,
+                395.43,
+                45.71
+              ],
+              "actualBox": [
+                96.0,
+                1.14,
+                393.14,
+                46.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "时钟图标替换为创建于，日期与标题较紧。",
+              "designBox": [
+                14.86,
+                46.86,
+                192.0,
+                72.0
+              ],
+              "actualBox": [
+                16.0,
+                45.71,
+                196.57,
+                70.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "标题尾标",
+              "points": 2,
+              "detail": "标题尾标固定在行末，未紧跟标题。",
+              "designBox": [
+                96.0,
+                80.0,
+                125.71,
+                114.29
+              ],
+              "actualBox": [
+                363.43,
+                70.86,
+                395.43,
+                105.14
+              ]
+            }
+          ],
+          "time": "15:36:22"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-detail.png",
+          "design": "ref-h-shared.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题略靠左，顶部留白较大。",
+              "designBox": [
+                71.11,
+                0.0,
+                351.49,
+                46.73
+              ],
+              "actualBox": [
+                87.37,
+                13.21,
+                350.48,
+                61.97
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "日期前使用创建于文字，未显示时钟图标。",
+              "designBox": [
+                15.24,
+                45.71,
+                172.7,
+                72.13
+              ],
+              "actualBox": [
+                16.25,
+                60.95,
+                178.79,
+                85.33
+              ]
+            }
+          ],
+          "time": "15:39:10"
+        }
+      ]
+    },
+    {
+      "title": "协作只读",
+      "state": "Zhou 持锁 · 两人",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-readonly.png",
+          "design": "ref-a-readonly.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题中点位于屏幕中线左侧。",
+              "designBox": [
+                80.0,
+                0.0,
+                395.43,
+                45.71
+              ],
+              "actualBox": [
+                96.0,
+                1.14,
+                393.14,
+                46.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "时钟图标替换为创建于，日期与标题较紧。",
+              "designBox": [
+                14.86,
+                46.86,
+                192.0,
+                72.0
+              ],
+              "actualBox": [
+                16.0,
+                45.71,
+                196.57,
+                70.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "标题尾标",
+              "points": 2,
+              "detail": "标题尾标固定在行末，未紧跟标题。",
+              "designBox": [
+                96.0,
+                80.0,
+                125.71,
+                114.29
+              ],
+              "actualBox": [
+                363.43,
+                70.86,
+                395.43,
+                105.14
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "锁定标志",
+              "points": 2,
+              "detail": "横幅和行尾使用彩色锁，主稿为单色描边。",
+              "designBox": [
+                17.14,
+                154.29,
+                62.86,
+                213.71
+              ],
+              "actualBox": [
+                17.14,
+                142.86,
+                57.14,
+                197.71
+              ]
+            }
+          ],
+          "time": "15:39:31"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-readonly.png",
+          "design": "ref-h-readonly.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题略靠左，顶部留白较大。",
+              "designBox": [
+                71.11,
+                0.0,
+                351.49,
+                46.73
+              ],
+              "actualBox": [
+                87.37,
+                13.21,
+                350.48,
+                61.97
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "日期前使用创建于文字，未显示时钟图标。",
+              "designBox": [
+                15.24,
+                45.71,
+                172.7,
+                72.13
+              ],
+              "actualBox": [
+                16.25,
+                60.95,
+                178.79,
+                85.33
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "锁定标志",
+              "points": 2,
+              "detail": "使用金色实心锁，主稿为细线描边。",
+              "designBox": [
+                15.24,
+                155.43,
+                58.92,
+                213.33
+              ],
+              "actualBox": [
+                16.25,
+                155.43,
+                53.84,
+                208.25
+              ]
+            }
+          ],
+          "time": "15:39:31"
+        }
+      ]
+    },
+    {
+      "title": "归档详情",
+      "state": "创建者 · 已归档",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-archivedetail.png",
+          "design": "ref-a-archivedetail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题中点位于屏幕中线左侧。",
+              "designBox": [
+                80.0,
+                0.0,
+                395.43,
+                45.71
+              ],
+              "actualBox": [
+                96.0,
+                1.14,
+                393.14,
+                46.86
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "时钟图标替换为创建于，日期与标题较紧。",
+              "designBox": [
+                14.86,
+                106.29,
+                192.0,
+                131.43
+              ],
+              "actualBox": [
+                16.0,
+                105.14,
+                196.57,
+                130.29
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "标题尾标",
+              "points": 2,
+              "detail": "标题尾标固定在行末，未紧跟标题。",
+              "designBox": [
+                96.0,
+                139.43,
+                125.71,
+                173.71
+              ],
+              "actualBox": [
+                363.43,
+                130.29,
+                395.43,
+                164.57
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "归档标志",
+              "points": 2,
+              "detail": "已归档左侧缺少归档图标。",
+              "designBox": [
+                16.0,
+                48.0,
+                59.43,
+                104.0
+              ],
+              "actualBox": [
+                17.14,
+                48.0,
+                62.86,
+                104.0
+              ]
+            }
+          ],
+          "time": "15:40:15"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-archivedetail.png",
+          "design": "ref-h-archivedetail.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "清单导航",
+              "points": 2,
+              "detail": "保留右侧更多操作，标题略靠左，顶部留白较大。",
+              "designBox": [
+                71.11,
+                0.0,
+                351.49,
+                46.73
+              ],
+              "actualBox": [
+                87.37,
+                13.21,
+                350.48,
+                61.97
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建时间",
+              "points": 2,
+              "detail": "日期前使用创建于文字，未显示时钟图标。",
+              "designBox": [
+                15.24,
+                105.65,
+                172.7,
+                132.06
+              ],
+              "actualBox": [
+                16.25,
+                120.89,
+                178.79,
+                145.27
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "归档标志",
+              "points": 2,
+              "detail": "未显示归档图标，取消归档带浅金底。",
+              "designBox": [
+                15.24,
+                46.73,
+                55.87,
+                105.65
+              ],
+              "actualBox": [
+                16.25,
+                67.05,
+                349.46,
+                125.97
+              ]
+            }
+          ],
+          "time": "15:40:35"
+        }
+      ]
+    },
+    {
+      "title": "协作成员",
+      "state": "创建者 · 邀请输入框为空",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-members.png",
+          "design": "ref-a-members.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "成员分组",
+              "points": 2,
+              "detail": "成员标题显示为已加入和人数。",
+              "designBox": [
+                16.0,
+                50.29,
+                145.14,
+                78.86
+              ],
+              "actualBox": [
+                17.14,
+                57.14,
+                144.0,
+                85.71
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "邀请区布局",
+              "points": 5,
+              "detail": "保留选择协作人入口，链接邀请下移。空表单发送按钮淡化。",
+              "designBox": [
+                16.0,
+                241.14,
+                395.43,
+                324.57
+              ],
+              "actualBox": [
+                16.0,
+                242.29,
+                395.43,
+                392.0
+              ]
+            }
+          ],
+          "time": "15:34:28"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-members.png",
+          "design": "ref-h-members.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "成员分组",
+              "points": 2,
+              "detail": "成员标题显示为已加入和人数。",
+              "designBox": [
+                15.24,
+                48.76,
+                135.11,
+                76.19
+              ],
+              "actualBox": [
+                16.25,
+                61.97,
+                128.0,
+                96.51
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "邀请区布局",
+              "points": 5,
+              "detail": "保留选择协作人按钮，链接邀请下移。空表单发送按钮淡化。",
+              "designBox": [
+                15.24,
+                240.76,
+                350.48,
+                320.0
+              ],
+              "actualBox": [
+                15.24,
+                247.87,
+                350.48,
+                375.87
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "生成邀请码",
+              "points": 2,
+              "detail": "生成邀请码为左侧金色按钮，主稿为居中文字。",
+              "designBox": [
+                105.65,
+                371.81,
+                257.02,
+                410.41
+              ],
+              "actualBox": [
+                15.24,
+                418.54,
+                119.87,
+                468.32
+              ],
+              "matrixBox": [
+                123.43,
+                372.57,
+                285.71,
+                424.0
+              ]
+            }
+          ],
+          "time": "15:34:31"
+        }
+      ]
+    },
+    {
+      "title": "双人成员列表",
+      "state": "创建者 · 邀请输入框为空",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-partner.png",
+          "design": "ref-a-partner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "成员分组",
+              "points": 2,
+              "detail": "成员标题显示为已加入和人数。",
+              "designBox": [
+                16.0,
+                50.29,
+                145.14,
+                78.86
+              ],
+              "actualBox": [
+                17.14,
+                57.14,
+                144.0,
+                85.71
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "邀请区布局",
+              "points": 5,
+              "detail": "保留选择协作人入口，链接邀请下移。空表单发送按钮淡化。",
+              "designBox": [
+                16.0,
+                292.57,
+                395.43,
+                376.0
+              ],
+              "actualBox": [
+                16.0,
+                293.71,
+                395.43,
+                443.43
+              ]
+            }
+          ],
+          "time": "15:39:09"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-partner.png",
+          "design": "ref-h-partner.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "成员分组",
+              "points": 2,
+              "detail": "成员标题显示为已加入和人数。",
+              "designBox": [
+                15.24,
+                48.76,
+                135.11,
+                76.19
+              ],
+              "actualBox": [
+                16.25,
+                61.97,
+                128.0,
+                96.51
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "邀请区布局",
+              "points": 5,
+              "detail": "保留选择协作人按钮，链接邀请下移。空表单发送按钮淡化。",
+              "designBox": [
+                15.24,
+                293.59,
+                350.48,
+                372.83
+              ],
+              "actualBox": [
+                15.24,
+                300.7,
+                350.48,
+                428.7
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "生成邀请码",
+              "points": 2,
+              "detail": "生成邀请码为左侧金色按钮，主稿为居中文字。",
+              "designBox": [
+                105.65,
+                424.63,
+                257.02,
+                463.24
+              ],
+              "actualBox": [
+                15.24,
+                471.37,
+                119.87,
+                521.14
+              ],
+              "matrixBox": [
+                123.43,
+                424.0,
+                285.71,
+                475.43
+              ]
+            }
+          ],
+          "time": "15:39:12"
+        }
+      ]
+    },
+    {
+      "title": "成员资料",
+      "state": "查看 Zhou · 未设置性别",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-memberprofile.png",
+          "design": "ref-a-memberprofile.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "资料层级",
+              "points": 2,
+              "detail": "头像尺寸偏大，首字母相对头像较小。",
+              "designBox": [
+                118.86,
+                61.71,
+                284.57,
+                153.14
+              ],
+              "actualBox": [
+                156.57,
+                70.86,
+                256.0,
+                169.14
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "刷新资料",
+              "points": 2,
+              "detail": "保留刷新资料操作。",
+              "designBox": [
+                14.86,
+                234.29,
+                137.14,
+                284.57
+              ],
+              "actualBox": [
+                16.0,
+                254.86,
+                138.29,
+                314.29
+              ]
+            }
+          ],
+          "time": "15:39:22"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-memberprofile.png",
+          "design": "ref-h-memberprofile.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "资料层级",
+              "points": 5,
+              "detail": "昵称作为标题，头像和资料靠左排列，缺少昵称标签。",
+              "designBox": [
+                14.22,
+                51.81,
+                249.9,
+                204.19
+              ],
+              "actualBox": [
+                14.22,
+                72.13,
+                187.94,
+                224.51
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "刷新资料",
+              "points": 2,
+              "detail": "保留刷新资料操作。",
+              "designBox": [
+                15.24,
+                225.52,
+                121.9,
+                276.32
+              ],
+              "actualBox": [
+                15.24,
+                224.51,
+                121.9,
+                276.32
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "导航栏",
+              "points": 2,
+              "detail": "标题靠左，返回带底色。",
+              "designBox": [
+                14.22,
+                1.02,
+                227.56,
+                45.71
+              ],
+              "actualBox": [
+                15.24,
+                15.24,
+                175.75,
+                61.97
+              ],
+              "matrixBox": [
+                14.86,
+                1.14,
+                253.71,
+                49.14
+              ]
+            }
+          ],
+          "time": "15:39:23"
+        }
+      ]
+    },
+    {
+      "title": "只读事项正文",
+      "state": "Zhou 持锁 · 两行正文",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-read.png",
+          "design": "ref-a-read.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "只读说明",
+              "points": 2,
+              "detail": "次行说明与清单页共用，主稿为当前只读，锁释放后可编辑。",
+              "designBox": [
+                13.71,
+                49.14,
+                395.43,
+                109.71
+              ],
+              "actualBox": [
+                16.0,
+                48.0,
+                395.43,
+                108.57
+              ]
+            }
+          ],
+          "time": "15:39:39"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-read.png",
+          "design": "ref-h-read.png",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "只读说明",
+              "points": 2,
+              "detail": "与清单页共用修改事项提示，主稿提示锁释放后可编辑。",
+              "designBox": [
+                15.24,
+                46.73,
+                351.49,
+                106.67
+              ],
+              "actualBox": [
+                16.25,
+                72.13,
+                350.48,
+                125.97
+              ]
+            },
+            {
+              "group": "布局",
+              "title": "事项详情标题",
+              "points": 2,
+              "detail": "标题紧邻左侧返回，主稿居中。",
+              "designBox": [
+                76.19,
+                0.0,
+                278.35,
+                46.73
+              ],
+              "actualBox": [
+                15.24,
+                13.21,
+                161.52,
+                60.95
+              ],
+              "matrixBox": [
+                100.57,
+                0.0,
+                308.57,
+                45.71
+              ]
+            }
+          ],
+          "time": "15:39:40"
+        }
+      ]
+    },
+    {
+      "title": "待接收邀请横幅",
+      "state": "归档筛选 · 一封邀请",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-invite.png",
+          "design": "ref-a-invite.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "横幅与角标",
+              "points": 2,
+              "detail": "文字居中，数量角标为红色。",
+              "designBox": [
+                14.86,
+                3.43,
+                394.29,
+                97.14
+              ],
+              "actualBox": [
+                16.0,
+                3.43,
+                394.29,
+                97.14
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建者行",
+              "points": 2,
+              "detail": "头像出现在由字之前，我和在的间距较紧。",
+              "designBox": [
+                21.71,
+                203.43,
+                196.57,
+                238.86
+              ],
+              "actualBox": [
+                21.71,
+                203.43,
+                196.57,
+                238.86
+              ]
+            }
+          ],
+          "time": "15:40:33"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-invite.png",
+          "design": "ref-h-invite.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "横幅与角标",
+              "points": 2,
+              "detail": "关闭符号偏小，顶部账户图标多出浅金色圆底。",
+              "designBox": [
+                14.22,
+                2.03,
+                351.49,
+                96.51
+              ],
+              "actualBox": [
+                14.22,
+                13.21,
+                351.49,
+                121.9
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "创建者行",
+              "points": 2,
+              "detail": "日期挤入创建者所在行，卡片比主稿短。",
+              "designBox": [
+                23.37,
+                194.03,
+                174.73,
+                242.79
+              ],
+              "actualBox": [
+                23.37,
+                215.37,
+                176.76,
+                250.92
+              ]
+            }
+          ],
+          "time": "15:40:46"
+        }
+      ]
+    },
+    {
+      "title": "加入协作",
+      "state": "空邀请码 · 键盘收起",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "actual": "a-join.png",
+          "design": "ref-a-join.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "扫码按钮",
+              "points": 2,
+              "detail": "未显示相机图标。",
+              "designBox": [
+                14.86,
+                158.86,
+                396.57,
+                208.0
+              ],
+              "actualBox": [
+                16.0,
+                163.43,
+                395.43,
+                211.43
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "失效说明",
+              "points": 2,
+              "detail": "缺少信息图标，说明使用中文应用名。",
+              "designBox": [
+                14.86,
+                253.71,
+                396.57,
+                320.0
+              ],
+              "actualBox": [
+                14.86,
+                264.0,
+                396.57,
+                324.57
+              ]
+            }
+          ],
+          "time": "15:34:32"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-join.png",
+          "design": "ref-h-join.png",
+          "issues": [
+            {
+              "group": "样式",
+              "title": "扫码按钮",
+              "points": 2,
+              "detail": "未显示相机图标，边框呈直角。",
+              "designBox": [
+                14.22,
+                160.51,
+                351.49,
+                203.17
+              ],
+              "actualBox": [
+                16.25,
+                170.67,
+                349.46,
+                217.4
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "失效说明",
+              "points": 2,
+              "detail": "缺少信息图标，说明使用浅金色背景。",
+              "designBox": [
+                14.22,
+                253.97,
+                351.49,
+                331.17
+              ],
+              "actualBox": [
+                15.24,
+                269.21,
+                351.49,
+                326.1
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "顶部操作",
+              "points": 2,
+              "detail": "取消与确认加入使用浅金底色。",
+              "designBox": [
+                14.22,
+                1.02,
+                351.49,
+                46.73
+              ],
+              "actualBox": [
+                15.24,
+                14.22,
+                350.48,
+                61.97
+              ],
+              "matrixBox": [
+                16.0,
+                1.14,
+                395.43,
+                48.0
+              ]
+            }
+          ],
+          "time": "15:32:41"
+        }
+      ]
+    },
+    {
+      "title": "扫码取景",
+      "state": "已授权 · 模拟器取景 · 只核对布局和入口",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2337,
+          "density": 2.625,
+          "top": 0,
+          "bottom": 63,
+          "actual": "a-scan.png",
+          "design": "ref-a-scan.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "取景窗口",
+              "points": 5,
+              "detail": "矩形预览占屏较宽，未显示主稿的两个角标。",
+              "designBox": [
+                107.43,
+                283.43,
+                304.0,
+                485.71
+              ],
+              "actualBox": [
+                19.43,
+                226.29,
+                392.0,
+                563.43
+              ]
+            },
+            {
+              "group": "样式",
+              "title": "手动输入按钮",
+              "points": 2,
+              "detail": "按钮偏灰，圆角较小。",
+              "designBox": [
+                20.57,
+                534.86,
+                390.86,
+                584.0
+              ],
+              "actualBox": [
+                20.57,
+                609.14,
+                390.86,
+                660.57
+              ]
+            }
+          ],
+          "time": "15:34:55"
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "actual": "h-scan.png",
+          "design": "ref-h-scan.png",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "取景窗口",
+              "points": 2,
+              "detail": "取景框较大，使用连续金色边框，未显示两个角标。",
+              "designBox": [
+                84.32,
+                211.3,
+                281.4,
+                415.49
+              ],
+              "actualBox": [
+                57.9,
+                189.97,
+                307.81,
+                438.86
+              ]
+            }
+          ],
+          "time": "15:44:08"
+        }
+      ]
+    }
+  ]
+}

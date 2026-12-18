@@ -1,0 +1,155 @@
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath D:/Android/Sdk\system-images\android-37.0\google_apis_playstore\x86_64\
+INFO         | Guest usage of host flag 'VulkanVirtualQueue' will be ignored.
+INFO         | Feature 'Vulkan' (21) is overridden to 'disabled'
+INFO         | Increasing RAM size to 4096MB
+INFO         | IPv4 server found: 198.18.0.2
+INFO         | Ignore IPv6 address: 5059:bdde:8402:0:7048:bdde:8402:0
+INFO         | Ignore IPv6 address: 5059:bdde:8402:0:7048:bdde:8402:0
+INFO         | Ignore IPv6 address: 5059:bdde:8402:0:7048:bdde:8402:0
+INFO         | Ignore IPv6 address: 385f:bdde:8402:0:7048:bdde:8402:0
+INFO         | Ignore IPv6 address: 385f:bdde:8402:0:7048:bdde:8402:0
+INFO         | Ignore IPv6 address: 385f:bdde:8402:0:7048:bdde:8402:0
+INFO         | Guest GLES Driver: Auto (ext controls)
+INFO         | emuglConfig_get_vulkan_hardware_gpu_support_info: Found physical GPU 'NVIDIA GeForce RTX 3060 Ti', type: VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, apiVersion: 1.3.280, driverVersion: 560.94
+
+INFO         | emuglConfig_init: vulkan_mode_selected:host gles_mode_selected:host
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `Medium_Phone_API_37.0` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `Medium_Phone_API_37.0` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU requirements to run avd: `Medium_Phone_API_37.0` are passed
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `Medium_Phone_API_37.0` are met
+WARNING      | Emulator does not support more than 6 cores. Number of cores set to 6
+INFO         | Critical: Failed to load opengl32sw (找不到指定的模块。) (:0, )
+INFO         | Warning: Software OpenGL failed. Falling back to system OpenGL. (:0, )
+INFO         | Storing crashdata in: C:\Users\ADMINI~1\AppData\Local\Temp\\AndroidEmulator\emu-crash-37.3.10.db, detection is enabled for process: 23492
+INFO         | Showing crashdialog to get consent.
+  module_list[0].crashpad_annotations["ERRLOG"] (type = 1) = bad color buffer handle 295
+bad color buffer handle 319
+bad color buffer handle 480
+bad color buffer handle 516
+bad color buffer handle 690
+bad color buffer handle 706
+
+  module_list[0].crashpad_annotations["ro.build.fingerprint"] (type = 1) = google/generic_system_google/generic:17/CE2A.260420.051.A2/16418371:user/dev-keys
+  module_list[0].crashpad_annotations["free_ram"] (type = 1) = 22017
+  module_list[0].crashpad_annotations["cpu_cores"] (type = 1) = 16
+  module_list[0].crashpad_annotations["PlayStore.enabled"] (type = 1) = true
+  module_list[0].crashpad_annotations["hw.lcd.width"] (type = 1) = 1080
+  module_list[0].crashpad_annotations["hw.ramSize"] (type = 1) = 2048
+  module_list[0].crashpad_annotations["hw.lcd.height"] (type = 1) = 2400
+  module_list[0].crashpad_annotations["hw.gpu.mode"] (type = 1) = auto
+  module_list[0].crashpad_annotations["hw.sensor.hinge"] (type = 1) = ?
+  module_list[0].crashpad_annotations["disk.dataPartition.size"] (type = 1) = 10G
+  module_list[0].crashpad_annotations["avd_space"] (type = 1) = 0
+  module_list[0].crashpad_annotations["hw.cpu.ncore"] (type = 1) = 8
+  module_list[0].crashpad_annotations["hw.gpu.enabled"] (type = 1) = yes
+  module_list[0].crashpad_annotations["grpc"] (type = 1) = cn:T,adv,
+  module_list[0].crashpad_annotations["AVD_FLAVOR"] (type = 1) = AVD_PHONE
+  module_list[0].crashpad_annotations["gfxstream_features"] (type = 1) = GlPipeChecksum, Vulkan, HasSharedSlotsHostMemoryAllocator, VulkanShaderFloat16Int8, GlAsyncSwap, GlDma, GlDirectMem, GlesDynamicVersion, RefCountPipe, HostComposition, VulkanNullOptionalStrings, YuvCache, VulkanIgnoredHandles, VulkanQueueSubmitWithCommands, HwcMultiConfigs, VulkanVirtualQueue, VulkanUseDedicatedAhbMemoryType, 
+  module_list[0].crashpad_annotations["internal-msg"] (type = 1) = gpu found. vendor id 10de device id 0x2489
+emuglConfig_init: gpu_mode_requested: auto, no_window: 0
+emuglConfig_init: GPU emulation enabled using Vulkan:'host' GLES:'host' modes
+Deciding if GLDirectMem/Vulkan should be enabled. Selected GLES renderer: Host Selected Vulkan renderer: Host API level: 37 
+Enabling Vulkan
+Enabling GLDirectMem
+Selecting Vulkan device: NVIDIA GeForce RTX 3060 Ti, Version: 1.3.280
+VkEmulation deviceInfo: 
+hasGraphicsQueueFamily = 1
+hasComputeQueueFamily = 1
+externalMemoryMode = OpaqueWin32
+supportsExternalMemoryImport = 1
+supportsExternalMemoryExport = 1
+supportsDriverProperties = 1
+supportsExternalMemoryHostProps = 1
+hasSamplerYcbcrConversionExtension = 1
+supportsSamplerYcbcrConversion = 1
+glInteropSupported = 0
+hasNvidiaDeviceDiagnosticCheckpointsExtension = 1
+supportsNvidiaDeviceDiagnosticCheckpoints = 1
+supportsPrivateData = 1
+
+Vulkan emulation initialized
+
+  module_list[0].crashpad_annotations["command_line"] (type = 1) = -avd Medium_Phone_API_37.0 -no-snapshot-save -no-audio -no-boot-anim 
+INFO         | No consent for crashreport 155a44de-489e-4b34-92d2-f76715fc289f, deleting.
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | GPU #1
+  Make: 10de
+  Model: NVIDIA GeForce RTX 3060 Ti
+  Device ID: 2489
+
+INFO         | Vulkan 1.4 is not supported for the guest and won't be enabled
+INFO         | Graphics Adapter Vendor Google (NVIDIA Corporation)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2)
+INFO         | Graphics API Version OpenGL ES 3.0 (4.5.0 NVIDIA 560.94)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_OVR_multiview2 GL_EXT_multiview_texture_multisample GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 GL_EXT_texture_buffer 
+INFO         | Graphics Device Extensions N/A
+INFO         | Sending adb public key [QAAAAF/Fs3JhKXpQd8/vcVtt0y1Y8gs57bKPI6BuzHcWzuRPlKmiN/7fdV9w5TwNsD6I3znekAH7hnQZ/xEdxZuHBaer0nzeKgqo14Lkr0fCTzwfzKwn+eqaELM/xP8Jvb8eO1p283/J5LmrQ7pvIgpGG7dJ0+ijbDFbFIVyjqYhgR9nU5z83WicUQ+DbBdxnYY/a4AnPiizR6bWl3ER1NU5DP0eG3XS1zCZbJCkaChtgZwS3J/XBkEEsqBdyWY73NIxbVRuqGb2cayHy+RwMtQCcLhea9vtDV74imPYp1SOlcB35BwqTXF+yWScU8FIxdj+Bd8zgEQPO+YYv8co24jnIpwvcvesq2w9ga31HYjDfkqZ9ebz1DJXJk1bknaz3odLfVhayZIGelae5DSOnm70Ra/Xs0noQE9JNAPusv3jjLQ8tWvi7IDVhCdawWE6xDCV0soEhi2lg6S86uZE8vlrFwXTWh8Zul1xVlm1g/1BDQj6tIonl8wAUwQGWpad3HjdtuL827VqnoNmev64HJAdK4oETgF2qYkHhlZE2wwJpf1Jbn7qbOtx+bEXKyf6iWVq2xUcxD9SjwpJhNPwp4Y/0vzhUdrHQK+Yaew2HMZ2Oq1ssVRSWzqJoAWJ8ePvLxrfgeb14uRA3sZeGC9ECLOFZAGJwXMBGwXVixlWDtVFfAv3V7N8YAEAAQA= @unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196609
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAF/Fs3JhKXpQd8/vcVtt0y1Y8gs57bKPI6BuzHcWzuRPlKmiN/7fdV9w5TwNsD6I3znekAH7hnQZ/xEdxZuHBaer0nzeKgqo14Lkr0fCTzwfzKwn+eqaELM/xP8Jvb8eO1p283/J5LmrQ7pvIgpGG7dJ0+ijbDFbFIVyjqYhgR9nU5z83WicUQ+DbBdxnYY/a4AnPiizR6bWl3ER1NU5DP0eG3XS1zCZbJCkaChtgZwS3J/XBkEEsqBdyWY73NIxbVRuqGb2cayHy+RwMtQCcLhea9vtDV74imPYp1SOlcB35BwqTXF+yWScU8FIxdj+Bd8zgEQPO+YYv8co24jnIpwvcvesq2w9ga31HYjDfkqZ9ebz1DJXJk1bknaz3odLfVhayZIGelae5DSOnm70Ra/Xs0noQE9JNAPusv3jjLQ8tWvi7IDVhCdawWE6xDCV0soEhi2lg6S86uZE8vlrFwXTWh8Zul1xVlm1g/1BDQj6tIonl8wAUwQGWpad3HjdtuL827VqnoNmev64HJAdK4oETgF2qYkHhlZE2wwJpf1Jbn7qbOtx+bEXKyf6iWVq2xUcxD9SjwpJhNPwp4Y/0vzhUdrHQK+Yaew2HMZ2Oq1ssVRSWzqJoAWJ8ePvLxrfgeb14uRA3sZeGC9ECLOFZAGJwXMBGwXVixlWDtVFfAv3V7N8YAEAAQA= @unknown
+INFO         |   androidboot.qemu.avd_name=Medium_Phone_API_37.0
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4210688
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=cecab551759182545a2e397e70677665d4e151538e0acc7e756806a821b5e2d8
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6784
+INFO         |   androidboot.veritymode=enforcing
+WHPX on Windows 10.0.19045 detected.
+Windows Hypervisor Platform accelerator is operational
+INFO         | Monitoring duration of emulator setup.
+INFO         | Activated packet streamer for uwb emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `Medium_Phone_API_37.0` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `Medium_Phone_API_37.0` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU requirements to run avd: `Medium_Phone_API_37.0` are passed
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `Medium_Phone_API_37.0` are met
+WARNING      | getEnvironmentConfig: No environment config is provided
+INFO         | getEnvironmentConfig: Using default virtual scene mode for the environment.
+INFO         | getEnvironmentConfig: Using default configuration for mode mesh3d for the environment.
+INFO         | Initializing a scene with mode: mesh3d, argument: Toren1BD.obj
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Warning: QMetaObject::connectSlotsByName: No matching signal for on_rgbcSensorValueWidget_valueChanged() (:0, )
+INFO         | Warning: QMetaObject::connectSlotsByName: No matching signal for on_posture_valueChanged(int) (:0, )
+INFO         | TouchpadHolder: registering via hw_xr_led agent for instance=00000285F50A4430
+INFO         | AVD supportsNativeGLES=1, supportsGuestAngle=1
+INFO         | Guest Angle is still unstable for API > 35.
+INFO         | Created extended window in 326.322ms
+WARNING      | adb command 'D:/Android/Sdk\platform-tools\adb.exe -s emulator-5554 shell getprop sys.boot_completed ' failed: 'adb.exe: device offline'
+WARNING      | adb command 'D:\Android\Sdk\platform-tools\adb.exe -s emulator-5554 shell getprop sys.boot_completed ' failed: 'adb.exe: device offline'
+INFO         | Critical: UpdateLayeredWindowIndirect failed for ptDst=(1896, -542), size=(600x42), dirty=(600x42 0, 0) (连到系统上的设备没有发挥作用。) (:0, )
+INFO         | Boot completed in 36483 ms

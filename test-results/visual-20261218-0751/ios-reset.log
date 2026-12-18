@@ -1,0 +1,13 @@
+** TEST BUILD SUCCEEDED **
+** TEST EXECUTE SUCCEEDED **
+Fri Dec 18 08:16:09 CST 2026
+    CFBundleIdentifier = "com.togetherkeep.ios";
+    CFBundleVersion = 1;
+Uninstalled
+Installed
+    CFBundleIdentifier = "com.togetherkeep.ios";
+    CFBundleVersion = 1;
+com.togetherkeep.ios: 17671
+cc3469f2254f9714b7f09ed2a20a4bd236c8b8c41ff076576e04e189f21bfdd5  ios-app.zip
+e710f72d89faf68c1418a1a95d3acc14f0ceea0786ae83a64e95d4b66c8b7640  /Users/wangjia/.togetherkeep-win/visual-20261218-0751/dd/Build/Products/Debug-iphonesimulator/TogetherKeepiOS.app/TogetherKeepiOS
+ed2c4b8b14ea8e2fd6e01f2c6f542dc8ac48f9c1a3c5788349ce7dffa3081d66  service/server.py

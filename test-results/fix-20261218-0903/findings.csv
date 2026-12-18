@@ -1,0 +1,62 @@
+﻿序号,画面,状态,平台,图中编号,分类,差异,扣分,说明,原始截图,参考稿,对照页
+4,账户菜单,无清单,iOS,1,布局,面板行间留白,2,主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。,shots/i-account.png,ref/i-account.png,report.html#page-4
+5,个人资料,默认头像 · 性别未填写,iOS,1,样式,资料页顶部按钮底色,2,主稿取消和保存为透明底文字，实测有系统圆角背景。,shots/i-profile.png,ref/i-profile.png,report.html#page-5
+6,退出登录,确认框,iOS,1,布局,面板行间留白,2,主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。,shots/i-logout.png,ref/i-logout.png,report.html#page-6
+7,更多菜单,无邀请,iOS,1,布局,面板行间留白,2,主稿内容紧凑，操作行有分隔。实测取消区上方留白较大。,shots/i-more.png,ref/i-more.png,report.html#page-7
+9,加入协作,手输空表单,Android,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/a-join.png,ref/a-join.png,report.html#page-9
+9,加入协作,手输空表单,HarmonyOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/h-join.png,ref/h-join.png,report.html#page-9
+9,加入协作,手输空表单,iOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/i-join.png,ref/i-join.png,report.html#page-9
+11,扫码回退,相机不可用,HarmonyOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/h-camera.png,ref/h-camera.png,report.html#page-11
+11,扫码回退,相机不可用,iOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/i-camera.png,ref/i-camera.png,report.html#page-11
+12,加入协作,邀请码无效,Android,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/a-invalid.png,ref/a-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,HarmonyOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/h-invalid.png,ref/h-invalid.png,report.html#page-12
+12,加入协作,邀请码无效,iOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/i-invalid.png,ref/i-invalid.png,report.html#page-12
+15,最近协作人,无历史协作人,Android,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/a-recent.png,ref/a-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,HarmonyOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/h-recent.png,ref/h-recent.png,report.html#page-15
+15,最近协作人,无历史协作人,iOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/i-recent.png,ref/i-recent.png,report.html#page-15
+17,清单详情,个人清单 · 暂无事项,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-blankdetail.png,ref/i-blankdetail.png,report.html#page-17
+23,左滑清单,单列 · 展开删除,iOS,1,样式,侧滑删除配色,2,标题已经可读，删除区域仍为深红色圆角块，主稿为浅色底深红字。,shots/i-swipe.png,ref/i-swipe.png,report.html#page-23
+25,事项详情列表,个人 · 六项,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-detail.png,ref/i-detail.png,report.html#page-25
+28,左滑事项,首项有备注,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+28,左滑事项,首项有备注,iOS,2,样式,侧滑删除配色,2,实测为深红色圆角块，主稿为浅色底深红字。,shots/i-itemswipe.png,ref/i-itemswipe.png,report.html#page-28
+30,清单成员,仅创建者 · 首次共享前,Android,1,内容,首次共享规则未呈现,5,首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,Android,3,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/a-members.png,ref/a-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,1,内容,首次共享规则未呈现,5,首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,HarmonyOS,3,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/h-members.png,ref/h-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,1,内容,首次共享规则未呈现,5,首次共享前主稿说明发邀请或生成码后永久归类，实测为范围提示。当前服务仍按实际参与人归类。,shots/i-members.png,ref/i-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,2,布局,定向邀请附加入口,2,用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。,shots/i-members.png,ref/i-members.png,report.html#page-30
+30,清单成员,仅创建者 · 首次共享前,iOS,3,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/i-members.png,ref/i-members.png,report.html#page-30
+33,事项详情列表,双人共享 · 六项,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-shared.png,ref/i-shared.png,report.html#page-33
+34,清单成员,创建者和 Zhou,Android,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/a-partner.png,ref/a-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,HarmonyOS,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/h-partner.png,ref/h-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,1,布局,定向邀请附加入口,2,用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+34,清单成员,创建者和 Zhou,iOS,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/i-partner.png,ref/i-partner.png,report.html#page-34
+36,最近协作人,一名候选 · 零人已选,Android,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/a-picker.png,ref/a-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,HarmonyOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/h-picker.png,ref/h-picker.png,report.html#page-36
+36,最近协作人,一名候选 · 零人已选,iOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/i-picker.png,ref/i-picker.png,report.html#page-36
+37,最近协作人,一名候选 · 一人已选,Android,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/a-selected.png,ref/a-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,HarmonyOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/h-selected.png,ref/h-selected.png,report.html#page-37
+37,最近协作人,一名候选 · 一人已选,iOS,1,内容,首次共享说明,5,主稿说明首次发出邀请或生成码后永久归类。现行单张协作服务尚未实现该规则，实测仅承诺接受后可见。,shots/i-selected.png,ref/i-selected.png,report.html#page-37
+38,他人编辑中,双人共享 · 只读,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-readonly.png,ref/i-readonly.png,report.html#page-38
+43,归档详情,无锁 · 0/6,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-archivedetail.png,ref/i-archivedetail.png,report.html#page-43
+45,详情操作记录,折叠两条记录,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-history.png,ref/i-history.png,report.html#page-45
+46,详情操作记录,展开两条记录,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-expanded.png,ref/i-expanded.png,report.html#page-46
+50,长标题详情,长标题及长事项,Android,2,布局,长事项换行,2,主稿在可用宽度内单行展示，实测完整显示为两行。,shots/a-longdetail.png,ref/a-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+50,长标题详情,长标题及长事项,iOS,2,布局,长事项换行,2,主稿在可用宽度内单行展示，实测完整显示为两行。,shots/i-longdetail.png,ref/i-longdetail.png,report.html#page-50
+51,完成项后置,第一项完成 · 1/6,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-checked.png,ref/i-checked.png,report.html#page-51
+52,清单成员,一份待接受 · 一份已拒绝,Android,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/a-pending.png,ref/a-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,HarmonyOS,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/h-pending.png,ref/h-pending.png,report.html#page-52
+52,清单成员,一份待接受 · 一份已拒绝,iOS,1,布局,定向邀请附加入口,2,用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。,shots/i-pending.png,ref/i-pending.png,report.html#page-52
+54,深色 · 详情,完成项后置 · 1/6,iOS,1,样式,返回按钮缺少面板文字,2,标题已居中。主稿左上角为箭头和「面板」，实测为圆形箭头。,shots/i-darkchecked.png,ref/i-darkchecked.png,report.html#page-54
+56,深色 · 清单成员,创建者和 Zhou,Android,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/a-darkpartner.png,ref/a-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,HarmonyOS,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/h-darkpartner.png,ref/h-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,1,布局,定向邀请附加入口,2,用户名和发送操作已分开，实测定向邀请旁保留最近协作人图标。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+56,深色 · 清单成员,创建者和 Zhou,iOS,2,文案,链接邀请核对说明,2,主稿引导查看范围后再选择「仅加入这张清单」，当前版引导直接确认加入。,shots/i-darkpartner.png,ref/i-darkpartner.png,report.html#page-56
+57,深色 · 个人资料,默认头像,iOS,1,样式,资料页顶部按钮底色,2,主稿取消和保存为透明底文字，实测有系统圆角背景。,shots/i-darkprofile.png,ref/i-darkprofile.png,report.html#page-57
+58,深色 · 加入协作,手输空表单,Android,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/a-darkjoin.png,ref/a-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,HarmonyOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/h-darkjoin.png,ref/h-darkjoin.png,report.html#page-58
+58,深色 · 加入协作,手输空表单,iOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/i-darkjoin.png,ref/i-darkjoin.png,report.html#page-58
+60,深色 · 扫码回退,相机不可用,HarmonyOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/h-darkcamera.png,ref/h-darkcamera.png,report.html#page-60
+60,深色 · 扫码回退,相机不可用,iOS,1,文案,邀请码核对步骤,5,主稿右上角为「查看邀请」，说明区引导先看范围。实测显示「确认加入」，现有邀请码接口会直接加入清单。,shots/i-darkcamera.png,ref/i-darkcamera.png,report.html#page-60
+91,登录,连接中,iOS,1,样式,连接中按钮底色,2,主稿提交期间为淡色按钮，实测文字已切换为正在连接，按钮仍为深色。,shots/i-busy.png,ref/i-busy.png,report.html#page-91

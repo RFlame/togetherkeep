@@ -1,0 +1,3805 @@
+{
+  "title": "相互记 · 修复后三端功能实现矩阵",
+  "snapshot": "2026-12-16 23:28 北京时间　/　dev @ 1d72725 + 工作区变更　/　全量复扫",
+  "scope": "28 个生产源文件 · 26 个验收用例 · 126 项客户端行为和 18 项共享服务规则。静态结论，三端 UI 均未运行。R12 为本轮新增。",
+  "files": {
+    "ax": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/app/MainActivity.kt",
+    "ar": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/data/AndroidTodoRepository.kt",
+    "ad": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/domain/TodoRepository.kt",
+    "aq": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/InviteQr.kt",
+    "ap": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/ProfileScreen.kt",
+    "ac": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoCollaboration.kt",
+    "av": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoListScreen.kt",
+    "am": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoListViewModel.kt",
+    "ix": "TogetherKeepiOS/Sources/App/TogetherApp.swift",
+    "ir": "TogetherKeepiOS/Sources/Features/Todos/Data/LocalTodoRepository.swift",
+    "id": "TogetherKeepiOS/Sources/Features/Todos/Domain/TodoRepository.swift",
+    "ic": "TogetherKeepiOS/Sources/Features/Todos/Presentation/CollaborationViews.swift",
+    "iq": "TogetherKeepiOS/Sources/Features/Todos/Presentation/InviteQRCode.swift",
+    "iz": "TogetherKeepiOS/Sources/Features/Todos/Presentation/InviteScanner.swift",
+    "ip": "TogetherKeepiOS/Sources/Features/Todos/Presentation/ProfileScreen.swift",
+    "io": "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoDisplayOrder.swift",
+    "im": "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListModel.swift",
+    "iv": "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListScreen.swift",
+    "hx": "TogetherKeepHarmony/entry/src/main/ets/entryability/EntryAbility.ets",
+    "hk": "TogetherKeepHarmony/entry/src/main/ets/features/todos/data/AvatarCache.ets",
+    "hr": "TogetherKeepHarmony/entry/src/main/ets/features/todos/data/LocalTodoRepository.ets",
+    "hq": "TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/InviteQRCode.ets",
+    "hd": "TogetherKeepHarmony/entry/src/main/ets/features/todos/domain/TodoRepository.ets",
+    "hp": "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/AvatarImage.ets",
+    "hc": "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/CollaborationLine.ets",
+    "hm": "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/TodoListModel.ets",
+    "hv": "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/TodoListScreen.ets",
+    "hi": "TogetherKeepHarmony/entry/src/main/ets/pages/Index.ets",
+    "p": "docs/PRD.md",
+    "d": "docs/DESIGN.md",
+    "s": "service/server.py",
+    "ct": "contracts/check-records-v1.md",
+    "ci": "contracts/collab-invite-archive-v1.md",
+    "af": "TogetherKeepAndroid/app/src/main/AndroidManifest.xml",
+    "hf": "TogetherKeepHarmony/entry/src/main/module.json5",
+    "hg": "TogetherKeepHarmony/AppScope/app.json5",
+    "ig": "TogetherKeepiOS/TogetherKeepiOS.xcodeproj/project.pbxproj",
+    "iplist": "TogetherKeepiOS/Info.plist",
+    "adr": "docs/adr/0002-immediate-completed-order.md",
+    "adr4": "docs/adr/0004-item-operation-records.md",
+    "hc1": "TogetherKeepHarmony/entry/src/main/resources/base/element/color.json",
+    "hc2": "TogetherKeepHarmony/entry/src/main/resources/dark/element/color.json",
+    "az": "TogetherKeepAndroid/app/src/main/res/values-zh-rCN/strings.xml",
+    "ae": "TogetherKeepAndroid/app/src/main/res/values/strings.xml",
+    "al": "TogetherKeepAndroid/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "ilang": "TogetherKeepiOS/Sources/zh-Hans.lproj/InfoPlist.strings",
+    "ien": "TogetherKeepiOS/Sources/en.lproj/InfoPlist.strings",
+    "iicon": "TogetherKeepiOS/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json",
+    "hz": "TogetherKeepHarmony/AppScope/resources/zh_CN/element/string.json",
+    "he": "TogetherKeepHarmony/AppScope/resources/base/element/string.json",
+    "hl": "TogetherKeepHarmony/AppScope/resources/base/media/app_layered_image.json",
+    "w": "docs/adr/0001-board-waterfall.md"
+  },
+  "rows": [
+    {
+      "id": "A01",
+      "group": "会话与认证",
+      "goal": "生产入口接入真实服务仓储",
+      "basis": "",
+      "case": "AUTH-001",
+      "verdict": "观察",
+      "note": "源码发现。鸿蒙仓储名含 Local，实际发起网络请求",
+      "cells": [
+        [
+          "已实现",
+          "Activity 注入 AndroidTodoRepository",
+          "ax:19,21 ar:107"
+        ],
+        [
+          "已实现",
+          "应用注入 ServiceTodoRepository",
+          "ig:25,63 ix:5,8 ir:102"
+        ],
+        [
+          "已实现",
+          "EntryAbility → Index 注入 LocalTodoRepository",
+          "hf:14 hx:7 hi:15,26 hr:78"
+        ]
+      ]
+    },
+    {
+      "id": "A02",
+      "group": "会话与认证",
+      "goal": "注册和登录可选择同步服务",
+      "basis": "p:33,64",
+      "case": "AUTH-001 AUTH-003",
+      "verdict": "符合目标",
+      "note": "默认服务地址相同，实际网络未测",
+      "cells": [
+        [
+          "已实现",
+          "双分段和地址框，切换注册接口",
+          "av:193,201,207 am:203 ar:136"
+        ],
+        [
+          "已实现",
+          "Picker 和地址框，提交所选接口",
+          "iv:689,700,704 im:118,119 ir:47"
+        ],
+        [
+          "已实现",
+          "切换注册态，提交前设地址",
+          "hv:260,269,272 hm:472,473 hr:48"
+        ]
+      ]
+    },
+    {
+      "id": "A03",
+      "group": "会话与认证",
+      "goal": "用户名、密码为空时阻止提交",
+      "basis": "p:64",
+      "case": "AUTH-004",
+      "verdict": "符合目标",
+      "note": "登录与注册分别核对",
+      "cells": [
+        [
+          "已实现",
+          "非空白用户名和非空密码",
+          "av:209"
+        ],
+        [
+          "已实现",
+          "去空白用户名及非空密码",
+          "iv:712"
+        ],
+        [
+          "已实现",
+          "用户名 trim、密码至少 1 位",
+          "hv:275 hm:471"
+        ]
+      ]
+    },
+    {
+      "id": "A04",
+      "group": "会话与认证",
+      "goal": "注册用户名 1–40，密码 6–128",
+      "basis": "p:64 s:361,365",
+      "case": "AUTH-004",
+      "verdict": "符合目标",
+      "note": "按用例单字节边界判定。截断时停止，不提交截短值",
+      "cells": [
+        [
+          "已实现",
+          "密码限制，超长用户名由服务拒绝",
+          "av:197,209,210 ar:136"
+        ],
+        [
+          "已实现",
+          "注册按钮同时检查两个长度",
+          "iv:712,713 ir:47"
+        ],
+        [
+          "已实现",
+          "输入框限 40 和 128，注册按钮限最少 6",
+          "hv:264,266,275 hr:48"
+        ]
+      ]
+    },
+    {
+      "id": "A05",
+      "group": "会话与认证",
+      "goal": "重名或错误密码给出提示并允许重试",
+      "basis": "p:64 s:377,385",
+      "case": "AUTH-003 AUTH-004",
+      "verdict": "符合目标",
+      "note": "单独核对失败后仍能登录原账号",
+      "cells": [
+        [
+          "已实现",
+          "解析错误并恢复按钮",
+          "ar:126 am:169,179,200 av:137"
+        ],
+        [
+          "已实现",
+          "错误回传登录模型，结束 busy",
+          "im:95,98,108,113 ir:106 iv:288"
+        ],
+        [
+          "已实现",
+          "请求转 ServiceError 并保留输入页",
+          "hm:362,363,399,473 hr:88 hv:981"
+        ]
+      ]
+    },
+    {
+      "id": "A06",
+      "group": "会话与认证",
+      "goal": "保存凭证并携带 Bearer",
+      "basis": "p:66",
+      "case": "AUTH-001",
+      "verdict": "符合目标",
+      "note": "只核查凭证读写链路，报告不记录凭证",
+      "cells": [
+        [
+          "已实现",
+          "KeyStore 加密，按请求附头",
+          "ar:63,92,114,139"
+        ],
+        [
+          "已实现",
+          "Keychain 读写，请求带令牌",
+          "ir:40,54,95"
+        ],
+        [
+          "已实现",
+          "Asset 存会话，按请求附头",
+          "hr:32,52,54,71"
+        ]
+      ]
+    },
+    {
+      "id": "A07",
+      "group": "会话与认证",
+      "goal": "退出前确认并清理本机会话",
+      "basis": "p:65 d:39",
+      "case": "补测·主动退出",
+      "verdict": "符合目标",
+      "note": "取消分支不退出",
+      "cells": [
+        [
+          "已实现",
+          "弹窗 → logout → finally 重置",
+          "av:364,365 am:207,210 ar:144,149"
+        ],
+        [
+          "已实现",
+          "弹窗 → signOut → 删除 Keychain",
+          "iv:162,164 im:131,137 ir:74"
+        ],
+        [
+          "已实现",
+          "确认 → logout → finally 清本机",
+          "hv:598,599 hm:382,385,481 hr:61"
+        ]
+      ]
+    },
+    {
+      "id": "A08",
+      "group": "会话与认证",
+      "goal": "断网退出时服务撤销结果可见",
+      "basis": "",
+      "case": "补测·离线退出",
+      "verdict": "观察",
+      "note": "行为不同，产品未统一规定离线退出反馈",
+      "cells": [
+        [
+          "已实现",
+          "网络异常提示服务锁将到期",
+          "am:207,209,210"
+        ],
+        [
+          "已实现",
+          "异步发送撤销请求，不等回执",
+          "ir:66,72,74"
+        ],
+        [
+          "已实现",
+          "请求失败仍清本机并经 run 报错",
+          "hm:399,481"
+        ]
+      ]
+    },
+    {
+      "id": "A09",
+      "group": "会话与认证",
+      "goal": "前台快照返回 401 需提示重新登录",
+      "basis": "p:66,266 s:337",
+      "case": "AUTH-005",
+      "verdict": "符合目标",
+      "note": "与发送邀请、续租分支分开检查",
+      "cells": [
+        [
+          "已实现",
+          "轮询捕获后重置并提示重登",
+          "am:125,128,169,171 av:138"
+        ],
+        [
+          "已实现",
+          "快照失败退出并显示重登",
+          "im:206,108,109,110 iv:183"
+        ],
+        [
+          "已实现",
+          "清除会话回认证页并提示重登",
+          "hm:444,363,365,385 hv:986"
+        ]
+      ]
+    },
+    {
+      "id": "A10",
+      "group": "会话与认证",
+      "goal": "发送邀请遇 401 明确提示重登",
+      "basis": "p:66 s:337",
+      "case": "AUTH-005 补测·邀请",
+      "verdict": "符合目标",
+      "note": "登录状态下都显示请重新登录",
+      "cells": [
+        [
+          "已实现",
+          "发送异常走统一会话重置",
+          "am:263,264,197,169,171"
+        ],
+        [
+          "已实现",
+          "协作异常优先处理 401",
+          "im:340,341,102,282,109,110"
+        ],
+        [
+          "已实现",
+          "保留原始错误并退回认证",
+          "hm:261,262,270,399,363,365"
+        ]
+      ]
+    },
+    {
+      "id": "A11",
+      "group": "会话与认证",
+      "goal": "续租返回 401 后立即识别会话失效",
+      "basis": "p:66,266",
+      "case": "AUTH-005 补测·续租",
+      "verdict": "符合目标",
+      "note": "与普通失锁分开处理",
+      "cells": [
+        [
+          "已实现",
+          "续租 401 交给全局处理",
+          "am:117,120,128,169,171"
+        ],
+        [
+          "已实现",
+          "当前租约有效时立即退出",
+          "im:160,162,163,108,110"
+        ],
+        [
+          "已实现",
+          "当前请求 401 转会话清理",
+          "hm:455,458,467,363,365"
+        ]
+      ]
+    },
+    {
+      "id": "A12",
+      "group": "会话与认证",
+      "goal": "本地缓存按账号和服务隔离",
+      "basis": "p:247,258",
+      "case": "COLLAB-001",
+      "verdict": "符合目标",
+      "note": "切换账号后核对旧清单不可见",
+      "cells": [
+        [
+          "已实现",
+          "endpoint + user 作为键",
+          "ar:94,151,157"
+        ],
+        [
+          "已实现",
+          "endpoint + user.id 作为键",
+          "ir:262,267,269"
+        ],
+        [
+          "已实现",
+          "服务地址与用户 ID 编码做目录",
+          "hr:159,162,186,190"
+        ]
+      ]
+    },
+    {
+      "id": "A13",
+      "group": "会话与认证",
+      "goal": "同一账号重新认证后首次恢复编辑需验证租约",
+      "basis": "p:241,265",
+      "case": "AUTH-005 LOCK-002",
+      "verdict": "符合目标",
+      "note": "未确认旧写仍需用原操作 ID 对账",
+      "cells": [
+        [
+          "已实现",
+          "续租或重获后比对",
+          "am:431,454,456,463"
+        ],
+        [
+          "已实现",
+          "重获后比较草稿版本",
+          "im:582,589,603"
+        ],
+        [
+          "已实现",
+          "续租旧锁或重新申请后复核",
+          "hm:764,766,768,774,779,813,824,827 hv:683"
+        ]
+      ]
+    },
+    {
+      "id": "A14",
+      "group": "会话与认证",
+      "goal": "中文应用名相互记，兜底 TogetherKeep",
+      "basis": "d:138,142,143,144",
+      "case": "补测·系统语言",
+      "verdict": "符合目标",
+      "note": "静态确认简体中文与兜底名称，设备桌面缓存待验",
+      "cells": [
+        [
+          "已实现",
+          "默认资源及 zh-rCN",
+          "af:9 az:3 ae:3"
+        ],
+        [
+          "已实现",
+          "Info.plist 及简体本地化",
+          "iplist:5,6 ilang:1 ien:1"
+        ],
+        [
+          "已实现",
+          "默认资源及 zh_CN",
+          "hg:8 hz:2 he:2"
+        ]
+      ]
+    },
+    {
+      "id": "A15",
+      "group": "会话与认证",
+      "goal": "各平台接入设计要求的图标资源",
+      "basis": "d:148,152,153,154",
+      "case": "补测·桌面图标",
+      "verdict": "符合目标",
+      "note": "仅核对资源引用，不推断最终图形",
+      "cells": [
+        [
+          "已实现",
+          "自适应前景、背景及单色层",
+          "af:9 al:3,4,5"
+        ],
+        [
+          "已实现",
+          "普通、深色、着色三规格",
+          "ig:196 iicon:4,16,28"
+        ],
+        [
+          "已实现",
+          "分层图标引用前景和背景",
+          "hg:7 hl:3,4"
+        ]
+      ]
+    },
+    {
+      "id": "A16",
+      "group": "会话与认证",
+      "goal": "使用预设 HTTPS 同步地址，允许用户修改",
+      "basis": "p:271",
+      "case": "AUTH-001",
+      "verdict": "符合目标",
+      "note": "只检查默认配置。三端输入层也接受 HTTP，不推断实际外网部署",
+      "cells": [
+        [
+          "已实现",
+          "预设 HTTPS，校验协议",
+          "ar:91,135 av:201"
+        ],
+        [
+          "已实现",
+          "预设 HTTPS，请求校验协议",
+          "ir:14,83 iv:700"
+        ],
+        [
+          "已实现",
+          "预设 HTTPS，输入校验协议",
+          "hr:26,44 hv:269"
+        ]
+      ]
+    },
+    {
+      "id": "A17",
+      "group": "会话与认证",
+      "goal": "注册后退出再次打开认证页的默认状态",
+      "basis": "",
+      "case": "补测·退出重登",
+      "verdict": "观察",
+      "note": "重新打开应回到登录",
+      "cells": [
+        [
+          "已实现",
+          "登录页重建为登录模式",
+          "av:142,183,185"
+        ],
+        [
+          "已实现",
+          "登录页重建为登录模式",
+          "iv:183,682,684"
+        ],
+        [
+          "已实现",
+          "认证成功主动清用户名密码和注册模式",
+          "hv:95,261,273,986"
+        ]
+      ]
+    },
+    {
+      "id": "P01",
+      "group": "资料与头像",
+      "goal": "个人资料可改昵称和性别",
+      "basis": "p:70",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "确认保存后回到面板",
+      "cells": [
+        [
+          "已实现",
+          "编辑资料后保存",
+          "av:254 ap:97,112,121 am:355"
+        ],
+        [
+          "已实现",
+          "昵称输入与性别选择后保存",
+          "iv:124 ip:38,39,56 im:228"
+        ],
+        [
+          "已实现",
+          "编辑名字及性别后保存",
+          "hv:164,175,178,530 hm:561,563,565"
+        ]
+      ]
+    },
+    {
+      "id": "P02",
+      "group": "资料与头像",
+      "goal": "仅提交变化项，允许移除头像",
+      "basis": "p:70",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "含性别清空与无变化保存",
+      "cells": [
+        [
+          "已实现",
+          "比较三字段，移除发 JSON null",
+          "ap:106 ar:167,168,171"
+        ],
+        [
+          "已实现",
+          "构建变更字典，空值转 NSNull",
+          "ip:31 ir:125,126,129"
+        ],
+        [
+          "已实现",
+          "比较原资料，有改动才 PATCH",
+          "hv:171 hm:561,562,564 hr:152"
+        ]
+      ]
+    },
+    {
+      "id": "P03",
+      "group": "资料与头像",
+      "goal": "选择头像，处理至 256 KiB 内或报错",
+      "basis": "p:71 ci:84",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "支持的输入格式有差异，目标为服务可接收",
+      "cells": [
+        [
+          "已实现",
+          "选择图片，采样压缩，超限提示",
+          "ap:35,83,110,213"
+        ],
+        [
+          "已实现",
+          "PhotosPicker 生成 JPEG 并检查长度",
+          "ip:28,76,90,91"
+        ],
+        [
+          "已实现",
+          "相册读取 JPEG 或 PNG，超限尝试压缩",
+          "hv:129,133 hp:5,37,45,57"
+        ]
+      ]
+    },
+    {
+      "id": "P04",
+      "group": "资料与头像",
+      "goal": "成员资料只读显示昵称、头像与性别",
+      "basis": "p:76,77",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "请求失败可重试",
+      "cells": [
+        [
+          "已实现",
+          "从查看资料打开只读摘要",
+          "av:757 am:328 ar:163 ap:53,65,69"
+        ],
+        [
+          "已实现",
+          "导航至只读资料页",
+          "iv:805 ip:111,112,122 im:222 ir:119"
+        ],
+        [
+          "已实现",
+          "点成员名进入只读资料页",
+          "hv:808,964,965 hm:519 hr:149"
+        ]
+      ]
+    },
+    {
+      "id": "P05",
+      "group": "资料与头像",
+      "goal": "协作头像加载失败时按 ID 固定底色并显示首字",
+      "basis": "p:72 ci:107",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "要求端内改名后稳定，跨端色号单列",
+      "cells": [
+        [
+          "已实现",
+          "ID 哈希和首码点",
+          "ac:66,73,80 ar:279"
+        ],
+        [
+          "已实现",
+          "ID 哈希和首字形",
+          "ic:15,19,33,40"
+        ],
+        [
+          "已实现",
+          "ID 哈希和首码点",
+          "hc:12,14,47,56,63"
+        ]
+      ]
+    },
+    {
+      "id": "P06",
+      "group": "资料与头像",
+      "goal": "同一用户头像底色跨端可否一致",
+      "basis": "",
+      "case": "补测·头像配色",
+      "verdict": "观察",
+      "note": "服务生成 ASCII UUID，乘 31 累加的结果相同",
+      "cells": [
+        [
+          "已实现",
+          "六色表和无符号 32 位取余",
+          "ac:52,53,73 s:124"
+        ],
+        [
+          "已实现",
+          "六色表和 UInt32 取余",
+          "ic:14,15,16 s:124"
+        ],
+        [
+          "已实现",
+          "六色表和无符号右移后取余",
+          "hc:4,12,14 s:124"
+        ]
+      ]
+    },
+    {
+      "id": "P07",
+      "group": "资料与头像",
+      "goal": "头像替换后其他端可见新图",
+      "basis": "p:298 ci:104,139",
+      "case": "PROFILE-001",
+      "verdict": "待核",
+      "note": "同一路径替换图片，区分持续停留、重进和缓存过期，不能仅凭轮询断言实时可见",
+      "cells": [
+        [
+          "待确认",
+          "可见组件每 300 秒再取，仓储验证缓存",
+          "ac:62,66,67 ar:252,259"
+        ],
+        [
+          "待确认",
+          "可见任务每 300 秒再取，URLSession 缓存",
+          "ic:36,40,43 ir:189,193"
+        ],
+        [
+          "待确认",
+          "可见组件每 300 秒再取，文件有过期时间",
+          "hc:29,30 hk:7,28,59"
+        ]
+      ]
+    },
+    {
+      "id": "P08",
+      "group": "资料与头像",
+      "goal": "成员列表、头像组、最近协作人和邀请人使用头像组件",
+      "basis": "p:72",
+      "case": "PROFILE-001 INVITE-001",
+      "verdict": "符合目标",
+      "note": "头像组排除创建者，创建者另在创建者行展示",
+      "cells": [
+        [
+          "已实现",
+          "MemberAvatar 覆盖四处",
+          "av:751 ac:167,358,409"
+        ],
+        [
+          "已实现",
+          "MemberAvatar 覆盖四处",
+          "iv:808 ic:130,309,362"
+        ],
+        [
+          "已实现",
+          "MemberAvatar 覆盖四处",
+          "hv:804,943,906 hc:151"
+        ]
+      ]
+    },
+    {
+      "id": "P09",
+      "group": "资料与头像",
+      "goal": "资料保存后主动刷新协作快照",
+      "basis": "p:245,298",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "主动发起快照请求，首帧网络时延另验",
+      "cells": [
+        [
+          "已实现",
+          "提交资料后由 action 刷新",
+          "am:347,355,359,193"
+        ],
+        [
+          "已实现",
+          "保存账号后刷新",
+          "im:228,233,235"
+        ],
+        [
+          "已实现",
+          "应用资料后等待刷新",
+          "hm:565,566,567"
+        ]
+      ]
+    },
+    {
+      "id": "B01",
+      "group": "面板与清单",
+      "goal": "新建个人清单并打开详情",
+      "basis": "p:34,85",
+      "case": "AUTH-002 ITEM-001",
+      "verdict": "符合目标",
+      "note": "按正常网络判定，刷新失败见下一项",
+      "cells": [
+        [
+          "已实现",
+          "创建后刷新找到新 ID 再打开",
+          "ac:338 am:233,243,244 ar:185"
+        ],
+        [
+          "已实现",
+          "用回执补本地清单并进入详情",
+          "iv:778 im:251,253,261 ir:143"
+        ],
+        [
+          "已实现",
+          "创建后刷新，能查到才入详情",
+          "hv:1017 hm:578,579,586,606"
+        ]
+      ]
+    },
+    {
+      "id": "B02",
+      "group": "面板与清单",
+      "goal": "创建已成功但随后读取失败",
+      "basis": "",
+      "case": "补测·创建回执",
+      "verdict": "观察",
+      "note": "核对弱网下是否容易误以为未创建",
+      "cells": [
+        [
+          "已实现",
+          "先关创建页，再刷新，失败留在面板",
+          "am:238,243,244"
+        ],
+        [
+          "已实现",
+          "先插入新清单，打开后尝试刷新",
+          "im:253,257,261,263"
+        ],
+        [
+          "已实现",
+          "刷新无新清单时回面板",
+          "hm:579,581,586"
+        ]
+      ]
+    },
+    {
+      "id": "B03",
+      "group": "面板与清单",
+      "goal": "同一创建请求重试复用操作 ID",
+      "basis": "p:83,252 s:824",
+      "case": "补测·创建重试",
+      "verdict": "符合目标",
+      "note": "限同一在途创建，未承诺杀进程后重放",
+      "cells": [
+        [
+          "已实现",
+          "相同标题与邀请列表复用",
+          "ar:180,183,187"
+        ],
+        [
+          "已实现",
+          "匹配上次载荷才复用",
+          "ir:138,139,147"
+        ],
+        [
+          "已实现",
+          "相同标题和收件人复用",
+          "hm:594,596,608"
+        ]
+      ]
+    },
+    {
+      "id": "B04",
+      "group": "面板与清单",
+      "goal": "首次卡片，切换列表并持久化",
+      "basis": "p:91,146",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "冷启动后核对恢复",
+      "cells": [
+        [
+          "已实现",
+          "偏好默认 true，切换写入",
+          "av:302,303 am:223 ar:96,97"
+        ],
+        [
+          "已实现",
+          "布尔 AppStorage 默认 true",
+          "iv:36,93,208,212"
+        ],
+        [
+          "已实现",
+          "读取默认 cards，切换写入",
+          "hv:77 hm:77,328 hr:205,206"
+        ]
+      ]
+    },
+    {
+      "id": "B05",
+      "group": "面板与清单",
+      "goal": "设备级视图偏好跨账号沿用",
+      "basis": "p:146",
+      "case": "补测·换账号",
+      "verdict": "符合目标",
+      "note": "Android 新切换写设备键，保留旧偏好供首次读取",
+      "cells": [
+        [
+          "已实现",
+          "设备键优先，兼容旧账号偏好",
+          "ar:95,96,97 am:223"
+        ],
+        [
+          "已实现",
+          "设备 AppStorage",
+          "iv:36"
+        ],
+        [
+          "已实现",
+          "设备偏好键",
+          "hr:205,206"
+        ]
+      ]
+    },
+    {
+      "id": "B06",
+      "group": "面板与清单",
+      "goal": "四分类共用过滤，归档独立",
+      "basis": "p:91",
+      "case": "ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "切换视图不清筛选",
+      "cells": [
+        [
+          "已实现",
+          "Filter 排除归档，再分个人或共享",
+          "am:22,24,26 av:296,319"
+        ],
+        [
+          "已实现",
+          "过滤后共享可见数组",
+          "im:5,8,9,71 iv:197"
+        ],
+        [
+          "已实现",
+          "归档标志与成员数分类",
+          "hv:58,66 hm:146,147,155"
+        ]
+      ]
+    },
+    {
+      "id": "B07",
+      "group": "面板与清单",
+      "goal": "空面板支持创建，归档空态独立",
+      "basis": "p:96 d:40",
+      "case": "AUTH-002 ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "区分完全空账号和过滤无结果",
+      "cells": [
+        [
+          "已实现",
+          "无数据引导，归档独立",
+          "av:325,329,330"
+        ],
+        [
+          "已实现",
+          "空内容组件和创建按钮",
+          "iv:87,89,91"
+        ],
+        [
+          "已实现",
+          "空面板及新建按钮",
+          "hv:562,563,564"
+        ]
+      ]
+    },
+    {
+      "id": "B08",
+      "group": "面板与清单",
+      "goal": "已完成清单后置，空清单未完成且组内稳定",
+      "basis": "p:92 adr:3",
+      "case": "ITEM-001 补测·多清单",
+      "verdict": "符合目标",
+      "note": "切换最后一项后检查整张卡位置",
+      "cells": [
+        [
+          "已实现",
+          "非空全勾为完成，按布尔排序",
+          "ad:34 av:320"
+        ],
+        [
+          "已实现",
+          "稳定分组，排除空清单",
+          "im:72 io:7,39,46"
+        ],
+        [
+          "已实现",
+          "过滤后按完成分组再拼接",
+          "hm:148,903,909"
+        ]
+      ]
+    },
+    {
+      "id": "B09",
+      "group": "面板与清单",
+      "goal": "卡片按可用宽度双列或三列瀑布流",
+      "basis": "w:3",
+      "case": "补测·窄宽屏",
+      "verdict": "符合目标",
+      "note": "容器内宽与设备宽有区别，需跨断点复测",
+      "cells": [
+        [
+          "已实现",
+          "600 dp 起三列",
+          "av:335,336"
+        ],
+        [
+          "已实现",
+          "600 pt 起三列",
+          "iv:94,241,246"
+        ],
+        [
+          "已实现",
+          "容器到 600 切换三列",
+          "hv:569,574,577,580"
+        ]
+      ]
+    },
+    {
+      "id": "B10",
+      "group": "面板与清单",
+      "goal": "卡片标题最多两行并显示创建者行",
+      "basis": "p:100",
+      "case": "补测·长标题",
+      "verdict": "符合目标",
+      "note": "长标题截断，创建者信息独立",
+      "cells": [
+        [
+          "已实现",
+          "16sp 两行和 CreatorLine",
+          "av:422,423,428"
+        ],
+        [
+          "已实现",
+          "两行并含 CreatorLine",
+          "iv:441,442,445"
+        ],
+        [
+          "已实现",
+          "16 两行和 CreatorLine",
+          "hv:437,438,441"
+        ]
+      ]
+    },
+    {
+      "id": "B11",
+      "group": "面板与清单",
+      "goal": "本人创建显示我和强调边框，缺失身份回落",
+      "basis": "p:104",
+      "case": "补测·创建者",
+      "verdict": "符合目标",
+      "note": "两种 ID 都缺失时按他人处理",
+      "cells": [
+        [
+          "已实现",
+          "ownerId 回退 creator，判断本人",
+          "ad:36 am:303,309 av:414"
+        ],
+        [
+          "已实现",
+          "回退 creator 再比较账号",
+          "id:113,114 im:408,415 iv:513"
+        ],
+        [
+          "已实现",
+          "creatorId 回退并比较当前用户",
+          "hm:159,160,167,174 hv:477"
+        ]
+      ]
+    },
+    {
+      "id": "B12",
+      "group": "面板与清单",
+      "goal": "创建者行本地年月日，无日期省略",
+      "basis": "p:95,103",
+      "case": "补测·日期",
+      "verdict": "符合目标",
+      "note": "检查跨日和缺失时间",
+      "cells": [
+        [
+          "已实现",
+          "本地 yyyy-MM-dd",
+          "ac:95,99,110"
+        ],
+        [
+          "已实现",
+          "本地时区 ISO 年月日",
+          "ic:58,71,83,85"
+        ],
+        [
+          "已实现",
+          "本地年月日补零",
+          "hv:30,32,441 hc:78,79"
+        ]
+      ]
+    },
+    {
+      "id": "B13",
+      "group": "面板与清单",
+      "goal": "列表区分个人与协作，本人加 3 单位竖条",
+      "basis": "p:111,112",
+      "case": "补测·列表",
+      "verdict": "符合目标",
+      "note": "他人不加条",
+      "cells": [
+        [
+          "已实现",
+          "图标和 3dp 左条",
+          "av:474,543,545,549"
+        ],
+        [
+          "已实现",
+          "双图标与 3pt 色条",
+          "iv:396,398,403"
+        ],
+        [
+          "已实现",
+          "按成员数画图标和 3 单位左边",
+          "hv:490,495,499,512"
+        ]
+      ]
+    },
+    {
+      "id": "B14",
+      "group": "面板与清单",
+      "goal": "协作者头像右上，列表置于进度上方",
+      "basis": "p:93,102",
+      "case": "PROFILE-001",
+      "verdict": "符合目标",
+      "note": "单人时无协作者",
+      "cells": [
+        [
+          "已实现",
+          "两处传 18dp，过滤创建者",
+          "ad:39 av:424,553,555"
+        ],
+        [
+          "已实现",
+          "两处传 18pt，过滤创建者",
+          "id:118 iv:410,411,443"
+        ],
+        [
+          "已实现",
+          "两处传 18，独立协作者数组",
+          "hm:182 hv:439,502,503"
+        ]
+      ]
+    },
+    {
+      "id": "B15",
+      "group": "面板与清单",
+      "goal": "头像叠压约 30%，窄屏递减并保留 +N",
+      "basis": "p:278",
+      "case": "补测·头像组",
+      "verdict": "符合目标",
+      "note": "大字号、两位数余量仍需实机观察",
+      "cells": [
+        [
+          "已实现",
+          "测量 0–3 个头像和余数宽度",
+          "ac:135,140,144,154,167"
+        ],
+        [
+          "已实现",
+          "ViewThatFits 依次试 3 至 0 个",
+          "ic:103,107,119,126,131"
+        ],
+        [
+          "已实现",
+          "按可用宽度递减，估算余数宽度",
+          "hc:118,125,137,138,155"
+        ]
+      ]
+    },
+    {
+      "id": "B16",
+      "group": "面板与清单",
+      "goal": "长按卡片和列表，高亮、触觉并松手出菜单",
+      "basis": "p:94 d:46",
+      "case": "ARCHIVE-001 DELETE-001",
+      "verdict": "符合目标",
+      "note": "静态链路存在，滚动冲突和触觉强度留实测",
+      "cells": [
+        [
+          "已实现",
+          "跟随系统长按阈值，抑制短点，触觉反馈",
+          "ac:206,230,258,262 av:413"
+        ],
+        [
+          "已实现",
+          "0.5 秒识别并触发轻触觉",
+          "ic:215,218,219,237 iv:417"
+        ],
+        [
+          "已实现",
+          "500 毫秒识别，结束触发面板",
+          "hv:298,346,348,378,473"
+        ]
+      ]
+    },
+    {
+      "id": "B17",
+      "group": "面板与清单",
+      "goal": "长按可被辅助功能发现",
+      "basis": "p:279",
+      "case": "补测·读屏",
+      "verdict": "符合目标",
+      "note": "用系统读屏确认可达",
+      "cells": [
+        [
+          "已实现",
+          "长按语义动作",
+          "ac:266"
+        ],
+        [
+          "已实现",
+          "卡片和列表提示",
+          "iv:425,454"
+        ],
+        [
+          "已实现",
+          "卡片和列表描述",
+          "hv:15,481,518"
+        ]
+      ]
+    },
+    {
+      "id": "B18",
+      "group": "面板与清单",
+      "goal": "卡片仅预览排序后前三条",
+      "basis": "p:101,288",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "不按原始插入顺序截断",
+      "cells": [
+        [
+          "已实现",
+          "排序后取 3 条",
+          "ad:43,47 av:443"
+        ],
+        [
+          "已实现",
+          "排序后前缀 3 条",
+          "io:5,11 iv:459"
+        ],
+        [
+          "已实现",
+          "排序后截取 3 条",
+          "hm:9,151 hv:452"
+        ]
+      ]
+    },
+    {
+      "id": "B19",
+      "group": "面板与清单",
+      "goal": "第四条出现查看全部，点击进入详情",
+      "basis": "p:101,107",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "3 条隐藏，4 条显示，核对总数",
+      "cells": [
+        [
+          "已实现",
+          "超过 3 条显示详情入口",
+          "ad:47 av:463,464"
+        ],
+        [
+          "已实现",
+          "超过 3 条显示详情入口",
+          "io:5 iv:492,493"
+        ],
+        [
+          "已实现",
+          "超过 3 条显示详情入口",
+          "hm:9 hv:468,470"
+        ]
+      ]
+    },
+    {
+      "id": "B20",
+      "group": "面板与清单",
+      "goal": "详情显示全部事项、进度、创建时间、成员数",
+      "basis": "p:116",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "六项验收时允许滚动取证",
+      "cells": [
+        [
+          "已实现",
+          "遍历完整 displayItems",
+          "av:582,599,607,614"
+        ],
+        [
+          "已实现",
+          "遍历完整 displayItems",
+          "iv:551,562,570,582"
+        ],
+        [
+          "已实现",
+          "遍历完整 orderedItems",
+          "hv:654,673,675,687"
+        ]
+      ]
+    },
+    {
+      "id": "B21",
+      "group": "面板与清单",
+      "goal": "非空清单显示已完成数除以总数",
+      "basis": "p:123",
+      "case": "ITEM-001 SYNC-001",
+      "verdict": "符合目标",
+      "note": "仅判断进度计算，跨设备延迟另测",
+      "cells": [
+        [
+          "已实现",
+          "按 done 计数",
+          "ad:32 av:433,555,607"
+        ],
+        [
+          "已实现",
+          "按 done 过滤",
+          "id:121 iv:411,449,562"
+        ],
+        [
+          "已实现",
+          "按 done 过滤",
+          "hm:152 hv:445,503,675"
+        ]
+      ]
+    },
+    {
+      "id": "B22",
+      "group": "面板与清单",
+      "goal": "空清单的列表进度显示暂无事项",
+      "basis": "p:123,280",
+      "case": "补测·空清单",
+      "verdict": "符合目标",
+      "note": "核对列表模式",
+      "cells": [
+        [
+          "已实现",
+          "空数据走暂无事项",
+          "av:388,391,555"
+        ],
+        [
+          "已实现",
+          "空数组显示暂无事项",
+          "iv:411"
+        ],
+        [
+          "已实现",
+          "进度函数空分支显示暂无事项",
+          "hm:152 hv:503"
+        ]
+      ]
+    },
+    {
+      "id": "B23",
+      "group": "面板与清单",
+      "goal": "详情锁定提示含编辑者、文字与图标",
+      "basis": "p:280",
+      "case": "LOCK-001",
+      "verdict": "符合目标",
+      "note": "本人锁使用编辑提示",
+      "cells": [
+        [
+          "已实现",
+          "他人锁显示锁图标、姓名和只读",
+          "av:564,611"
+        ],
+        [
+          "已实现",
+          "锁图标与编辑者只读提示",
+          "iv:568,670,673"
+        ],
+        [
+          "已实现",
+          "他人锁显示锁图标、姓名和只读",
+          "hv:680"
+        ]
+      ]
+    },
+    {
+      "id": "B24",
+      "group": "面板与清单",
+      "goal": "详情勾选触控面积至少 44×44",
+      "basis": "d:78",
+      "case": "补测·触控",
+      "verdict": "符合目标",
+      "note": "声明值核对，点按边界需实测",
+      "cells": [
+        [
+          "已实现",
+          "44dp 命中，22dp 圆圈",
+          "av:500,502,619"
+        ],
+        [
+          "已实现",
+          "44pt 命中，22pt 圆圈",
+          "iv:625"
+        ],
+        [
+          "已实现",
+          "44vp 命中，22vp 圆圈",
+          "hv:27,285,691"
+        ]
+      ]
+    },
+    {
+      "id": "B25",
+      "group": "面板与清单",
+      "goal": "卡片热区 44，行高 34 或 44，重叠处归下行",
+      "basis": "p:105 d:78",
+      "case": "补测·触控",
+      "verdict": "待核",
+      "note": "重叠归属、带记录行实高和字体缩放需三机点测",
+      "cells": [
+        [
+          "待确认",
+          "44dp 热区，行高 34 或 44",
+          "av:447,451,500"
+        ],
+        [
+          "待确认",
+          "44pt 热区，无记录 34，有记录自适应",
+          "iv:471,480,490"
+        ],
+        [
+          "待确认",
+          "44vp 热区，行高 34 或 44",
+          "hv:26,456,466"
+        ]
+      ]
+    },
+    {
+      "id": "B26",
+      "group": "面板与清单",
+      "goal": "浅色和深色使用对应纸面及强调色",
+      "basis": "p:283 d:82,85",
+      "case": "补测·深浅外观",
+      "verdict": "符合目标",
+      "note": "这里仅比较主题机制与主色，未做像素验收",
+      "cells": [
+        [
+          "已实现",
+          "两套 Material 色表",
+          "av:86,88,93,95,102"
+        ],
+        [
+          "已实现",
+          "自适应色表",
+          "iv:4,12,18"
+        ],
+        [
+          "已实现",
+          "基础与 dark 资源",
+          "hc1:3,13,37 hc2:3,13,37 hv:478"
+        ]
+      ]
+    },
+    {
+      "id": "B27",
+      "group": "面板与清单",
+      "goal": "重排动画及减弱动态效果",
+      "basis": "adr:3 d:78",
+      "case": "补测·动态效果",
+      "verdict": "待核",
+      "note": "核对减弱开关、动画连续性及远端更新",
+      "cells": [
+        [
+          "待确认",
+          "200ms 动画，系统缩放待验",
+          "av:339,448,615"
+        ],
+        [
+          "待确认",
+          "显式检查 reduceMotion",
+          "iv:117,500,575"
+        ],
+        [
+          "待确认",
+          "调用 200ms animateTo，系统降动效待验",
+          "hv:292"
+        ]
+      ]
+    },
+    {
+      "id": "B28",
+      "group": "面板与清单",
+      "goal": "详情缺创建时间时显示创建时间未知",
+      "basis": "p:338",
+      "case": "补测·旧快照",
+      "verdict": "符合目标",
+      "note": "与卡片省略日期区分",
+      "cells": [
+        [
+          "已实现",
+          "可空时间，缺失显示未知",
+          "ar:54 av:397,599"
+        ],
+        [
+          "已实现",
+          "可选日期，缺失显示未知",
+          "id:137 iv:282,551"
+        ],
+        [
+          "已实现",
+          "非数值或非有限值显示未知",
+          "hv:37,673"
+        ]
+      ]
+    },
+    {
+      "id": "B29",
+      "group": "面板与清单",
+      "goal": "长按菜单协作项可进入对应成员页",
+      "basis": "p:94",
+      "case": "补测·长按协作",
+      "verdict": "符合目标",
+      "note": "多张清单切换时核对目标未错位",
+      "cells": [
+        [
+          "已实现",
+          "按请求 ID 打开成员页",
+          "ac:284,291 am:226"
+        ],
+        [
+          "已实现",
+          "以 todo.id 打开成员页",
+          "ic:249 im:307"
+        ],
+        [
+          "已实现",
+          "按被按清单重新取值再进入",
+          "hv:385,412 hm:277"
+        ]
+      ]
+    },
+    {
+      "id": "B30",
+      "group": "面板与清单",
+      "goal": "勾选与头像组暴露读屏语义",
+      "basis": "d:105",
+      "case": "补测·读屏",
+      "verdict": "符合目标",
+      "note": "应通过实际读屏确认内容未重复",
+      "cells": [
+        [
+          "已实现",
+          "勾选说明和协作人数描述",
+          "av:502 ac:151"
+        ],
+        [
+          "已实现",
+          "按钮说明和头像组标签",
+          "iv:474,628 ic:110"
+        ],
+        [
+          "已实现",
+          "勾选文字与成员组描述",
+          "hv:288 hc:160 hm:186"
+        ]
+      ]
+    },
+    {
+      "id": "T01",
+      "group": "事项与草稿",
+      "goal": "多行正文一次新增，摘要取首行",
+      "basis": "p:39,152,287",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "重开后核对完整换行",
+      "cells": [
+        [
+          "已实现",
+          "多行 BasicTextField，整段提交",
+          "av:871,453 ad:25 ar:336,344"
+        ],
+        [
+          "已实现",
+          "TextEditor 整段保存，title 取首行",
+          "iv:938,477 id:82 ir:247,258"
+        ],
+        [
+          "已实现",
+          "TextArea 保存原文，卡片按换行拆首行",
+          "hv:756,458 hm:857"
+        ]
+      ]
+    },
+    {
+      "id": "T02",
+      "group": "事项与草稿",
+      "goal": "混合空白不得提交",
+      "basis": "p:153",
+      "case": "ITEM-003",
+      "verdict": "符合目标",
+      "note": "用例覆盖空串、空格与换行",
+      "cells": [
+        [
+          "已实现",
+          "isNotBlank 与保存前二次检查",
+          "av:850 am:497"
+        ],
+        [
+          "已实现",
+          "去除空格换行后禁用",
+          "iv:960 im:638"
+        ],
+        [
+          "已实现",
+          "trim 后禁用和保存校验",
+          "hv:748 hm:848"
+        ]
+      ]
+    },
+    {
+      "id": "T03",
+      "group": "事项与草稿",
+      "goal": "新增请求持久化操作 ID，响应丢失原样重试",
+      "basis": "p:154,181",
+      "case": "ITEM-002",
+      "verdict": "符合目标",
+      "note": "成功后清草稿，网络丢包与服务回执需实测",
+      "cells": [
+        [
+          "已实现",
+          "先写 pending，重试沿用 requestId",
+          "av:851 am:499,500,501 ar:336,355"
+        ],
+        [
+          "已实现",
+          "先存 submitted，重试沿用 ID",
+          "iv:925 im:639,646,648 ir:247,258"
+        ],
+        [
+          "已实现",
+          "保存 pending 和 requestId，再发 items",
+          "hv:761 hm:850,851,857 hr:199"
+        ]
+      ]
+    },
+    {
+      "id": "T04",
+      "group": "事项与草稿",
+      "goal": "卡片与详情圆圈发送明确目标布尔值",
+      "basis": "p:158,159 ct:10",
+      "case": "ITEM-001 SYNC-001",
+      "verdict": "符合目标",
+      "note": "服务端去重另列",
+      "cells": [
+        [
+          "已实现",
+          "复制新 done 后发 check",
+          "av:451,504,619 am:413,417 ar:333"
+        ],
+        [
+          "已实现",
+          "pendingCheck 和请求共享目标值",
+          "iv:466,623 im:457,458 ir:238"
+        ],
+        [
+          "已实现",
+          "复制新 done，发送 itemId 和 done",
+          "hv:292,456,691 hm:663,668"
+        ]
+      ]
+    },
+    {
+      "id": "T05",
+      "group": "事项与草稿",
+      "goal": "勾选立即重排，撤销恢复相对顺序",
+      "basis": "p:106,160 adr:3",
+      "case": "ITEM-001",
+      "verdict": "符合目标",
+      "note": "核对卡片与详情，预览数量另计",
+      "cells": [
+        [
+          "已实现",
+          "先更新快照再按 done 稳定排序",
+          "am:415 ad:41 av:614"
+        ],
+        [
+          "已实现",
+          "叠加 pendingCheck 后稳定分组",
+          "im:71,75,457 io:9,46 iv:570"
+        ],
+        [
+          "已实现",
+          "先替换列表再按完成度分组",
+          "hm:150,665,909 hv:687"
+        ]
+      ]
+    },
+    {
+      "id": "T06",
+      "group": "事项与草稿",
+      "goal": "勾选请求失败撤销本次乐观更新",
+      "basis": "p:159",
+      "case": "补测·拒绝勾选",
+      "verdict": "符合目标",
+      "note": "区分明确拒绝和已落库丢响应",
+      "cells": [
+        [
+          "已实现",
+          "还原 previous 快照",
+          "am:415,418,419"
+        ],
+        [
+          "已实现",
+          "移除 pending 并刷新",
+          "im:457,461,462"
+        ],
+        [
+          "已实现",
+          "还原 previous 后再刷新",
+          "hm:665,669,670"
+        ]
+      ]
+    },
+    {
+      "id": "T07",
+      "group": "事项与草稿",
+      "goal": "点正文获清单锁并回显完整内容",
+      "basis": "p:167",
+      "case": "LOCK-001 ITEM-001",
+      "verdict": "符合目标",
+      "note": "仅既有事项需先获锁",
+      "cells": [
+        [
+          "已实现",
+          "请求 lock 后取最新正文",
+          "av:620 am:436,463,478 ar:323"
+        ],
+        [
+          "已实现",
+          "申请锁，取最新正文与版本",
+          "iv:631 im:589,603,621 ir:227"
+        ],
+        [
+          "已实现",
+          "按 ID 在获锁回执中找原文",
+          "hv:702 hm:736,749,755"
+        ]
+      ]
+    },
+    {
+      "id": "T08",
+      "group": "事项与草稿",
+      "goal": "正文保存携带租约与版本，不覆盖勾选态",
+      "basis": "p:167,169 s:871",
+      "case": "LOCK-001",
+      "verdict": "符合目标",
+      "note": "服务只改 text 和 version",
+      "cells": [
+        [
+          "已实现",
+          "发 text、version、lease、itemId",
+          "am:501 ar:336,338,339,343"
+        ],
+        [
+          "已实现",
+          "发 text、version、lease、itemId",
+          "im:648 ir:247,252,253,254"
+        ],
+        [
+          "已实现",
+          "发 text、version、lease、itemId",
+          "hm:853,855,856"
+        ]
+      ]
+    },
+    {
+      "id": "T09",
+      "group": "事项与草稿",
+      "goal": "取消可放弃修改并解锁",
+      "basis": "p:168",
+      "case": "LOCK-001",
+      "verdict": "符合目标",
+      "note": "失败时仍需验证到期接手",
+      "cells": [
+        [
+          "已实现",
+          "二次选择放弃，释放并删草稿",
+          "av:164 am:520,528 ar:327"
+        ],
+        [
+          "已实现",
+          "放弃后释放租约并移除本地条目",
+          "iv:965 im:675,678 ir:234"
+        ],
+        [
+          "已实现",
+          "确认放弃后 unlock 并丢弃草稿",
+          "hv:773 hm:791,798,802"
+        ]
+      ]
+    },
+    {
+      "id": "T10",
+      "group": "事项与草稿",
+      "goal": "点清单标题获锁并保存标题版本",
+      "basis": "p:128,129 s:791",
+      "case": "TITLE-001",
+      "verdict": "符合目标",
+      "note": "持他人锁时不可改，版本由服务递增",
+      "cells": [
+        [
+          "已实现",
+          "标题入口和 edit-title",
+          "av:600,601 am:445 ar:338,342"
+        ],
+        [
+          "已实现",
+          "标题按钮和 edit-title",
+          "iv:553 im:574 ir:253,254,255"
+        ],
+        [
+          "已实现",
+          "标题行和 edit-title",
+          "hv:664,665 hm:697,853,854"
+        ]
+      ]
+    },
+    {
+      "id": "T11",
+      "group": "事项与草稿",
+      "goal": "其他会话持锁时正文只读，仍允许写新增草稿",
+      "basis": "p:52,179",
+      "case": "LOCK-001 LOCK-002",
+      "verdict": "符合目标",
+      "note": "有本地存量草稿时的差别见下一项",
+      "cells": [
+        [
+          "已实现",
+          "已锁进入 READ，保留新增入口",
+          "av:640 am:423,435"
+        ],
+        [
+          "已实现",
+          "已锁打开 read，新增不要求租约",
+          "iv:611,612 im:587,588"
+        ],
+        [
+          "已实现",
+          "已锁转 read，无旧草稿时可新建",
+          "hv:713,715 hm:725,730,755"
+        ]
+      ]
+    },
+    {
+      "id": "T12",
+      "group": "事项与草稿",
+      "goal": "同一清单同时保留多份未提交正文",
+      "basis": "",
+      "case": "补测·草稿并存",
+      "verdict": "观察",
+      "note": "鸿蒙要求先处理旧草稿，标准未规定是否允许并存",
+      "cells": [
+        [
+          "已实现",
+          "按清单和事项分别存储",
+          "ar:348,353 am:425,431"
+        ],
+        [
+          "已实现",
+          "按清单和事项映射存储",
+          "id:221,224 im:559,581"
+        ],
+        [
+          "已实现",
+          "每张清单共用一个正文草稿，另存标题",
+          "hr:191,192,199 hm:730"
+        ]
+      ]
+    },
+    {
+      "id": "T13",
+      "group": "事项与草稿",
+      "goal": "输入中保留草稿，其他成员仅见已提交版本",
+      "basis": "p:170,179",
+      "case": "DRAFT-001",
+      "verdict": "符合目标",
+      "note": "第三方可见性需跨端实测",
+      "cells": [
+        [
+          "已实现",
+          "输入进 store，保存才发请求",
+          "am:493,501 ar:353"
+        ],
+        [
+          "已实现",
+          "输入存储 drafts，submit 才提交",
+          "im:563,566,648 ir:273"
+        ],
+        [
+          "已实现",
+          "输入写文件，save 才提交",
+          "hm:782,787,855 hr:199"
+        ]
+      ]
+    },
+    {
+      "id": "T14",
+      "group": "事项与草稿",
+      "goal": "失锁后重新申请并比较版本",
+      "basis": "p:180,241",
+      "case": "DRAFT-001",
+      "verdict": "符合目标",
+      "note": "各端恢复入口不同，均需核对断网时序",
+      "cells": [
+        [
+          "已实现",
+          "清租约后用户点重新获取编辑权",
+          "am:122,477,484 av:862"
+        ],
+        [
+          "已实现",
+          "无租约点完成重取并检查冲突",
+          "im:167,623,641,642"
+        ],
+        [
+          "已实现",
+          "无租约或 409、423 后重取并复核",
+          "hm:460,813,827,849,865"
+        ]
+      ]
+    },
+    {
+      "id": "T15",
+      "group": "事项与草稿",
+      "goal": "冲突展示最新内容与本地草稿，可二选一",
+      "basis": "p:129,180",
+      "case": "DRAFT-001 TITLE-001",
+      "verdict": "符合目标",
+      "note": "未经确认不得覆盖远端",
+      "cells": [
+        [
+          "已实现",
+          "保留最新版或用新操作 ID 保存",
+          "av:832,833,834,835 am:489"
+        ],
+        [
+          "已实现",
+          "最新与草稿分区，接受合并再保存",
+          "iv:906,907,908,909 im:631"
+        ],
+        [
+          "已实现",
+          "展示两版，确认更新版本和 ID",
+          "hv:779,780,781,782 hm:837,838,842"
+        ]
+      ]
+    },
+    {
+      "id": "T16",
+      "group": "事项与草稿",
+      "goal": "保存成功后移除本地草稿并刷新",
+      "basis": "p:179",
+      "case": "ITEM-002",
+      "verdict": "符合目标",
+      "note": "重开原入口确认已清理",
+      "cells": [
+        [
+          "已实现",
+          "discard 后由 action 刷新",
+          "am:193,513,514"
+        ],
+        [
+          "已实现",
+          "移除条目持久化再刷新",
+          "im:663,664,666"
+        ],
+        [
+          "已实现",
+          "删除对应文件再刷新",
+          "hm:876,877,881"
+        ]
+      ]
+    },
+    {
+      "id": "T17",
+      "group": "事项与草稿",
+      "goal": "编辑重试携带相同操作 ID 和原始版本",
+      "basis": "p:181,252",
+      "case": "DRAFT-001 补测·编辑丢响应",
+      "verdict": "符合目标",
+      "note": "同操作重试与用户确认合并的新写入需分开",
+      "cells": [
+        [
+          "已实现",
+          "待确认时阻止改写，保存沿用 ID",
+          "am:493,499 ar:336,338,355"
+        ],
+        [
+          "已实现",
+          "提交中锁定输入并保存 submittedLease",
+          "im:564,645 ir:247,249,254"
+        ],
+        [
+          "已实现",
+          "保留 pending、版本、租约、操作 ID",
+          "hm:784,850,856,871"
+        ]
+      ]
+    },
+    {
+      "id": "Y01",
+      "group": "同步与租约",
+      "goal": "前台约每两秒刷新，退后台停止",
+      "basis": "p:245",
+      "case": "SYNC-001",
+      "verdict": "符合目标",
+      "note": "请求耗时与串行处理会影响有效间隔",
+      "cells": [
+        [
+          "已实现",
+          "onStart 启轮询，onStop 取消",
+          "ax:23,24 am:125,131,135"
+        ],
+        [
+          "已实现",
+          "active 任务执行 observe，休眠 2 秒",
+          "iv:187,189 im:154,172"
+        ],
+        [
+          "已实现",
+          "页面显示启 2 秒定时，隐藏清除",
+          "hi:19,20 hm:351,354,466"
+        ]
+      ]
+    },
+    {
+      "id": "Y02",
+      "group": "同步与租约",
+      "goal": "持锁前台约每 20 秒续约",
+      "basis": "p:239",
+      "case": "LOCK-001 LOCK-002",
+      "verdict": "符合目标",
+      "note": "卡顿、挂起和断网需运行检查",
+      "cells": [
+        [
+          "已实现",
+          "elapsedRealtime 检查后续租",
+          "am:115,117 ar:326"
+        ],
+        [
+          "已实现",
+          "按 renewAt 定时续租",
+          "im:158,159,160 ir:230"
+        ],
+        [
+          "已实现",
+          "按 renewalAt 发 renew",
+          "hm:452,455,456"
+        ]
+      ]
+    },
+    {
+      "id": "Y03",
+      "group": "同步与租约",
+      "goal": "同账号另一会话也按只读处理",
+      "basis": "p:238,265 s:542",
+      "case": "LOCK-002",
+      "verdict": "符合目标",
+      "note": "服务比较会话标识，非昵称或用户 ID",
+      "cells": [
+        [
+          "已实现",
+          "按 lock.mine 判定",
+          "ar:53 ad:33 av:503"
+        ],
+        [
+          "已实现",
+          "按 lock.mine 判定",
+          "id:122 iv:627"
+        ],
+        [
+          "已实现",
+          "按 lock.mine 判定",
+          "hd:23 hm:144 hv:287"
+        ]
+      ]
+    },
+    {
+      "id": "Y04",
+      "group": "同步与租约",
+      "goal": "前台同步失败可识别，并保留最近快照",
+      "basis": "p:245 d:40",
+      "case": "DRAFT-001",
+      "verdict": "符合目标",
+      "note": "本行指网络失败，不包括 401",
+      "cells": [
+        [
+          "已实现",
+          "网络异常置 offline，出现中断提示",
+          "am:174 av:118,119 ar:151"
+        ],
+        [
+          "已实现",
+          "设置等待同步提示，保留缓存",
+          "im:90,207 iv:81,82"
+        ],
+        [
+          "已实现",
+          "设置 offline 状态，显示上次内容",
+          "hm:83,442 hv:977"
+        ]
+      ]
+    },
+    {
+      "id": "Y05",
+      "group": "同步与租约",
+      "goal": "远端删除或撤权后离开失效详情",
+      "basis": "p:58,216",
+      "case": "MEMBER-001 DELETE-001",
+      "verdict": "符合目标",
+      "note": "服务拒绝旧写入另列",
+      "cells": [
+        [
+          "已实现",
+          "当前清单消失则回面板",
+          "am:143,144,145"
+        ],
+        [
+          "已实现",
+          "找不到 path 末项时清空导航",
+          "im:203"
+        ],
+        [
+          "已实现",
+          "清 selected 与草稿，离开详情",
+          "hm:420,422,425,427"
+        ]
+      ]
+    },
+    {
+      "id": "Y06",
+      "group": "同步与租约",
+      "goal": "收件箱单独返回 401 也识别失效",
+      "basis": "p:66",
+      "case": "AUTH-005 补测·收件箱",
+      "verdict": "符合目标",
+      "note": "仅收件箱令牌失效也提示重登",
+      "cells": [
+        [
+          "已实现",
+          "收件箱 401 抛给会话处理",
+          "ar:199 am:126,128,169,171"
+        ],
+        [
+          "已实现",
+          "独立请求按会话代次处理 401",
+          "im:156,297,301,302,108,110"
+        ],
+        [
+          "已实现",
+          "收件箱异常 401 上抛给刷新",
+          "hr:102,104 hm:444,363,365"
+        ]
+      ]
+    },
+    {
+      "id": "Y07",
+      "group": "同步与租约",
+      "goal": "三机同在线，勾选进度在观察窗口内收敛",
+      "basis": "p:124,246",
+      "case": "SYNC-001",
+      "verdict": "待核",
+      "note": "只能确认机制，需三台设备记录首次可见时间",
+      "cells": [
+        [
+          "待确认",
+          "前台刷新并同步 snapshot",
+          "am:125,138,141"
+        ],
+        [
+          "待确认",
+          "按快照更新 todos",
+          "im:154,190,199"
+        ],
+        [
+          "待确认",
+          "周期更新 todos 与缓存",
+          "hm:354,405,411,416"
+        ]
+      ]
+    },
+    {
+      "id": "Q01",
+      "group": "扫码与协作邀请",
+      "goal": "创建者从成员页生成带留白的二维码和同一文字码",
+      "basis": "p:187 d:33",
+      "case": "SCAN-001",
+      "verdict": "符合目标",
+      "note": "需用另一平台真机扫码确认留白和可识别性",
+      "cells": [
+        [
+          "已实现",
+          "请求邀请码，传给二维码和文本",
+          "av:798,800,811 aq:45,53 am:366 ar:297"
+        ],
+        [
+          "已实现",
+          "请求邀请码，传给 InviteBadge 与文字",
+          "iv:860,861,866 iq:19 im:392 ir:212"
+        ],
+        [
+          "已实现",
+          "请求邀请码，渲染 QRCode 与文字",
+          "hv:839,842,844,846 hm:613"
+        ]
+      ]
+    },
+    {
+      "id": "Q02",
+      "group": "扫码与协作邀请",
+      "goal": "二维码按 togetherkeep 协议解析 16 位十六进制码",
+      "basis": "p:47,193",
+      "case": "SCAN-001 SCAN-002",
+      "verdict": "符合目标",
+      "note": "无关链接不能触发加入",
+      "cells": [
+        [
+          "已实现",
+          "前缀和正则校验，大写归一",
+          "aq:35,36,40,44"
+        ],
+        [
+          "已实现",
+          "前缀及 ASCII 十六进制校验",
+          "iq:5,9,16,26"
+        ],
+        [
+          "已实现",
+          "前缀、长度和字符表校验",
+          "hq:1,4,8,10"
+        ]
+      ]
+    },
+    {
+      "id": "Q03",
+      "group": "扫码与协作邀请",
+      "goal": "扫码成功只回填，确认后才请求加入",
+      "basis": "p:193",
+      "case": "SCAN-001",
+      "verdict": "符合目标",
+      "note": "六个跨端方向分别验收确认前后的可见性",
+      "cells": [
+        [
+          "已实现",
+          "扫码回调赋值，确认调用 join",
+          "av:884,888 aq:71,76 ar:296"
+        ],
+        [
+          "已实现",
+          "扫码完成只写 value，再由按钮提交",
+          "iv:778,785,786 im:244 ir:207"
+        ],
+        [
+          "已实现",
+          "系统扫码填 input，确认后提交",
+          "hv:203,207,1016,1017 hm:577"
+        ]
+      ]
+    },
+    {
+      "id": "Q04",
+      "group": "扫码与协作邀请",
+      "goal": "扫码取消、无相机或拒绝授权能手输",
+      "basis": "p:194 d:95",
+      "case": "SCAN-001 SCAN-002",
+      "verdict": "符合目标",
+      "note": "系统扫码器与自行取景实现不同，不能仅按权限声明判缺失",
+      "cells": [
+        [
+          "已实现",
+          "显式权限申请与相机检查",
+          "af:5 aq:73,86,90 av:886"
+        ],
+        [
+          "已实现",
+          "AVCapture 权限与返回手输入口",
+          "iplist:11 iz:37,44,50,55,60 iv:732"
+        ],
+        [
+          "已实现",
+          "系统扫码能力检测，异常回到手输",
+          "hv:196,197,212,213,1023"
+        ]
+      ]
+    },
+    {
+      "id": "Q05",
+      "group": "扫码与协作邀请",
+      "goal": "无关码给出提示，允许重扫",
+      "basis": "p:195",
+      "case": "SCAN-002",
+      "verdict": "符合目标",
+      "note": "真机检查先扫无关码再扫有效码",
+      "cells": [
+        [
+          "已实现",
+          "无效码反馈，可再次启动扫描",
+          "aq:74,82,95"
+        ],
+        [
+          "已实现",
+          "取景层提示无效且继续扫描",
+          "iz:19,27,174,180"
+        ],
+        [
+          "已实现",
+          "解析失败提示并恢复可扫状态",
+          "hv:205,209,216,1021"
+        ]
+      ]
+    },
+    {
+      "id": "Q06",
+      "group": "扫码与协作邀请",
+      "goal": "手输有效邀请码，过期使用给错误",
+      "basis": "p:45,195 s:725",
+      "case": "COLLAB-001 SCAN-002",
+      "verdict": "符合目标",
+      "note": "过期码不得新增成员",
+      "cells": [
+        [
+          "已实现",
+          "提交 join，保留服务错误",
+          "av:884 am:362,179 ar:296"
+        ],
+        [
+          "已实现",
+          "加入分支走一般错误处理",
+          "iv:777 im:240,244,113"
+        ],
+        [
+          "已实现",
+          "提交 join，显示 ServiceError",
+          "hv:1016 hm:577,362 hr:85"
+        ]
+      ]
+    },
+    {
+      "id": "Q07",
+      "group": "扫码与协作邀请",
+      "goal": "粘贴含内部空格的手输邀请码",
+      "basis": "",
+      "case": "补测·粘贴",
+      "verdict": "观察",
+      "note": "含空格的分段粘贴作为补测",
+      "cells": [
+        [
+          "已实现",
+          "去空白并大写",
+          "av:886"
+        ],
+        [
+          "已实现",
+          "去空白并大写",
+          "iv:735"
+        ],
+        [
+          "已实现",
+          "提交前去空白并大写",
+          "hv:1024 hm:575,577"
+        ]
+      ]
+    },
+    {
+      "id": "Q08",
+      "group": "扫码与协作邀请",
+      "goal": "邀请码复制及系统分享",
+      "basis": "d:33,96",
+      "case": "补测·分享",
+      "verdict": "符合目标",
+      "note": "iOS 分享附说明，另两端分享纯码",
+      "cells": [
+        [
+          "已实现",
+          "剪贴板和发送 Intent",
+          "av:804,807,808"
+        ],
+        [
+          "已实现",
+          "剪贴板和 ShareLink",
+          "iv:862,863"
+        ],
+        [
+          "已实现",
+          "系统剪贴板和 ShareController",
+          "hv:849,859,860"
+        ]
+      ]
+    },
+    {
+      "id": "I01",
+      "group": "扫码与协作邀请",
+      "goal": "创建时从最近协作人多选并显示人数",
+      "basis": "p:199,222,277",
+      "case": "INVITE-001",
+      "verdict": "符合目标",
+      "note": "选两人，取消一人再补回",
+      "cells": [
+        [
+          "已实现",
+          "最近列表选择多个 ID，人数实时显示",
+          "ac:337,354,355,374 am:248 ar:191"
+        ],
+        [
+          "已实现",
+          "本地 selectionDraft 切换并确认",
+          "iv:767 ic:305,306,328 im:272 ir:158"
+        ],
+        [
+          "已实现",
+          "切换 invitees，标题实时计数",
+          "hv:925,955,1039 hm:208,223 hr:111"
+        ]
+      ]
+    },
+    {
+      "id": "I02",
+      "group": "扫码与协作邀请",
+      "goal": "创建和定向邀请同一请求提交",
+      "basis": "p:84,199",
+      "case": "INVITE-001 INVITE-003",
+      "verdict": "符合目标",
+      "note": "服务原子回滚见服务端部分",
+      "cells": [
+        [
+          "已实现",
+          "请求携带 invitees",
+          "ac:338 am:233 ar:184,185"
+        ],
+        [
+          "已实现",
+          "请求携带 invitees 并检查回执",
+          "iv:778 im:251 ir:142,144"
+        ],
+        [
+          "已实现",
+          "有收件人时调用 createWithInvitations",
+          "hm:601 hr:118"
+        ]
+      ]
+    },
+    {
+      "id": "I03",
+      "group": "扫码与协作邀请",
+      "goal": "无效受邀人失败保留创建页并提示",
+      "basis": "p:200 ci:96",
+      "case": "INVITE-003",
+      "verdict": "符合目标",
+      "note": "鸿蒙只有整体提示，逐人标记不是本行要求",
+      "cells": [
+        [
+          "已实现",
+          "记录无效用户并标记不可用",
+          "am:235,236,238 ac:386"
+        ],
+        [
+          "已实现",
+          "保留无效 ID 和部分协作人不可用",
+          "im:240,287,288 iv:759"
+        ],
+        [
+          "已实现",
+          "错误转部分协作人不可用",
+          "hm:272,579,602"
+        ]
+      ]
+    },
+    {
+      "id": "I04",
+      "group": "扫码与协作邀请",
+      "goal": "成员页按账号发送定向邀请，仅创建者",
+      "basis": "p:199 ci:96",
+      "case": "INVITE-002 INVITE-003",
+      "verdict": "符合目标",
+      "note": "个人昵称与登录用户名要分开测",
+      "cells": [
+        [
+          "已实现",
+          "owner 保护用户名发送",
+          "av:764,768 am:264 ar:204"
+        ],
+        [
+          "已实现",
+          "ownerId 条件下发用户名",
+          "iv:842,846,849 im:345 ir:178"
+        ],
+        [
+          "已实现",
+          "创建者菜单和模型双重判断",
+          "hv:826,831,834 hm:258,261 hr:130"
+        ]
+      ]
+    },
+    {
+      "id": "I05",
+      "group": "扫码与协作邀请",
+      "goal": "已有清单成员页从最近协作人快速邀请",
+      "basis": "p:222,277",
+      "case": "补测·成员页快邀",
+      "verdict": "符合目标",
+      "note": "检查创建者身份与满员限制",
+      "cells": [
+        [
+          "已实现",
+          "成员页打开最近列表，按用户 ID 发送",
+          "av:770,722,734 am:246,264 ar:203"
+        ],
+        [
+          "已实现",
+          "成员页选择器立即发送",
+          "iv:854,855 ic:300,302"
+        ],
+        [
+          "已实现",
+          "选择协作人后点邀请发送 ID",
+          "hv:836,941,946 hm:200,208,261"
+        ]
+      ]
+    },
+    {
+      "id": "I06",
+      "group": "扫码与协作邀请",
+      "goal": "邀请横幅、多条计数及更多菜单入口",
+      "basis": "p:208",
+      "case": "INVITE-001",
+      "verdict": "符合目标",
+      "note": "收起横幅后仍能进入收件箱",
+      "cells": [
+        [
+          "已实现",
+          "首条、计数和协作邀请菜单",
+          "av:269,281,287"
+        ],
+        [
+          "已实现",
+          "首条、计数和工具栏兜底",
+          "iv:53,54,143"
+        ],
+        [
+          "已实现",
+          "首条、计数和更多菜单",
+          "hv:537,539,548,893"
+        ]
+      ]
+    },
+    {
+      "id": "I07",
+      "group": "扫码与协作邀请",
+      "goal": "接受前显示邀请人和标题且不展示事项",
+      "basis": "p:204 s:475,479",
+      "case": "INVITE-001",
+      "verdict": "符合目标",
+      "note": "服务可见性还由成员过滤保证",
+      "cells": [
+        [
+          "已实现",
+          "只解析标题与邀请人等摘要",
+          "ar:195,196 ac:411,412"
+        ],
+        [
+          "已实现",
+          "独立 Summary 类型无事项",
+          "id:170,173 ic:364,365"
+        ],
+        [
+          "已实现",
+          "邀请摘要接口仅含 id 与 title",
+          "hd:7,9 hv:908,909"
+        ]
+      ]
+    },
+    {
+      "id": "I08",
+      "group": "扫码与协作邀请",
+      "goal": "接受邀请后进入对应清单",
+      "basis": "p:209",
+      "case": "INVITE-001",
+      "verdict": "符合目标",
+      "note": "检查普通成员角色和完整数据",
+      "cells": [
+        [
+          "已实现",
+          "接受后刷新，按 todoId 展示",
+          "ac:415 am:253,257,258 ar:211"
+        ],
+        [
+          "已实现",
+          "接受后切协作，按 ID 推入详情",
+          "ic:370 im:315,321,323 ir:169"
+        ],
+        [
+          "已实现",
+          "接受后刷新，命中对应清单再打开",
+          "hv:912 hm:231,236,237 hr:121"
+        ]
+      ]
+    },
+    {
+      "id": "I09",
+      "group": "扫码与协作邀请",
+      "goal": "拒绝不入会，创建者可见已拒绝并重邀",
+      "basis": "p:203,210",
+      "case": "INVITE-002",
+      "verdict": "符合目标",
+      "note": "拒绝与撤回的终态分别取证",
+      "cells": [
+        [
+          "已实现",
+          "decline 后按拒绝状态展示重邀",
+          "ac:414 ar:210 av:779,791"
+        ],
+        [
+          "已实现",
+          "拒绝后分组，owner 可重邀",
+          "ic:369 id:152 iv:823,834"
+        ],
+        [
+          "已实现",
+          "拒绝分组及 manageInvitation 重邀",
+          "hv:911,824,883 hr:121,125"
+        ]
+      ]
+    },
+    {
+      "id": "I10",
+      "group": "扫码与协作邀请",
+      "goal": "创建者及其他已加入成员可撤回待确认邀请",
+      "basis": "p:202 ci:57",
+      "case": "INVITE-002",
+      "verdict": "符合目标",
+      "note": "撤回不限制为创建者",
+      "cells": [
+        [
+          "已实现",
+          "非已拒绝显示撤回",
+          "av:787,788 am:262 ar:207"
+        ],
+        [
+          "已实现",
+          "非已拒绝显示撤回",
+          "iv:829,830 im:330 ir:173"
+        ],
+        [
+          "已实现",
+          "非已拒绝显示撤回",
+          "hv:879,880 hm:247 hr:126"
+        ]
+      ]
+    },
+    {
+      "id": "I11",
+      "group": "扫码与协作邀请",
+      "goal": "已过期但仍属待确认的邀请也能撤回",
+      "basis": "p:202,232 ci:95,97",
+      "case": "INVITE-002 补测·过期撤回",
+      "verdict": "符合目标",
+      "note": "已拒绝不提供撤回",
+      "cells": [
+        [
+          "已实现",
+          "过期行保留撤回，创建者可重邀",
+          "ar:38 av:780,787,788,790"
+        ],
+        [
+          "已实现",
+          "过期行保留撤回，创建者可重邀",
+          "id:165 iv:821,829,830,833"
+        ],
+        [
+          "已实现",
+          "过期行保留撤回，创建者可重邀",
+          "hv:866,879,880,882 hm:250"
+        ]
+      ]
+    },
+    {
+      "id": "I12",
+      "group": "扫码与协作邀请",
+      "goal": "已过期邀请不可接受",
+      "basis": "p:211 ci:95 s:692,693",
+      "case": "INVITE-002",
+      "verdict": "符合目标",
+      "note": "Android 若页面未刷新仍可能点到旧邀请，服务拒绝",
+      "cells": [
+        [
+          "已实现",
+          "仅拉有效收件箱，过期由服务兜底",
+          "ar:194 ac:415 s:475"
+        ],
+        [
+          "已实现",
+          "本地过滤到期邀请，服务复核",
+          "id:176 im:49,315"
+        ],
+        [
+          "已实现",
+          "本地过滤并检查到期时间",
+          "hm:228,408,409"
+        ]
+      ]
+    },
+    {
+      "id": "I13",
+      "group": "扫码与协作邀请",
+      "goal": "发送邀请遇成员满额时提示",
+      "basis": "p:229 ci:94",
+      "case": "补测·50 人",
+      "verdict": "符合目标",
+      "note": "用 49 与 50 人两组复测",
+      "cells": [
+        [
+          "已实现",
+          "满员禁用并解析 members_full",
+          "av:763,769 am:177"
+        ],
+        [
+          "已实现",
+          "界面与模型检查 50，映射错误码",
+          "iv:852,853 im:284,342"
+        ],
+        [
+          "已实现",
+          "界面与模型检查 50，映射错误码",
+          "hv:828,839 hm:259,271"
+        ]
+      ]
+    },
+    {
+      "id": "I14",
+      "group": "扫码与协作邀请",
+      "goal": "成员列表区分创建者，移除其他成员需确认",
+      "basis": "p:215,216",
+      "case": "MEMBER-001",
+      "verdict": "符合目标",
+      "note": "检查旧设备租约被收回",
+      "cells": [
+        [
+          "已实现",
+          "创建者专属按钮，弹窗后调用",
+          "av:752,760,816 am:373 ar:298"
+        ],
+        [
+          "已实现",
+          "角色判断后弹确认框",
+          "iv:813,815,876 im:400 ir:217"
+        ],
+        [
+          "已实现",
+          "创建者专属移除操作后确认",
+          "hv:811,812,817 hm:617"
+        ]
+      ]
+    },
+    {
+      "id": "I15",
+      "group": "扫码与协作邀请",
+      "goal": "成员页选择器提供完成操作",
+      "basis": "p:277",
+      "case": "补测·成员页快邀",
+      "verdict": "符合目标",
+      "note": "选择立即提交，完成只负责返回",
+      "cells": [
+        [
+          "已实现",
+          "完成关闭选择器",
+          "av:719,734"
+        ],
+        [
+          "已实现",
+          "完成关闭选择器",
+          "iv:855 ic:328"
+        ],
+        [
+          "已实现",
+          "完成返回成员页",
+          "hv:931,946"
+        ]
+      ]
+    },
+    {
+      "id": "I16",
+      "group": "扫码与协作邀请",
+      "goal": "邀请码失效和已使用后服务端拒绝再次入会",
+      "basis": "p:187,188,195 s:724,732",
+      "case": "SCAN-002",
+      "verdict": "符合目标",
+      "note": "对已消费码和过期码分别验证",
+      "cells": [
+        [
+          "已实现",
+          "提交同一 join 并读取错误",
+          "ar:126,296"
+        ],
+        [
+          "已实现",
+          "提交同一 join 并读取错误",
+          "ir:106,207"
+        ],
+        [
+          "已实现",
+          "提交同一 join 并读取错误",
+          "hr:85,88 hm:577"
+        ]
+      ]
+    },
+    {
+      "id": "D01",
+      "group": "归档与删除",
+      "goal": "长按菜单归档仅改变本人状态",
+      "basis": "p:134 s:535,602",
+      "case": "ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "其他账号需同步核对未受影响",
+      "cells": [
+        [
+          "已实现",
+          "菜单按 id 更新本地 archivedByMe",
+          "ac:297 am:277,279 ar:215"
+        ],
+        [
+          "已实现",
+          "菜单请求并应用 archivedByMe",
+          "ic:251 im:360,365 ir:184"
+        ],
+        [
+          "已实现",
+          "菜单按 id 调用 archive，更新副本",
+          "hv:386,420 hm:288,293 hr:133"
+        ]
+      ]
+    },
+    {
+      "id": "D02",
+      "group": "归档与删除",
+      "goal": "归档详情显示已归档，可通过详情或长按取消",
+      "basis": "p:119,135",
+      "case": "ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "三种来源各测两种入口",
+      "cells": [
+        [
+          "已实现",
+          "详情和菜单共用 setArchived",
+          "av:595,596 ac:293,297"
+        ],
+        [
+          "已实现",
+          "详情和菜单共用 toggleArchive",
+          "iv:547,548 ic:251,255"
+        ],
+        [
+          "已实现",
+          "详情和菜单共用 archive",
+          "hv:376,420,668,669"
+        ]
+      ]
+    },
+    {
+      "id": "D03",
+      "group": "归档与删除",
+      "goal": "取消归档还原来源，缺失或不匹配回全部",
+      "basis": "p:135",
+      "case": "ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "覆盖共享变个人和跨设备无来源",
+      "cells": [
+        [
+          "已实现",
+          "保存枚举并复查 includes",
+          "am:284,286,291,292 ar:239"
+        ],
+        [
+          "已实现",
+          "保存原筛选，复查当前清单",
+          "im:369,371,373,376 ir:202"
+        ],
+        [
+          "已实现",
+          "保留原分类，核对当前成员类别",
+          "hm:296,300,302,304 hr:139"
+        ]
+      ]
+    },
+    {
+      "id": "D04",
+      "group": "归档与删除",
+      "goal": "取消归档请求被拒时保留状态并提示重试",
+      "basis": "p:136",
+      "case": "ARCHIVE-001",
+      "verdict": "符合目标",
+      "note": "约定一般业务拒绝，401 单独处理",
+      "cells": [
+        [
+          "已实现",
+          "成功后才改状态，失败覆盖文案",
+          "am:276,277,278,198"
+        ],
+        [
+          "已实现",
+          "回执后写入，通用协作错误提示",
+          "im:360,365,289"
+        ],
+        [
+          "已实现",
+          "回执后改副本，失败转协作错误",
+          "hm:288,289,293,272"
+        ]
+      ]
+    },
+    {
+      "id": "D05",
+      "group": "归档与删除",
+      "goal": "仅清单创建者可在长按及详情发起删除",
+      "basis": "p:140",
+      "case": "DELETE-001",
+      "verdict": "符合目标",
+      "note": "旧版无标题版本的清单另需兼容核对",
+      "cells": [
+        [
+          "已实现",
+          "菜单和更多检查 ownerId",
+          "ac:298 av:588 am:383,384"
+        ],
+        [
+          "已实现",
+          "菜单和详情均验证创建者",
+          "ic:257 iv:589 im:431"
+        ],
+        [
+          "已实现",
+          "动作表与详情均验证创建者",
+          "hv:377,722,723 hm:626"
+        ]
+      ]
+    },
+    {
+      "id": "D06",
+      "group": "归档与删除",
+      "goal": "删除清单前二次确认，提示协作者失去清单",
+      "basis": "p:140 d:37",
+      "case": "DELETE-001",
+      "verdict": "符合目标",
+      "note": "另测取消不删除",
+      "cells": [
+        [
+          "已实现",
+          "两处确认共用警告",
+          "av:356,385,647,648"
+        ],
+        [
+          "已实现",
+          "面板和详情弹窗告知不可恢复",
+          "iv:107,115,600,603"
+        ],
+        [
+          "已实现",
+          "复用确认弹窗及警告",
+          "hv:730,731,733"
+        ]
+      ]
+    },
+    {
+      "id": "D07",
+      "group": "归档与删除",
+      "goal": "他人持锁期间暂停删除",
+      "basis": "p:141,174 s:765",
+      "case": "DELETE-001 DELETE-002",
+      "verdict": "符合目标",
+      "note": "鸿蒙长按仍显示删除，选择后受守卫拦截",
+      "cells": [
+        [
+          "已实现",
+          "入口禁用并检查当前 blocked",
+          "ac:300 av:616 am:382"
+        ],
+        [
+          "已实现",
+          "禁用操作并复查 readOnly",
+          "ic:259 iv:592,620 im:430"
+        ],
+        [
+          "已实现",
+          "长按动作检查 blocked，详情禁用",
+          "hv:428,429,709,723"
+        ]
+      ]
+    },
+    {
+      "id": "D08",
+      "group": "归档与删除",
+      "goal": "仅事项创建者可左滑删除，且二次确认",
+      "basis": "p:174,175",
+      "case": "DELETE-002",
+      "verdict": "符合目标",
+      "note": "覆盖清单创建者不能删除他人事项及旧事项无创建者",
+      "cells": [
+        [
+          "已实现",
+          "creatorId 决定左滑及确认",
+          "av:516,616,647 am:383"
+        ],
+        [
+          "已实现",
+          "creatorId 决定 swipeActions 和确认",
+          "iv:604,607,620,649"
+        ],
+        [
+          "已实现",
+          "创建者可左滑，确认后再校验",
+          "hv:709,730,733 hm:626"
+        ]
+      ]
+    },
+    {
+      "id": "D09",
+      "group": "归档与删除",
+      "goal": "删除重试带稳定操作 ID",
+      "basis": "p:252 s:753",
+      "case": "DELETE-001 DELETE-002",
+      "verdict": "符合目标",
+      "note": "同一删除结果可通过服务回执确认",
+      "cells": [
+        [
+          "已实现",
+          "动作名、清单 ID 和事项 ID 拼接",
+          "ar:300,301"
+        ],
+        [
+          "已实现",
+          "按同一组标识生成请求 ID",
+          "ir:222,224"
+        ],
+        [
+          "已实现",
+          "按同一组标识生成请求 ID",
+          "hm:628,629,630"
+        ]
+      ]
+    },
+    {
+      "id": "D10",
+      "group": "归档与删除",
+      "goal": "列表额外提供左滑删除清单",
+      "basis": "",
+      "case": "DELETE-001 补测·左滑",
+      "verdict": "观察",
+      "note": "源码反向发现，和长按删除共用确认逻辑",
+      "cells": [
+        [
+          "已实现",
+          "列表启用 SwipeDelete",
+          "av:531 ac:267"
+        ],
+        [
+          "已实现",
+          "列表启用 swipeActions",
+          "iv:424 ic:220,222"
+        ],
+        [
+          "已实现",
+          "列表尾部 swipeAction",
+          "hv:587,604"
+        ]
+      ]
+    },
+    {
+      "id": "R01",
+      "group": "事项操作记录",
+      "goal": "消费快照的最新记录和总条数",
+      "basis": "ct:11,29,30 s:549,550",
+      "case": "RECORD-001",
+      "verdict": "符合目标",
+      "note": "旧快照兼容另列",
+      "cells": [
+        [
+          "已实现",
+          "解析 lastRecord 和 recordCount",
+          "ar:44,50,51 ad:23,24"
+        ],
+        [
+          "已实现",
+          "解码最新记录和总数",
+          "id:51,53,78,79 ir:133"
+        ],
+        [
+          "已实现",
+          "快照和乐观更新保留两字段",
+          "hr:98 hd:15,20 hm:663,664"
+        ]
+      ]
+    },
+    {
+      "id": "R02",
+      "group": "事项操作记录",
+      "goal": "详情常显最新操作人、动作、时间、首字和本人标记",
+      "basis": "p:118,299",
+      "case": "RECORD-001 SYNC-001",
+      "verdict": "符合目标",
+      "note": "无记录时不占行",
+      "cells": [
+        [
+          "已实现",
+          "首字、本人、动作与本地时间",
+          "av:631,677,679,682,686,688"
+        ],
+        [
+          "已实现",
+          "首字、本人、动作与本地时间",
+          "iv:644,345,352,319,324,326,327 im:424"
+        ],
+        [
+          "已实现",
+          "首字、本人、动作与本地时间",
+          "hv:707,626,628,630,631,632 hm:96"
+        ]
+      ]
+    },
+    {
+      "id": "R03",
+      "group": "事项操作记录",
+      "goal": "卡片只显示操作人和动作",
+      "basis": "ct:75",
+      "case": "RECORD-001 SYNC-001",
+      "verdict": "符合目标",
+      "note": "均省略本人、时间和头像",
+      "cells": [
+        [
+          "已实现",
+          "仅姓名及动作",
+          "av:443,454,455"
+        ],
+        [
+          "已实现",
+          "仅姓名及动作",
+          "iv:477,480,481"
+        ],
+        [
+          "已实现",
+          "仅姓名及动作",
+          "hv:452,461,462"
+        ]
+      ]
+    },
+    {
+      "id": "R04",
+      "group": "事项操作记录",
+      "goal": "记录大于一条时独立展开收起，按需获取历史",
+      "basis": "p:118 ct:36,74",
+      "case": "RECORD-001",
+      "verdict": "符合目标",
+      "note": "多于一条才有入口，点击不进入正文编辑",
+      "cells": [
+        [
+          "已实现",
+          "单独按钮按需请求，收起移除",
+          "av:631,692,693 am:64,67,76 ar:329"
+        ],
+        [
+          "已实现",
+          "独立按钮切换展开，内存复用",
+          "iv:354,358,644 im:485,493,510 ir:242"
+        ],
+        [
+          "已实现",
+          "独立按钮按需取全量，收起移除",
+          "hv:707,636,640 hm:103,108,117 hr:94,95"
+        ]
+      ]
+    },
+    {
+      "id": "R05",
+      "group": "事项操作记录",
+      "goal": "历史最新在前，时间按本地今天、当年、跨年格式",
+      "basis": "p:282 ct:36",
+      "case": "RECORD-001",
+      "verdict": "符合目标",
+      "note": "按服务追加顺序反转，同秒无需额外排序",
+      "cells": [
+        [
+          "已实现",
+          "倒序和设备时区三种日期",
+          "am:76 av:659,662,663,664,688"
+        ],
+        [
+          "已实现",
+          "倒序和本地日历三种日期",
+          "im:483 io:16,21,29,30,31 iv:320,348"
+        ],
+        [
+          "已实现",
+          "倒序和本地日期三种格式",
+          "hm:117,24,28,29 hv:632"
+        ]
+      ]
+    },
+    {
+      "id": "R06",
+      "group": "事项操作记录",
+      "goal": "首次加载中与失败保留最新一条，可点重试",
+      "basis": "ct:74",
+      "case": "RECORD-001 补测·历史故障",
+      "verdict": "符合目标",
+      "note": "非授权错误允许重试，401 回登录",
+      "cells": [
+        [
+          "已实现",
+          "快照兜底，加载和重试按钮",
+          "av:677,693,697,698 am:64,84"
+        ],
+        [
+          "已实现",
+          "无历史回退最新记录，失败可重试",
+          "iv:352,357,378,379 im:496,516"
+        ],
+        [
+          "已实现",
+          "快照兜底，加载和重试按钮",
+          "hv:626,637,640 hm:96,101,105,121"
+        ]
+      ]
+    },
+    {
+      "id": "R07",
+      "group": "事项操作记录",
+      "goal": "已展开时数量改变重新获取，仅内存保存全历史",
+      "basis": "ct:76 adr4:7",
+      "case": "RECORD-001",
+      "verdict": "符合目标",
+      "note": "清单缓存只包含摘要和总数",
+      "cells": [
+        [
+          "已实现",
+          "内存状态按记录数重读",
+          "am:61,95,97,142,155 ar:157"
+        ],
+        [
+          "已实现",
+          "按数量清缓存并重新调度",
+          "im:42,145,201,531,532,549,553 ir:269"
+        ],
+        [
+          "已实现",
+          "按数量变化重读内存数组",
+          "hm:55,137,138,381,414,416"
+        ]
+      ]
+    },
+    {
+      "id": "R08",
+      "group": "事项操作记录",
+      "goal": "旧服务缺记录字段时清单仍可打开",
+      "basis": "p:340 ct:9",
+      "case": "RECORD-002 补测·旧响应",
+      "verdict": "符合目标",
+      "note": "缺少字段不展示记录",
+      "cells": [
+        [
+          "已实现",
+          "可空对象，计数默认 0",
+          "ar:50,51 av:671"
+        ],
+        [
+          "已实现",
+          "可选解码与默认计数",
+          "id:78,79 iv:345"
+        ],
+        [
+          "已实现",
+          "可选字段与空值保护",
+          "hd:20 hr:98 hv:707 hm:107"
+        ]
+      ]
+    },
+    {
+      "id": "R09",
+      "group": "事项操作记录",
+      "goal": "已展开时二次拉取失败也应常显最新记录",
+      "basis": "p:282 ct:74",
+      "case": "补测·已展开再失败",
+      "verdict": "符合目标",
+      "note": "验证次序颠倒与退出后迟到响应",
+      "cells": [
+        [
+          "已实现",
+          "重新请求清除旧行，失败回退摘要",
+          "am:72,73,77,84,97 av:677"
+        ],
+        [
+          "已实现",
+          "清旧历史和令牌，回退最新一条",
+          "im:532,535,516 iv:347,352"
+        ],
+        [
+          "已实现",
+          "替换载入状态，失败显示最新摘要",
+          "hm:96,112,113,123,124 hv:626"
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "group": "事项操作记录",
+      "goal": "未知记录动作降级为操作，不能损坏快照",
+      "basis": "ct:19",
+      "case": "补测·未知动作",
+      "verdict": "符合目标",
+      "note": "覆盖服务新增动作",
+      "cells": [
+        [
+          "已实现",
+          "未知字符串显示操作",
+          "ad:15,19 av:686"
+        ],
+        [
+          "已实现",
+          "未知字符串显示操作",
+          "id:30,35,38 iv:326"
+        ],
+        [
+          "已实现",
+          "未知字符串显示操作",
+          "hm:21 hv:631"
+        ]
+      ]
+    },
+    {
+      "id": "R11",
+      "group": "事项操作记录",
+      "goal": "展开期间，成员或最新操作人改名后更新记录",
+      "basis": "ct:21",
+      "case": "补测·改名",
+      "verdict": "符合目标",
+      "note": "按当前成员与最新记录可见的改名判断。已离开且非最新操作人改名没有变化信号，持续展开时不保证实时刷新",
+      "cells": [
+        [
+          "已实现",
+          "成员或最新记录变化触发重读",
+          "am:95,96,97,142 s:521"
+        ],
+        [
+          "已实现",
+          "成员或最新记录变化触发重读",
+          "im:201,527,530,532,553 s:521"
+        ],
+        [
+          "已实现",
+          "成员或最新记录变化触发重读",
+          "hm:131,137,138,414 s:521"
+        ]
+      ]
+    },
+    {
+      "id": "R12",
+      "group": "事项操作记录",
+      "goal": "记录区左侧竖线，卡片与详情按操作区分颜色",
+      "basis": "d:69",
+      "case": "RECORD-001 补测·样式",
+      "verdict": "符合目标",
+      "note": "本轮新增检查，实际对比度和字号需设备确认",
+      "cells": [
+        [
+          "已实现",
+          "缩进竖线，勾选用完成色",
+          "av:455,456,675,685"
+        ],
+        [
+          "已实现",
+          "前导竖线，勾选用完成色",
+          "iv:326,369,482"
+        ],
+        [
+          "已实现",
+          "左边框，勾选用完成色",
+          "hv:463,631,643"
+        ]
+      ]
+    },
+    {
+      "id": "S01",
+      "group": "服务端责任",
+      "goal": "30 天会话，退出与过期使旧锁不可用",
+      "basis": "p:65,266",
+      "case": "AUTH-005 LOCK-002",
+      "verdict": "服务端",
+      "note": "创建时设置会话期限，退出删会话级联租约，过期锁由查询排除",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:22,50,335,391,442,559"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:22,50,335,391,442,559"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:22,50,335,391,442,559"
+        ]
+      ]
+    },
+    {
+      "id": "S02",
+      "group": "服务端责任",
+      "goal": "注册口令使用随机盐及 PBKDF2-HMAC-SHA256",
+      "basis": "p:270",
+      "case": "AUTH-003",
+      "verdict": "服务端",
+      "note": "仅核对仓内实现，不推断部署配置",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:368,369,383,384"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:368,369,383,384"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:368,369,383,384"
+        ]
+      ]
+    },
+    {
+      "id": "S03",
+      "group": "服务端责任",
+      "goal": "清单级互斥、60 秒租约和会话绑定",
+      "basis": "p:238,239,240",
+      "case": "LOCK-001 LOCK-002",
+      "verdict": "服务端",
+      "note": "标题与正文共享同一清单键，续租和解锁检查会话和租约",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:21,50,615,619,624,745"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:21,50,615,619,624,745"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:21,50,615,619,624,745"
+        ]
+      ]
+    },
+    {
+      "id": "S04",
+      "group": "服务端责任",
+      "goal": "读取按成员过滤，移除成员撤销租约和旧写入",
+      "basis": "p:216,258,259",
+      "case": "MEMBER-001 COLLAB-001",
+      "verdict": "服务端",
+      "note": "只返回当前成员清单，旧请求仍需成员身份及有效租约",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:554,581,648,651,713,718"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:554,581,648,651,713,718"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:554,581,648,651,713,718"
+        ]
+      ]
+    },
+    {
+      "id": "S05",
+      "group": "服务端责任",
+      "goal": "创建时邀请 ID 去重、最多 50，非法回滚",
+      "basis": "p:84,200",
+      "case": "INVITE-003",
+      "verdict": "服务端",
+      "note": "写事务先校验 ID，再创建清单和邀请",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,817,820,830,833,835,841,843"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,817,820,830,833,835,841,843"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,817,820,830,833,835,841,843"
+        ]
+      ]
+    },
+    {
+      "id": "S06",
+      "group": "服务端责任",
+      "goal": "最近协作人排本人、去重、时间倒序、最多 20",
+      "basis": "p:221",
+      "case": "INVITE-001",
+      "verdict": "服务端",
+      "note": "核对共同清单过滤与排序",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:460,463,464,465,466"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:460,463,464,465,466"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:460,463,464,465,466"
+        ]
+      ]
+    },
+    {
+      "id": "S07",
+      "group": "服务端责任",
+      "goal": "24 小时邀请码，16 位大写十六进制，新成员加入后消费",
+      "basis": "p:187,188",
+      "case": "SCAN-002",
+      "verdict": "服务端",
+      "note": "同一旧成员与新用户消费要区分",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,706,708,723,724,728,732"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,706,708,723,724,728,732"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,706,708,723,724,728,732"
+        ]
+      ]
+    },
+    {
+      "id": "S08",
+      "group": "服务端责任",
+      "goal": "定向邀请刷新同一条记录及有效期",
+      "basis": "p:201 ci:95,96",
+      "case": "INVITE-002",
+      "verdict": "服务端",
+      "note": "按清单和被邀请人冲突更新",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,671,672,673,674"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,671,672,673,674"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:23,671,672,673,674"
+        ]
+      ]
+    },
+    {
+      "id": "S09",
+      "group": "服务端责任",
+      "goal": "发送和接受均检查 50 名正式成员上限",
+      "basis": "p:229 ci:94",
+      "case": "补测·50 人",
+      "verdict": "服务端",
+      "note": "待确认不占正式名额",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:26,330,585,659,660,695"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:26,330,585,659,660,695"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:26,330,585,659,660,695"
+        ]
+      ]
+    },
+    {
+      "id": "S10",
+      "group": "服务端责任",
+      "goal": "接受和拒绝同一邀请可重复确认，过期不得新接受",
+      "basis": "p:211 ci:90",
+      "case": "INVITE-002",
+      "verdict": "服务端",
+      "note": "检查邀请归属、状态及是否仍为成员",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:679,686,689,692,695"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:679,686,689,692,695"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:679,686,689,692,695"
+        ]
+      ]
+    },
+    {
+      "id": "S11",
+      "group": "服务端责任",
+      "goal": "成员可以撤回已过期待确认邀请",
+      "basis": "p:202 ci:97",
+      "case": "INVITE-002 补测·过期撤回",
+      "verdict": "服务端",
+      "note": "过期是待确认邀请的展示状态，成员可以撤回",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:484,485,569,571"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:484,485,569,571"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:484,485,569,571"
+        ]
+      ]
+    },
+    {
+      "id": "S12",
+      "group": "服务端责任",
+      "goal": "撤回成功后重试究竟返回成功还是 404",
+      "basis": "p:211 ci:76,97",
+      "case": "补测·重复撤回",
+      "verdict": "服务端",
+      "note": "基线冲突。PRD 要求重复成功，契约对不存在返回 404，服务删除后重试走 404，需产品裁定",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:131,132,571,573,574"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:131,132,571,573,574"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:131,132,571,573,574"
+        ]
+      ]
+    },
+    {
+      "id": "S13",
+      "group": "服务端责任",
+      "goal": "同一写入重放由账号、操作 ID 和内容签名校验",
+      "basis": "p:252,253",
+      "case": "ITEM-002 DELETE-001",
+      "verdict": "服务端",
+      "note": "写入和回执使用同一事务，回执存在时按内容确认",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,753,787,800,807,824,860,877"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,753,787,800,807,824,860,877"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:330,753,787,800,807,824,860,877"
+        ]
+      ]
+    },
+    {
+      "id": "S14",
+      "group": "服务端责任",
+      "goal": "勾选仅真实状态变化追加一条记录",
+      "basis": "ct:49 adr4:21",
+      "case": "RECORD-001",
+      "verdict": "服务端",
+      "note": "重复同目标不追加，不能用二次点击模拟同目标",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:631,636,638,641,642"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:631,636,638,641,642"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:631,636,638,641,642"
+        ]
+      ]
+    },
+    {
+      "id": "S15",
+      "group": "服务端责任",
+      "goal": "仅成员可读本清单事项历史，按追加顺序返回",
+      "basis": "ct:36,52",
+      "case": "RECORD-002",
+      "verdict": "服务端",
+      "note": "按当前资料解析操作人，不依赖其仍在清单中",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:350,515,517,520,522"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:350,515,517,520,522"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:350,515,517,520,522"
+        ]
+      ]
+    },
+    {
+      "id": "S16",
+      "group": "服务端责任",
+      "goal": "删除事项或清单时历史及关联对象同步清理",
+      "basis": "p:142,163 ct:53",
+      "case": "DELETE-001 RECORD-002",
+      "verdict": "服务端",
+      "note": "外键启用，事项历史走级联，清单删除还清理成员、邀请及租约",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:79,266,761,763,767,769,771,774,776"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:79,266,761,763,767,769,771,774,776"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:79,266,761,763,767,769,771,774,776"
+        ]
+      ]
+    },
+    {
+      "id": "S17",
+      "group": "服务端责任",
+      "goal": "旧数据迁移，标题版本默认 1，无创建者事项拒绝单删",
+      "basis": "p:336,337",
+      "case": "DELETE-002",
+      "verdict": "服务端",
+      "note": "旧库实际升级需隔离样本",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:249,250,255,758,761,762"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:249,250,255,758,761,762"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:249,250,255,758,761,762"
+        ]
+      ]
+    },
+    {
+      "id": "S18",
+      "group": "服务端责任",
+      "goal": "归档仅影响当前成员，保留清单内容",
+      "basis": "p:134 ci:60,61",
+      "case": "ARCHIVE-001",
+      "verdict": "服务端",
+      "note": "个人归档映射与完整快照分别处理",
+      "cells": [
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:535,546,548,549,602,607"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:535,546,548,549,602,607"
+        ],
+        [
+          "不适用",
+          "由共享服务执行",
+          "s:535,546,548,549,602,607"
+        ]
+      ]
+    }
+  ]
+}
