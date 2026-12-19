@@ -1,0 +1,29 @@
+{
+  "output": "test-results/visual-20261219-0940/first/pages.json",
+  "pending": {},
+  "preflight": {
+    "python": "3.12.10",
+    "host": "win32",
+    "errors": [],
+    "pillow": "13.0.0",
+    "devices": {
+      "Android": {
+        "tool": "$ANDROID_HOME/platform-tools/adb.exe",
+        "targets": {
+          "emulator-5554": "device"
+        },
+        "target": "emulator-5554"
+      },
+      "HarmonyOS": {
+        "tool": "$DEVECO_HOME/sdk/default/openharmony/toolchains/hdc.exe",
+        "targets": {
+          "127.0.0.1:5557": "Connected"
+        },
+        "target": "127.0.0.1:5557"
+      },
+      "iOS": {
+        "error": "本地 iOS 模拟器需要 macOS 和 Xcode"
+      }
+    }
+  }
+}

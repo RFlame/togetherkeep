@@ -1,0 +1,27 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "767220D714CE43D7EF2DA2C3CD7F50A2E1AC6403AD99ACE487F49888EFA869F2",
+    "Path": "TogetherKeepAndroid/app/src/main/java/com/togetherkeep/android/features/todos/presentation/TodoListScreen.kt"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "E922229F480932706D17A1BF54EF0F3EFC0129A12A7A83C4966889D9B5B7936A",
+    "Path": "TogetherKeepHarmony/entry/src/main/ets/features/todos/presentation/TodoListScreen.ets"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "CA6FD40D1641E8F56660008733AC089F4CF67167632A7C6C2DDD1977B1D6E61D",
+    "Path": "TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListScreen.swift"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "CA1A38B9882A1013174EDA0A59D889FECBA59DA5AD9476E2E637762FA7FD3EC0",
+    "Path": "TogetherKeepHarmony/entry/build/default/outputs/default/entry-default-unsigned.hap"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "2BB08CB24D09D2752CB64AD3B1616EC7CA0A002C85DCB7D57D7C2FE916DCD13A",
+    "Path": "TogetherKeepAndroid/app/build/outputs/apk/debug/app-debug.apk"
+  }
+]

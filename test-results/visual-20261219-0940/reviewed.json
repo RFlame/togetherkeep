@@ -1,0 +1,34 @@
+[
+  {
+    "id": "AUTH-LOGIN",
+    "title": "登录",
+    "state": "空表单",
+    "feature": "用户名、密码、同步服务、登录",
+    "route": "未登录启动 → 默认登录，键盘收起，不提交",
+    "design": "docs/visual-design/auth/android-login.png",
+    "version": "v1.6 · c47e4dccea",
+    "source": "design/todo-ui-design.html · authView() / login",
+    "watch": [
+      "design/todo-ui-design.html",
+      "docs/DESIGN.md",
+      "docs/visual-design/auth/harmony-login.png",
+      "docs/visual-design/auth/ios-login.png"
+    ]
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "title": "注册",
+    "state": "空表单",
+    "feature": "用户名、密码至少 6 个字符、同步服务、注册并进入面板",
+    "route": "未登录启动 → 点击顶部「注册」，键盘收起，不提交",
+    "design": "docs/visual-design/auth/android-register.png",
+    "version": "v1.6 · c47e4dccea",
+    "source": "design/todo-ui-design.html · authView() / register",
+    "watch": [
+      "design/todo-ui-design.html",
+      "docs/DESIGN.md",
+      "docs/visual-design/auth/harmony-register.png",
+      "docs/visual-design/auth/ios-register.png"
+    ]
+  }
+]

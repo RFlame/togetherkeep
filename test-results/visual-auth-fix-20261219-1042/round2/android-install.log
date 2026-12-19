@@ -1,0 +1,17 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.togetherkeep.android/.app.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.android.systemui/com.android.wm.shell.packageupdate.PackageUpdateActivity
+TotalTime: 0
+WaitTime: 127
+Complete
+Starting: Intent { cmp=com.togetherkeep.android/.app.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.togetherkeep.android/.app.MainActivity
+TotalTime: 3372
+WaitTime: 3389
+Complete

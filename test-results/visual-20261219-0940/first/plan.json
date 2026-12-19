@@ -1,0 +1,62 @@
+{
+  "title": "togetherkeep",
+  "source": "docs/visual-pages.md",
+  "installation": {
+    "Android": {
+      "startup": "已检测到在线目标，待核实应用版本和前台"
+    },
+    "HarmonyOS": {
+      "startup": "已检测到在线目标，待核实应用版本和前台"
+    },
+    "iOS": {
+      "startup": "前置检测未通过，本地 iOS 模拟器需要 macOS 和 Xcode"
+    }
+  },
+  "mode": "本地实测",
+  "pages": [
+    {
+      "id": "AUTH-LOGIN",
+      "title": "登录",
+      "state": "空表单",
+      "feature": "用户名、密码、同步服务、登录",
+      "route": "未登录启动 → 默认登录，键盘收起，不提交",
+      "design": "../../../docs/visual-design/auth/android-login.png",
+      "version": "v1.6 · c47e4dccea",
+      "designHash": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+      "results": [
+        {
+          "platform": "Android"
+        },
+        {
+          "platform": "HarmonyOS"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本地 iOS 模拟器需要 macOS 和 Xcode"
+        }
+      ]
+    },
+    {
+      "id": "AUTH-REGISTER",
+      "title": "注册",
+      "state": "空表单",
+      "feature": "用户名、密码至少 6 个字符、同步服务、注册并进入面板",
+      "route": "未登录启动 → 点击顶部「注册」，键盘收起，不提交",
+      "design": "../../../docs/visual-design/auth/android-register.png",
+      "version": "v1.6 · c47e4dccea",
+      "designHash": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+      "results": [
+        {
+          "platform": "Android"
+        },
+        {
+          "platform": "HarmonyOS"
+        },
+        {
+          "platform": "iOS",
+          "skip": "本地 iOS 模拟器需要 macOS 和 Xcode"
+        }
+      ]
+    }
+  ]
+}

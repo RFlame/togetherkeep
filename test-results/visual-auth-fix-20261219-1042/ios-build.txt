@@ -1,0 +1,8 @@
+9EE4F508-44DF-4431-9888-AD9510445BC0
+Xcode 26.3
+Build version 17C529
+** TEST BUILD SUCCEEDED **
+ca6fd40d1641e8f56660008733ac089f4cf67167632a7c6c2ddd1977b1d6e61d  TogetherKeepiOS/Sources/Features/Todos/Presentation/TodoListScreen.swift
+09e67bb45a40f665db25dc3f49aeb892ae820444d2ef974b173fe08cefe8668e  dd/Build/Products/Debug-iphonesimulator/TogetherKeepiOS.app/TogetherKeepiOS.debug.dylib
+1.0
+1
