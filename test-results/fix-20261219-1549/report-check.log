@@ -1,0 +1,9 @@
+title: 相互记 · v1.6 三端视觉修复复测（卸载重装后） · 视觉还原度
+coverage: 已评分 187 / 312 · 共同画面 60 张 · 每页每端仅 100 分通过。
+foot: 共同画面均分 100.062 张已评 · 62 张通过 100.062 张已评 · 62 张通过 100.063 张已评 · 63 张通过
+counts: {"articles": 104, "summaryValues": 187, "actualValues": 187, "designImgs": 65, "noScore": 125, "good": 187, "scroll": [1512, 1512]}
+img elements in DOM: 252 （原生懒加载，页面顶部尚未出帧；解码情况见下面第 30 页的检查）
+summary link: #page-1 → location.hash #page-1
+magnify clicked: True | zoom images: 1 | decoded: 1 | dialog open: True | overlay mode after 叠图: 1 | closed after Esc: True
+page-30 screen images: {"n": 4, "ready": 4, "broken": 0} | all decoded: True
+script errors: [] | console errors: [] | external requests: []
