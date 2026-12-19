@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
   <path fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
-        d="M3 6l2 2 3-4 M11 6h10 M3 13l2 2 3-4 M11 13h10 M4 20h3 M11 20h10"/>
+        d="m3.5 7 2 2 3.5-4M12 7h8.5M12 12h8.5M12 17h8.5"/>
+  <path fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+        d="m3.5 17 2 2 3.5-4"/>
 </svg>

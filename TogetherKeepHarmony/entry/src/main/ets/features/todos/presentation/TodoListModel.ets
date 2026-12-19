@@ -1,7 +1,7 @@
 import { util } from '@kit.ArkTS'
 import { CheckRecord, Acquired, Created, Draft, Invitation, Item, Payload, ServiceError, TITLE_DRAFT_KEY, Todo, TodoRepository, User } from '../domain/TodoRepository'
 import { Gender, Profile, ProfileUpdate } from '../domain/TodoRepository'
-import { CreatedWithInvitations, DirectedInvitation, IncomingInvitation, RecentCollaborator } from '../domain/TodoRepository'
+import { CreatedWithInvitations, DirectedInvitation, IncomingInvitation, InvitePreview, RecentCollaborator } from '../domain/TodoRepository'
 
 interface TodoCreation { title: string; requestId: string; recipients: string }
 
@@ -59,6 +59,15 @@ export class TodoListModel {
   @Trace conflict: string = ''
   @Trace readId: string = ''
   @Trace code: string = ''
+  /** 「用邀请码加入」输入框的内容；扫码只回填，不提交。 */
+  @Trace joinCode: string = ''
+  /** `POST /invites/preview` 的回执，只在「确认邀请」页有效。 */
+  @Trace codePreview: InvitePreview | undefined = undefined
+  @Trace toast: string = ''
+  @Trace toastId: number = 0
+  private previewedCode: string = ''
+  /** 屏幕本地的整页浮层（early / wrong）抢先处理返回键的通道；未设置时 back() 行为不变。 */
+  backHandler: (() => boolean) | null = null
   private readonly repo: TodoRepository
   private timer: number = -1
   private refreshing: boolean = false
@@ -152,7 +161,9 @@ export class TodoListModel {
   progress(t: Todo): string { return t.items.length ? t.items.filter((i: Item) => i.done).length + '/' + t.items.length : '暂无事项' }
   canDelete(creator?: string | null): boolean { return !!creator && creator === this.repo.session?.user.id }
   memberName(user: User): string { return user.name?.trim() || '未命名成员' }
-  private category(todo: Todo): string { return todo.members.length > 1 ? '协作' : '个人' }
+  /** 清单是否处于单独共享范围；服务端给了 `scopeKind` 就以它为准，否则按成员数回落。 */
+  shared(todo: Todo): boolean { return todo.scopeKind ? todo.scopeKind === 'standalone' : todo.members.length > 1 }
+  private category(todo: Todo): string { return this.shared(todo) ? '协作' : '个人' }
   find(id: string): Todo | undefined { return this.todos.find((t: Todo) => t.id === id) }
   /** 清单创建者的账号 id；`ownerId` 缺失或为空时回落到契约里的 `creator`。 */
   creatorId(todo: Todo): string | undefined {
@@ -197,25 +208,36 @@ export class TodoListModel {
     const matches = this.recent.filter((user: RecentCollaborator) => this.memberName(user).toLowerCase().includes(search))
     return search ? matches : matches.slice(0, 20)
   }
-  async choosePeople(forTodo: boolean = false): Promise<void> {
+  async choosePeople(): Promise<void> {
     if (this.busy) return
-    if (!forTodo) this.originalInvitees = this.invitees.slice()
-    this.navigate(forTodo ? 'member-pick' : 'choose-people')
+    this.originalInvitees = this.invitees.slice()
+    this.navigate('choose-people')
     this.recent = []
     await this.run(async () => {
       if (!this.repo.getRecentCollaborators) return
-      try {
-        const result = await this.repo.getRecentCollaborators()
-        const seen = new Set<string>()
-        const members = forTodo ? this.current()?.members ?? [] : []
-        this.recent = result.slice().sort((first: RecentCollaborator, second: RecentCollaborator) =>
-          (second.lastCollaboratedAt ?? 0) - (first.lastCollaboratedAt ?? 0)).filter((user: RecentCollaborator) => {
-          if (this.isSelf(user) || seen.has(user.id) || members.some((member: User) => member.id === user.id)) return false
-          seen.add(user.id)
-          return true
-        }).slice(0, 20)
-      } catch (e) { throw this.collaborationError(e as Error) }
+      try { this.recent = this.sortedRecent(await this.repo.getRecentCollaborators()) }
+      catch (e) { throw this.collaborationError(e as Error) }
     })
+  }
+  /** 最近协作人：按最近协作时间倒序，去掉自己与重复账号，最多 20 人。 */
+  private sortedRecent(result: RecentCollaborator[]): RecentCollaborator[] {
+    const seen = new Set<string>()
+    return result.slice().sort((first: RecentCollaborator, second: RecentCollaborator) =>
+      (second.lastCollaboratedAt ?? 0) - (first.lastCollaboratedAt ?? 0)).filter((user: RecentCollaborator) => {
+      if (this.isSelf(user) || seen.has(user.id)) return false
+      seen.add(user.id)
+      return true
+    }).slice(0, 20)
+  }
+  /** 成员页「定向邀请」的快捷填入：静默读取最近协作人，失败或已离开成员页时不做任何提示。 */
+  private async loadRecent(): Promise<void> {
+    if (!this.repo.getRecentCollaborators || !this.repo.session) return
+    const selected = this.selected
+    try {
+      const result = await this.repo.getRecentCollaborators()
+      if (!this.repo.session || this.page !== 'members' || this.selected !== selected) return
+      this.recent = this.sortedRecent(result)
+    } catch (_) { /* 快捷填入只是辅助，读取失败时保持为空 */ }
   }
   picked(user: User): boolean { return this.invitees.some((selected: User) => selected.id === user.id) }
   toggleInvitee(user: User): void {
@@ -234,6 +256,8 @@ export class TodoListModel {
       this.page = accept ? 'board' : 'invitations'
       if (accept) this.filter = '协作'
       await this.refresh()
+      // 设计稿 decline-invite：回到「协作邀请」页并提示「已拒绝邀请」。
+      if (!accept) this.showToast('已拒绝邀请')
       if (accept && this.todos.some((todo: Todo) => todo.id === invitation.todo.id)) {
         this.selected = invitation.todo.id
         this.draft = this.repo.draft(this.selected)
@@ -278,6 +302,7 @@ export class TodoListModel {
     if (this.busy) return
     this.open(todo.id)
     this.navigate('members')
+    this.loadRecent()
   }
   async archive(todo: Todo): Promise<void> {
     await this.run(async () => {
@@ -318,6 +343,7 @@ export class TodoListModel {
     return {
       id: todo.id, title: todo.title, ownerId: todo.ownerId, creator: todo.creator, members: todo.members,
       items: items, lock: todo.lock, createdAt: todo.createdAt, titleVersion: todo.titleVersion, invites: todo.invites,
+      scopeKind: todo.scopeKind,
       archivedByMe: archived ?? todo.archivedByMe,
       archivedAt: archivedAt === undefined ? todo.archivedAt : archivedAt
     }
@@ -331,9 +357,109 @@ export class TodoListModel {
     if (this.busy) return
     if (this.page === 'member-profile') this.leaveMemberProfile()
     if (page === 'board') this.histories = []
+    if (page !== 'code-preview') this.clearPreview()
     this.page = page
     this.error = ''
     this.code = ''
+    this.notice = ''
+  }
+  private clearPreview(): void {
+    this.codePreview = undefined
+    this.previewedCode = ''
+  }
+  /** 与 Android / iOS 的输入框一致：去掉所有空白并转大写（服务端只转大写）。 */
+  private normalizeCode(input: string): string { return input.replace(/\s/g, '').toUpperCase() }
+  /** 输入框每次变化：写入规范化后的邀请码，并清除上一次的错误提示。 */
+  editJoinCode(input: string): void {
+    const code = this.normalizeCode(input)
+    // 先写原始值再写规范化值：只多敲了空格时规范化结果与上次相同，状态不变化，
+    // 输入框就不会被重设；先写原始值保证它一定按规范化后的文本重绘。
+    this.joinCode = input
+    this.joinCode = code
+    this.error = ''
+  }
+  private showToast(message: string): void {
+    this.toast = message
+    this.toastId++
+  }
+  /** 从面板或收件箱进入加入页：清空上一次的邀请码与提示。 */
+  openJoin(): void {
+    if (this.busy) return
+    this.joinCode = ''
+    this.clearPreview()
+    this.navigate('join')
+  }
+  /** 「查看邀请」：只读核对邀请码，成功后进入「确认邀请」页，不消耗邀请码。 */
+  async previewInvite(): Promise<void> {
+    if (this.page !== 'join' || this.busy) return
+    const code = this.normalizeCode(this.joinCode)
+    if (!code) return
+    await this.run(async () => {
+      if (!this.repo.previewInvite) throw new Error('当前服务尚不支持核对邀请码')
+      let preview: InvitePreview
+      try { preview = await this.repo.previewInvite(code) }
+      catch (e) {
+        this.clearPreview()
+        throw e as Error
+      }
+      if (!this.repo.session) return
+      this.codePreview = preview
+      this.previewedCode = code
+      this.page = 'code-preview'
+    })
+  }
+  /** 「仅加入这张清单」：提交已核对的邀请码；失败回到加入页并显示服务端文案。 */
+  async joinPreviewed(): Promise<void> {
+    if (this.page !== 'code-preview' || !this.codePreview || this.busy) return
+    const code = this.previewedCode
+    await this.run(async () => {
+      let result: Created
+      try { result = await this.repo.post<Created>('/join', { code: code }) }
+      catch (e) {
+        this.clearPreview()
+        this.page = 'join'
+        throw e as Error
+      }
+      // 先刷新再清预览：刷新期间确认邀请页留在屏幕上（按钮禁用），不会出现空白页。
+      await this.refresh()
+      const todo = this.repo.session ? this.todos.find((t: Todo) => t.id === result.id) : undefined
+      this.clearPreview()
+      if (!this.repo.session) return
+      this.filter = '全部'
+      this.histories = []
+      this.selected = todo ? todo.id : ''
+      this.draft = todo ? this.repo.draft(todo.id) : undefined
+      this.page = todo ? 'detail' : 'board'
+      // 已加入但列表里还没出现（刷新失败）：回到面板并说明，而不是无声地停在面板上。
+      if (!todo) this.notice = '已加入清单，正在同步最新内容'
+    })
+  }
+  /** 「拒绝邀请」：不发请求，清掉预览数据，回到「协作邀请」页。 */
+  declinePreview(): void {
+    if (this.page !== 'code-preview' || this.busy) return
+    this.clearPreview()
+    this.joinCode = ''
+    this.page = 'invitations'
+    this.error = ''
+    this.notice = ''
+    this.showToast('已拒绝邀请')
+  }
+  /** 扫码识别成功：只回填邀请码，由本人点「查看邀请」核对后才可能加入。 */
+  scanRecognized(code: string): void {
+    if (this.page !== 'scan') return
+    this.joinCode = code
+    this.clearPreview()
+    this.page = 'join'
+    this.error = ''
+    this.notice = ''
+    this.showToast('已识别邀请码，请核对共享范围')
+  }
+  /** 相机不可用：回到加入页手动输入，保留具体原因（没有相机 / 未授权 / 启动失败）。 */
+  scanUnavailable(message: string = '当前设备没有可用相机，请手动输入邀请码。'): void {
+    if (this.page !== 'scan') return
+    this.clearPreview()
+    this.page = 'join'
+    this.error = message
     this.notice = ''
   }
   open(id: string): void {
@@ -372,6 +498,8 @@ export class TodoListModel {
   private clearSession(): void {
     this.revision++
     this.pendingCreation = undefined
+    this.clearPreview()
+    this.joinCode = ''
     this.filter = '全部'
     this.notice = ''
     this.recent = []
@@ -571,12 +699,11 @@ export class TodoListModel {
         this.page = 'board'
     })
   }
-  async createOrJoin(input: string, join: boolean): Promise<void> {
+  async create(input: string): Promise<void> {
     await this.run(async () => {
-      const value = join ? input.replace(/\s/g, '').toUpperCase() : input.trim()
-      if (!value) throw new Error(join ? '请输入邀请码' : '请输入 Todo 标题')
-      const result = join ? await this.repo.post<Created>('/join', { code: value }) :
-        await this.createTodo(value)
+      const value = input.trim()
+      if (!value) throw new Error('请输入 Todo 标题')
+      const result = await this.createTodo(value)
       await this.refresh()
       if (!this.repo.session) return
       const todo = this.todos.find((t: Todo) => t.id === result.id)
@@ -611,7 +738,12 @@ export class TodoListModel {
     return result
   }
   async invite(): Promise<void> {
-    await this.run(async () => { this.code = (await this.repo.post<Invitation>(this.path(this.selected, 'invite'), {})).code })
+    await this.run(async () => {
+      this.code = (await this.repo.post<Invitation>(this.path(this.selected, 'invite'), {})).code
+      // The first code classifies the list as standalone for good; sync now so
+      // the members notice switches at once instead of on the next tick.
+      await this.refresh()
+    })
   }
   async removeMember(id: string): Promise<void> {
     await this.run(async () => {
@@ -883,10 +1015,12 @@ export class TodoListModel {
     })
   }
   back(): boolean {
+    // 整页浮层（early / wrong）打开时只关这一页，不动底下的 board / detail。
+    if (this.backHandler?.()) return true
     if (this.busy) return true
     if (this.page === 'choose-people') { this.invitees = this.originalInvitees; this.navigate('create'); return true }
-    if (this.page === 'member-pick') { this.navigate('members'); return true }
     if (this.page === 'scan') { this.navigate('join'); return true }
+    if (this.page === 'code-preview') { this.navigate('join'); return true }
     if (this.page === 'account') { this.navigate('board'); return true }
     if (this.page === 'profile') { this.cancelProfile(); return true }
     if (this.page === 'member-profile') { this.navigate(this.current() ? 'members' : 'board'); return true }

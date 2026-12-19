@@ -3,9 +3,11 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:gravity="center"
     android:background="#151310" android:id="@+id/scan_container" android:padding="22dp">
+    <!-- 设计稿 .scanner h3：15px / 680，色 #f4efe3，行高 24dp -->
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="扫描邀请二维码" android:textColor="#FFFDF8" android:textStyle="bold"
-        android:textSize="15sp" android:layout_marginBottom="16dp" />
+        android:text="扫描邀请二维码" android:textColor="#F4EFE3" android:textStyle="bold"
+        android:textSize="15sp" android:minHeight="24dp" android:gravity="center"
+        android:layout_marginBottom="16dp" />
     <FrameLayout android:layout_width="196dp" android:layout_height="196dp" android:id="@+id/scan_window"
         android:background="@drawable/scan_window">
         <com.journeyapps.barcodescanner.DecoratedBarcodeView
@@ -14,14 +16,19 @@
         <View android:layout_width="match_parent" android:layout_height="match_parent"
             android:background="@drawable/scan_overlay" />
     </FrameLayout>
+    <!-- 设计稿 .scanner .small：12.5px，色 #cfc7b6，行高 19.5dp -->
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="将收到的邀请二维码对准相机" android:textColor="#CFC7B6" android:textSize="12sp"
+        android:text="将收到的邀请二维码对准相机" android:textColor="#CFC7B6" android:textSize="12.5sp"
+        android:minHeight="19.5dp" android:gravity="center"
         android:layout_marginVertical="16dp" />
+    <!-- 设计稿 .scanner .ghost：44dp 高、圆角 12、13.5px / 650 -->
     <Button android:id="@+id/manual_input" android:layout_width="match_parent"
         android:layout_height="44dp" android:text="手动输入邀请码" android:textColor="#F4EFE3"
-        android:textStyle="bold" android:backgroundTint="@null" android:background="@drawable/scan_manual"
-        android:layout_marginBottom="16dp" />
+        android:textSize="13.5sp" android:textStyle="bold" android:backgroundTint="@null"
+        android:background="@drawable/scan_manual" android:layout_marginBottom="16dp" />
+    <!-- 设计稿 .linkbtn：12.5px / 620，手机规则下最小 44dp 见方 -->
     <Button android:id="@+id/cancel_scan" style="?android:attr/borderlessButtonStyle"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="#E8C98A" android:text="取消" />
+        android:minWidth="44dp" android:minHeight="44dp" android:gravity="center"
+        android:textSize="12.5sp" android:textStyle="bold" android:textColor="#E8C98A" android:text="取消" />
 </LinearLayout>

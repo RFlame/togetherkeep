@@ -71,6 +71,9 @@ CREATE INDEX IF NOT EXISTS invites_by_invitee ON targeted_invites(invitee,status
 CREATE INDEX IF NOT EXISTS invites_by_todo ON targeted_invites(todo);
 CREATE INDEX IF NOT EXISTS archives_by_user ON todo_archives(user_id);
 CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
+CREATE TABLE IF NOT EXISTS todo_scopes(
+ todo TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'standalone' CHECK(kind IN ('personal','standalone')),
+ shared_at INTEGER, migrated INTEGER NOT NULL DEFAULT 0);
 """
 
 # The foreign key cascades on item deletion, so a rolled-back service still cleans up.
@@ -140,7 +143,7 @@ def collab_path(method, path):
             len(parts) == 4 and parts[1] == 'users' and bool(parts[2]) and parts[3] == 'avatar')
     if method != 'POST':
         return False
-    if path == '/todos':
+    if path in ('/todos', '/invites/preview'):
         return True
     if len(parts) == 3:
         return ((parts[0] == 'todos' and parts[2] in ('invites', 'archive', 'unarchive')) or
@@ -195,7 +198,7 @@ def batched_migration(db, statement, description):
 
 def cleanup_orphans(db):
     # An old server deletes Todos without knowing the collaboration tables.
-    for table in ('targeted_invites', 'todo_archives', 'member_joined'):
+    for table in ('targeted_invites', 'todo_archives', 'member_joined', 'todo_scopes'):
         batched_migration(
             db,
             f'DELETE FROM {table} WHERE rowid IN (SELECT rowid FROM {table} '
@@ -214,6 +217,26 @@ def backfill_member_invites(db):
         "WHERE NOT (i.status='accepted' AND i.responded_at IS NULL) "
         f'LIMIT {ORPHAN_BATCH})',
         'accepted historical invites for existing members',
+    )
+
+
+def backfill_todo_scopes(db):
+    # PRD 11.2: any historical sharing evidence makes a Todo standalone for good.
+    # The NOT EXISTS filter keeps each batch limited to rows that will really be
+    # inserted, so ignored rows cannot end a batch early.
+    batched_migration(
+        db,
+        "INSERT OR IGNORE INTO todo_scopes(todo,kind,shared_at,migrated) "
+        "SELECT t.id,'standalone',NULL,1 FROM todos t "
+        "WHERE NOT EXISTS (SELECT 1 FROM todo_scopes s WHERE s.todo=t.id) AND ("
+        "EXISTS (SELECT 1 FROM members m WHERE m.todo=t.id AND m.user_id<>t.owner) OR "
+        "EXISTS (SELECT 1 FROM targeted_invites i WHERE i.todo=t.id) OR "
+        "EXISTS (SELECT 1 FROM invitations v WHERE v.todo=t.id) OR "
+        "EXISTS (SELECT 1 FROM items i WHERE i.todo=t.id AND i.creator IS NOT NULL AND i.creator<>t.owner) OR "
+        "EXISTS (SELECT 1 FROM item_records r JOIN items i ON i.id=r.item "
+        "WHERE i.todo=t.id AND r.actor<>t.owner)) "
+        f'LIMIT {ORPHAN_BATCH}',
+        'classified historical shared todos as standalone',
     )
 
 
@@ -257,6 +280,7 @@ class Database:
             # per-batch transactions so a big database does not hold the lock.
             cleanup_orphans(db)
             backfill_member_invites(db)
+            backfill_todo_scopes(db)
         self.beta = BetaService(self.path, beta_config, beta_object_store)
         self.beta.initialize()
 
@@ -326,8 +350,10 @@ class Database:
             return {'status': 'ok'}
         if method == 'POST' and path in ('/register', '/login'):
             return self.authenticate(path, body)
+        preview = method == 'POST' and path == '/invites/preview'
         with contextlib.closing(self.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE' if method in ('POST', 'PATCH') else 'BEGIN')
+            # The preview is the one POST that only reads, so it never takes the write lock.
+            db.execute('BEGIN' if preview or method not in ('POST', 'PATCH') else 'BEGIN IMMEDIATE')
             now = time.time()
             session = digest(token)
             user = db.execute('SELECT u.id,COALESCE(p.name,u.name) AS name FROM sessions s '
@@ -336,6 +362,8 @@ class Database:
             if not user:
                 raise Problem(401, '请重新登录')
             caller = AccountRequest(db, user, session, now)
+            if preview:
+                return caller.preview_invite(body)
             if method == 'GET' and path == '/state':
                 return caller.state()
             if path == '/me' and method in ('GET', 'PATCH'):
@@ -534,6 +562,7 @@ class AccountRequest:
                                   (todo['owner'],)).fetchone()
         archive = self.db.execute('SELECT archived_at FROM todo_archives WHERE todo=? AND user_id=?',
                                   (tid, self.uid)).fetchone()
+        scope = self.db.execute('SELECT kind FROM todo_scopes WHERE todo=?', (tid,)).fetchone()
         items = self.db.execute('SELECT id,text,done,version,created_at AS createdAt,creator AS creatorId FROM items '
                                 'WHERE todo=? ORDER BY rowid', (tid,))
         counts, latest = self.item_record_summaries(tid)
@@ -542,6 +571,7 @@ class AccountRequest:
                 'mine': lease['session'] == self.session} if lease else None
         return {'id': tid, 'title': todo['title'], 'titleVersion': todo['title_version'],
                 'ownerId': todo['owner'], 'createdAt': todo['created_at'],
+                'scopeKind': scope['kind'] if scope else 'personal',
                 'creator': person(creator),
                 'members': [dict(person(row), joinedAt=row['joined_at']) for row in members],
                 'invites': self.todo_invites(tid),
@@ -666,6 +696,11 @@ class AccountRequest:
         # An older server could have removed the prior membership while rolled back.
         self.db.execute('DELETE FROM todo_archives WHERE todo=? AND user_id=?', (tid, self.uid))
 
+    def mark_standalone(self, tid):
+        # The first successful invite or code classifies the Todo for good; nothing reverts it.
+        self.db.execute("INSERT OR IGNORE INTO todo_scopes(todo,kind,shared_at,migrated) VALUES(?,'standalone',?,0)",
+                        (tid, self.now_ms))
+
     def send_invite(self, tid, uid):
         self.db.execute(
             'INSERT INTO targeted_invites(id,todo,inviter,invitee,created_at,expires_at) VALUES(?,?,?,?,?,?) '
@@ -673,6 +708,7 @@ class AccountRequest:
             'expires_at=excluded.expires_at,responded_at=NULL',
             (new_id(), tid, self.uid, uid, self.now_ms, self.now_ms + INVITE_SECONDS * 1000),
         )
+        self.mark_standalone(tid)
 
     def respond_to_invite(self, invite_id, action):
         invite = self.db.execute('SELECT i.* FROM targeted_invites i JOIN todos t ON t.id=i.todo '
@@ -706,6 +742,7 @@ class AccountRequest:
             code = secrets.token_hex(8).upper()
             self.db.execute('DELETE FROM invitations WHERE until<=?', (self.now,))
             self.db.execute('INSERT INTO invitations VALUES(?,?,?)', (digest(code), tid, self.now + INVITE_SECONDS))
+            self.mark_standalone(tid)
             return {'code': code}
         uid = field(body, 'userId', 128, '成员 ID')
         if uid == self.uid:
@@ -735,6 +772,26 @@ class AccountRequest:
         self.db.execute("UPDATE targeted_invites SET status='accepted',responded_at=NULL "
                         'WHERE todo=? AND invitee=?', (tid, self.uid))
         return {'id': tid}
+
+    def preview_invite(self, body):
+        """Show what a link code grants. Strictly read-only: the code stays usable."""
+        if body.keys() != {'code'}:
+            raise Problem(400, '请求只能包含邀请码')
+        code = digest(field(body, 'code', 128, '邀请码').upper())
+        invite = self.db.execute('SELECT todo,until FROM invitations WHERE code=? AND until>?',
+                                 (code, self.now)).fetchone()
+        todo = self.db.execute('SELECT id,title,owner FROM todos WHERE id=?',
+                               (invite['todo'],)).fetchone() if invite else None
+        owner = self.db.execute('SELECT u.id,COALESCE(p.name,u.name) AS name FROM users u '
+                                'LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=?',
+                                (todo['owner'],)).fetchone() if todo else None
+        if owner is None:
+            raise Problem(404, '邀请码无效或已过期', 'invite_invalid')
+        # The code holder is not a member yet, so an avatar URL would 404 for them.
+        return {'kind': 'directCode', 'todo': {'id': todo['id'], 'title': todo['title']},
+                'inviter': {'id': owner['id'], 'name': owner['name'], 'avatarUrl': None},
+                'expiresAt': int(invite['until'] * 1000), 'scope': 'single',
+                'alreadyMember': self.is_member(todo['id'], self.uid)}
 
     def require_writable(self, lease):
         if lease and lease['session'] != self.session:
@@ -771,6 +828,7 @@ class AccountRequest:
             self.db.execute('DELETE FROM targeted_invites WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM todo_archives WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM member_joined WHERE todo=?', (tid,))
+            self.db.execute('DELETE FROM todo_scopes WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM leases WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM members WHERE todo=?', (tid,))
             self.db.execute('DELETE FROM todos WHERE id=?', (tid,))

@@ -38,9 +38,12 @@ const item = (id, done) => ({ id, done, text: id, version: 1 })
 const todo = (id, items, members = [owner]) => ({ id, items, members, ownerId: owner.id, title: id, lock: null })
 const ids = (entries) => entries.map(({ id }) => id)
 
+const INVITE_CODE = '8A0C2D6E74F190B3'
+
 function setup(todos, incoming = []) {
   const server = structuredClone(todos)
   const posts = []
+  const previews = []
   const writes = []
   const repo = {
     endpoint: 'mock',
@@ -54,8 +57,21 @@ function setup(todos, incoming = []) {
     storeDraft: () => {},
     discardDraft: () => {},
     forgetSession: () => { repo.session = undefined },
+    previewInvite: async (code) => {
+      previews.push(code)
+      const entry = server.find(({ inviteCode }) => inviteCode === code)
+      if (!entry) throw new ServiceError(404, '邀请码无效或已过期', 'invite_invalid')
+      return { kind: 'directCode', todo: { id: entry.id, title: entry.title }, inviter: entry.members[0],
+        expiresAt: Date.now() + 60000, scope: 'single', alreadyMember: entry.members.some(({ id }) => id === owner.id) }
+    },
     post: async (url, body) => {
       posts.push({ url, body })
+      if (url === '/join') {
+        const entry = server.find(({ inviteCode }) => inviteCode === body.code)
+        if (!entry) throw new ServiceError(404, '邀请码无效、已使用或已过期')
+        if (!entry.members.some(({ id }) => id === owner.id)) entry.members = entry.members.concat(owner)
+        return { id: entry.id }
+      }
       const [, , todoId, action] = url.split('/')
       const entry = server.find(({ id }) => id === todoId)
       if (action === 'lock') return { lease: 'lease', todo: structuredClone(entry) }
@@ -64,12 +80,15 @@ function setup(todos, incoming = []) {
       return {}
     }
   }
-  return { model: new TodoListModel(repo), server, posts, writes, repo }
+  return { model: new TodoListModel(repo), server, posts, previews, writes, repo }
 }
 
+// A list owned by the collaborator that the signed-in owner may join by code.
+const invitable = (id = 'shared') => ({ ...todo(id, [], [collaborator]), ownerId: collaborator.id, inviteCode: INVITE_CODE })
+
 test('leaving the QR camera returns to manual entry without submitting an invitation', () => {
-  const { model, posts } = setup([])
-  model.navigate('join')
+  const { model, posts, previews } = setup([])
+  model.openJoin()
   model.navigate('scan')
   assert.equal(model.back(), true)
   assert.equal(model.page, 'join')
@@ -77,6 +96,198 @@ test('leaving the QR camera returns to manual entry without submitting an invita
   model.foreground(false)
   assert.equal(model.page, 'join')
   assert.deepEqual(posts, [])
+  assert.deepEqual(previews, [])
+})
+
+test('a recognised QR only fills the code, and an unavailable camera returns to manual entry', () => {
+  const { model, posts, previews } = setup([invitable()])
+  model.openJoin()
+  model.navigate('scan')
+  model.scanRecognized(INVITE_CODE)
+  assert.equal(model.page, 'join')
+  assert.equal(model.joinCode, INVITE_CODE)
+  assert.equal(model.toast, '已识别邀请码，请核对共享范围')
+  assert.equal(model.error, '')
+  assert.deepEqual(posts, [])
+  assert.deepEqual(previews, [])
+  model.navigate('scan')
+  model.scanUnavailable()
+  assert.equal(model.page, 'join')
+  assert.equal(model.error, '当前设备没有可用相机，请手动输入邀请码。')
+  assert.deepEqual(posts, [])
+  assert.deepEqual(previews, [])
+})
+
+test('查看邀请 checks the scope before joining, and 仅加入这张清单 submits the previewed code', async () => {
+  const { model, posts, previews, server } = setup([invitable()])
+  model.openJoin()
+  assert.equal(model.joinCode, '')
+  model.joinCode = '  ' + INVITE_CODE.toLowerCase() + '  '
+  await model.previewInvite()
+  assert.deepEqual(previews, [INVITE_CODE])
+  assert.equal(model.page, 'code-preview')
+  assert.equal(model.error, '')
+  assert.equal(model.toast, '')
+  assert.deepEqual(posts, [])
+  assert.equal(model.codePreview.kind, 'directCode')
+  assert.deepEqual(model.codePreview.todo, { id: 'shared', title: 'shared' })
+  assert.equal(model.codePreview.inviter.name, 'Collaborator')
+  assert.equal(model.codePreview.scope, 'single')
+  assert.equal(model.codePreview.alreadyMember, false)
+  assert.equal(server[0].members.length, 1)
+  // Back keeps the typed code and drops the preview.
+  assert.equal(model.back(), true)
+  assert.equal(model.page, 'join')
+  assert.equal(model.joinCode, '  ' + INVITE_CODE.toLowerCase() + '  ')
+  assert.equal(model.codePreview, undefined)
+  await model.previewInvite()
+  assert.equal(model.page, 'code-preview')
+  await model.joinPreviewed()
+  assert.deepEqual(posts, [{ url: '/join', body: { code: INVITE_CODE } }])
+  assert.equal(model.page, 'detail')
+  assert.equal(model.current().id, 'shared')
+  assert.equal(model.codePreview, undefined)
+  assert.equal(server[0].members.length, 2)
+})
+
+test('an invalid code stays on the join page with the service wording', async () => {
+  const { model, posts, previews } = setup([invitable()])
+  model.openJoin()
+  model.joinCode = 'ffffffffffffffff'
+  await model.previewInvite()
+  assert.equal(model.page, 'join')
+  assert.equal(model.error, '邀请码无效或已过期')
+  assert.equal(model.codePreview, undefined)
+  assert.deepEqual(previews, ['FFFFFFFFFFFFFFFF'])
+  assert.deepEqual(posts, [])
+  // An empty code never reaches the service.
+  model.joinCode = '   '
+  await model.previewInvite()
+  assert.deepEqual(previews, ['FFFFFFFFFFFFFFFF'])
+  assert.deepEqual(posts, [])
+})
+
+test('a rejected join returns to the join page with the service wording', async () => {
+  const { model, posts, previews } = setup([invitable()])
+  model.openJoin()
+  model.joinCode = INVITE_CODE
+  await model.previewInvite()
+  assert.equal(model.page, 'code-preview')
+  // The code is used up between the check and the confirmation.
+  const join = model.repo.post
+  model.repo.post = async (url, body) => {
+    if (url !== '/join') return join(url, body)
+    posts.push({ url, body })
+    throw new ServiceError(404, '邀请码无效、已使用或已过期')
+  }
+  await model.joinPreviewed()
+  assert.deepEqual(posts, [{ url: '/join', body: { code: INVITE_CODE } }])
+  assert.equal(model.page, 'join')
+  assert.equal(model.error, '邀请码无效、已使用或已过期')
+  assert.equal(model.codePreview, undefined)
+  assert.equal(model.joinCode, INVITE_CODE)
+  assert.deepEqual(previews, [INVITE_CODE])
+})
+
+test('拒绝邀请 sends nothing, drops the preview and returns to the inbox', async () => {
+  const { model, posts, previews } = setup([invitable()])
+  model.openJoin()
+  model.joinCode = INVITE_CODE
+  await model.previewInvite()
+  model.declinePreview()
+  assert.equal(model.page, 'invitations')
+  assert.equal(model.toast, '已拒绝邀请')
+  assert.equal(model.error, '')
+  assert.equal(model.codePreview, undefined)
+  assert.deepEqual(posts, [])
+  assert.deepEqual(previews, [INVITE_CODE])
+  // The code was not consumed: the same code can be checked again.
+  model.openJoin()
+  assert.equal(model.joinCode, '')
+  model.joinCode = INVITE_CODE
+  await model.previewInvite()
+  assert.equal(model.page, 'code-preview')
+  assert.deepEqual(posts, [])
+})
+
+test('a joined list that a failed refresh has not returned lands on the board with an explanation', async () => {
+  const { repo, posts } = setup([invitable()])
+  repo.loadCache = () => []
+  const model = new TodoListModel(repo)
+  model.openJoin()
+  model.joinCode = INVITE_CODE
+  await model.previewInvite()
+  assert.equal(model.page, 'code-preview')
+  repo.getState = async () => { throw new Error('network down') }
+  await model.joinPreviewed()
+  assert.deepEqual(posts, [{ url: '/join', body: { code: INVITE_CODE } }])
+  assert.equal(model.page, 'board')
+  assert.equal(model.selected, '')
+  assert.equal(model.notice, '已加入清单，正在同步最新内容')
+  assert.equal(model.codePreview, undefined)
+  assert.equal(model.busy, false)
+})
+
+test('the members page loads recent collaborators quietly and drops a late or failed reply', async () => {
+  const { model, repo } = setup([todo('shared', [])])
+  const recent = { ...collaborator, lastCollaboratedAt: 20 }
+  let resolve
+  repo.getRecentCollaborators = () => new Promise((done) => { resolve = done })
+  model.openMembers(model.todos[0])
+  assert.equal(model.page, 'members')
+  assert.equal(model.busy, false)
+  assert.deepEqual(model.recent, [])
+  resolve([{ ...recent, lastCollaboratedAt: 10 }, recent, { ...owner, lastCollaboratedAt: 30 }])
+  await setImmediate()
+  assert.deepEqual(model.recent, [recent])
+  assert.equal(model.error, '')
+  assert.equal(model.notice, '')
+  assert.equal(model.busy, false)
+
+  // A reply that arrives after leaving the page must not replace the list.
+  model.openMembers(model.todos[0])
+  model.back()
+  resolve([recent])
+  await setImmediate()
+  assert.deepEqual(model.recent, [recent])
+
+  // A failed read stays silent: no error, no notice, no busy state.
+  repo.getRecentCollaborators = async () => { throw new Error('network down') }
+  model.recent = []
+  model.openMembers(model.todos[0])
+  await setImmediate()
+  assert.equal(model.page, 'members')
+  assert.deepEqual(model.recent, [])
+  assert.equal(model.error, '')
+  assert.equal(model.notice, '')
+  assert.equal(model.busy, false)
+})
+
+test('scopeKind decides the 个人 / 协作 grouping, with the member count as fallback', () => {
+  const { model } = setup([
+    { ...todo('standalone-solo', []), scopeKind: 'standalone' },
+    { ...todo('personal-pair', [], [owner, collaborator]), scopeKind: 'personal' },
+    todo('legacy-shared', [], [owner, collaborator]),
+    todo('legacy-personal', [])
+  ])
+  model.filter = '协作'
+  assert.deepEqual(ids(model.rows()), ['standalone-solo', 'legacy-shared'])
+  model.filter = '个人'
+  assert.deepEqual(ids(model.rows()), ['personal-pair', 'legacy-personal'])
+  assert.deepEqual(model.todos.map((entry) => model.shared(entry)), [true, false, true, false])
+})
+
+test('local copies keep the service scope while checking and archiving', async () => {
+  const { model, repo, server } = setup([{ ...todo('solo', [item('x', false)]), scopeKind: 'standalone' }])
+  await model.check(model.todos[0], model.todos[0].items[0])
+  assert.equal(model.todos[0].scopeKind, 'standalone')
+  repo.setArchived = async (id, archived) => {
+    server[0].archivedByMe = archived
+    return { archivedByMe: archived }
+  }
+  await model.archive(model.todos[0])
+  assert.equal(model.todos[0].scopeKind, 'standalone')
+  assert.equal(model.todos[0].archivedByMe, true)
 })
 
 test('checking reorders immediately and rolls back even when the refresh fails', async () => {
@@ -275,12 +486,12 @@ test('invited creation deduplicates recent choices and preserves selection and r
   await model.choosePeople()
   model.toggleInvitee(recent)
   model.navigate('create')
-  await model.createOrJoin('selected title', false)
+  await model.create('selected title')
   assert.equal(model.page, 'create')
   assert.equal(model.error, '部分协作人不可用')
   assert.deepEqual(ids(model.invitees), [recent.id])
   assert.equal(server.length, 0)
-  await model.createOrJoin('selected title', false)
+  await model.create('selected title')
   assert.equal(model.page, 'detail')
   assert.equal(model.current().id, 'new')
   assert.equal(model.notice, '已发送 1 个邀请，对方确认后加入')
@@ -332,10 +543,10 @@ test('member invitation handles a full response and prevents a request when the 
     throw new ServiceError(409, 'server error', 'members_full')
   }
   model.open('shared')
-  model.navigate('member-pick')
+  model.navigate('members')
   await model.sendInvitation(collaborator)
   assert.equal(model.error, '成员已满')
-  assert.equal(model.page, 'member-pick')
+  assert.equal(model.page, 'members')
   model.current().members.push({ id: 'fiftieth' })
   await model.sendInvitation(collaborator)
   assert.equal(attempts, 1)

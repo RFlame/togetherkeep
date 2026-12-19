@@ -53,7 +53,7 @@ private fun todo(o: JSONObject) = Todo(
     o.optJSONObject("lock")?.let { EditLock(it.getString("userId"), it.getString("name"), it.getBoolean("mine")) },
     o.createdAt(), (o.opt("titleVersion") as? Number)?.toInt(), o.optBoolean("archivedByMe"),
     o.optJSONObject("creator")?.let(::member), o.optJSONArray("invites")?.mapObjects(::sentInvite)?.filterNotNull().orEmpty(),
-    (o.opt("archivedAt") as? Number)?.toLong()
+    (o.opt("archivedAt") as? Number)?.toLong(), o.stringOrNull("scopeKind")
 )
 private fun snapshot(o: JSONObject) = Snapshot(member(o.getJSONObject("user")), o.getJSONArray("todos").mapObjects(::todo))
 
@@ -293,6 +293,15 @@ class AndroidTodoRepository(context: Context) : TodoRepository {
         options.inJustDecodeBounds = false
         options.inSampleSize = sample
         return BitmapFactory.decodeByteArray(bytes, 0, size, options)
+    }
+    override suspend fun previewInvite(code: String): InvitePreview {
+        // 请求体只能是只含 `code` 的字符串字段对象，服务端按 trim + 大写归一。
+        val result = request("/invites/preview", json("code" to code))
+        val todo = result.getJSONObject("todo")
+        val inviter = result.getJSONObject("inviter")
+        return InvitePreview(todo.getString("id"), todo.getString("title"),
+            Member(inviter.getString("id"), inviter.stringOrNull("name").orEmpty(), inviter.stringOrNull("avatarUrl")),
+            (result.opt("expiresAt") as? Number)?.toLong())
     }
     override suspend fun join(code: String) = request("/join", json("code" to code)).getString("id")
     override suspend fun invite(id: String) = request("/todos/" + id + "/invite", json()).getString("code")

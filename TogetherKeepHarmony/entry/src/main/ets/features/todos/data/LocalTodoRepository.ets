@@ -7,7 +7,7 @@ import { BusinessError } from '@kit.BasicServicesKit'
 import { buffer, util } from '@kit.ArkTS'
 import { CheckRecord, RecordsReply, Draft, ErrorReply, LoginResult, Payload, ServiceError, Session, Snapshot, TITLE_DRAFT_KEY, Todo, TodoRepository } from '../domain/TodoRepository'
 import { ProfileReply, ProfileUpdate } from '../domain/TodoRepository'
-import { ArchiveReply, CreatedWithInvitations, DirectedInvitation, IncomingInvitationsReply,
+import { ArchiveReply, CreatedWithInvitations, DirectedInvitation, IncomingInvitationsReply, InvitePreview,
   RecentCollaborator, RecentCollaboratorsReply, User } from '../domain/TodoRepository'
 import { AvatarCache } from './AvatarCache'
 
@@ -153,6 +153,10 @@ export class LocalTodoRepository implements TodoRepository {
   }
   post<T>(path: string, body: Payload): Promise<T> {
     return this.request<T>(path, http.RequestMethod.POST, JSON.stringify(body))
+  }
+  /** 只读核对：请求体只带邀请码，规范化与 `/join` 相同（去首尾空格、转大写）。 */
+  previewInvite(code: string): Promise<InvitePreview> {
+    return this.post<InvitePreview>('/invites/preview', { code: code })
   }
   private file(name: string): string {
     if (!this.session) throw new Error('请先登录')

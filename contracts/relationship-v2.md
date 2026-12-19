@@ -4,6 +4,8 @@
 
 本文件用于拆分服务与三端开发，示例中的账号、ID 和版本为虚构值。现行 [V1 样例](state/example.json) 保持不变。首个契约任务将各状态补成机器可读样例，并在三端与服务测试中复用。
 
+> **V1 已实现的子集（2026-12-18）**：V1 服务已实现本提案中「按码预览 + 单张清单」这一子集，详见 [v1.0 契约 2.1](collab-invite-archive-v1.md)。`POST /invites/preview` 在 V1 **只接受 `{code}`**（不接受 `{kind, inviteId}`），成功返回第 4 节 `directCode` 的单张预览字段 `kind, todo, inviter, expiresAt, scope, alreadyMember`，不含 `previewRev`、确认凭据和 `action`；**接受仍是既有的 `POST /join`**，不是 `POST /invites/accept`。V1 的永久归类由快照字段 `scopeKind`（`personal` / `standalone`）表达，对应第 2 节 `scope.kind` 的前两种取值；`relationship` 范围、`/v2` 前缀、版本头与 `seq` 均未实现。
+
 ## 1. 服务模式与请求边界
 
 新增 `GET /capabilities`。无需登录，不写数据，禁用缓存。返回服务运行模式、批次、支持的客户端协议和更新说明。示例为当前设备通过兼容检查的情况。

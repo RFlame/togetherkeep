@@ -59,6 +59,14 @@ final class TodoListModel {
     var invitation: String?
     var endpoint: String
     var busy = false
+    /// 「查看邀请」拿到的预览；为空表示停在加入页。
+    private(set) var invitePreview: InvitePreview?
+    /// 预览对应的规范化邀请码，「仅加入这张清单」时原样提交。
+    private var previewCode: String?
+    /// 拒绝邀请后要跳到协作邀请页：等加入页收起后再弹出。
+    private(set) var pendingInbox = false
+    /// 底部短提示，2.4 秒后自动消失。
+    var toast: String?
 
     init(repository: any TodoRepository) {
         self.repository = repository
@@ -140,6 +148,10 @@ final class TodoListModel {
         invitation = nil
         inbox = []
         notice = nil
+        invitePreview = nil
+        previewCode = nil
+        pendingInbox = false
+        toast = nil
         filter = .all
         expandedRecords = []
         recordHistory = [:]
@@ -236,18 +248,76 @@ final class TodoListModel {
         }
     }
 
-    func createOrJoin(_ value: String, joining: Bool, invitees: [Member] = []) async {
-        await perform(collaboration: !joining) {
-            invalidInvitees = []
-            let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            if joining {
-                let id = try await repository.join(input)
+    /// 邀请码规范化：去掉首尾空白并转大写，服务端按同样规则比对。
+    static func normalizedCode(_ code: String) -> String {
+        code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    /// 「查看邀请」：只读预览，不消耗邀请码。失败时留在加入页并显示服务端文案。
+    func previewInvite(_ code: String) async {
+        let normalized = Self.normalizedCode(code)
+        guard !normalized.isEmpty else { return }
+        await perform {
+            invitePreview = nil
+            previewCode = nil
+            let preview = try await repository.previewInvite(normalized)
+            invitePreview = preview
+            previewCode = normalized
+        }
+    }
+
+    /// 「仅加入这张清单」：成功进入清单详情；失败回到加入页并显示服务端文案。
+    func joinPreviewed() async {
+        guard let code = previewCode else { return }
+        await perform {
+            do {
+                let id = try await repository.join(code)
+                invitePreview = nil
+                previewCode = nil
                 await refresh()
                 sheet = nil
                 filter = .all
                 if todo(id) != nil { path = [id] }
-                return
+            } catch {
+                invitePreview = nil
+                previewCode = nil
+                throw error
             }
+        }
+    }
+
+    /// 「返回」：回到加入页，输入的邀请码保留，不带横幅。
+    func dismissPreview() {
+        invitePreview = nil
+        previewCode = nil
+        error = nil
+    }
+
+    /// 「拒绝邀请」：不发任何请求、不消耗邀请码，收起加入页后跳到协作邀请页。
+    func declinePreview() {
+        invitePreview = nil
+        previewCode = nil
+        error = nil
+        pendingInbox = true
+        sheet = nil
+    }
+
+    /// 协作邀请页出现后取走跳转标记和要显示的提示。
+    /// 提示必须等新页面出现再显示，否则会在页面切换的动画里过期。
+    func consumePendingInbox() -> String? {
+        guard pendingInbox else { return nil }
+        pendingInbox = false
+        return "已拒绝邀请"
+    }
+
+    func showToast(_ message: String) { toast = message }
+
+    func dismissToast(_ shown: String) { if toast == shown { toast = nil } }
+
+    func create(_ value: String, invitees: [Member] = []) async {
+        await perform(collaboration: true) {
+            invalidInvitees = []
+            let input = value.trimmingCharacters(in: .whitespacesAndNewlines)
             let receipt = try await repository.create(input, inviting: invitees.map(\.id))
             lastAppliedRefresh = refreshSerial
             if todo(receipt.id) == nil, let account {
@@ -310,9 +380,13 @@ final class TodoListModel {
         sheet = .members(id)
     }
 
-    func respond(to entry: IncomingInvitation, accept: Bool) async {
+    /// 回应邀请；返回是否成功（失败时错误文案在 `error` 里）。
+    @discardableResult
+    func respond(to entry: IncomingInvitation, accept: Bool) async -> Bool {
+        var done = false
         await perform(collaboration: true) {
             try await repository.respond(to: entry.id, accept: accept)
+            done = true
             invitationRevision += 1
             inbox.removeAll { $0.id == entry.id }
             if accept {
@@ -323,6 +397,7 @@ final class TodoListModel {
                 if todo(entry.todo.id) != nil { path = [entry.todo.id] }
             }
         }
+        return done
     }
 
     func withdraw(_ entry: SentInvitation, from todo: String) async {

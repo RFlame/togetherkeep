@@ -29,9 +29,10 @@ class CollaborationTest {
         ownerId: String? = me.id,
         creator: Member? = me,
         members: List<Member> = if (shared) listOf(me, peer) else listOf(me),
-        items: List<TodoItem> = emptyList()
+        items: List<TodoItem> = emptyList(),
+        scopeKind: String? = null
     ) = Todo(id, "Todo", ownerId, members, items, null, null,
-        titleVersion = 1, archivedByMe = archived, creator = creator, invites = invites)
+        titleVersion = 1, archivedByMe = archived, creator = creator, invites = invites, scopeKind = scopeKind)
 
     private fun item(id: String, done: Boolean = false) = TodoItem(id, id, done, 1, null)
 
@@ -242,7 +243,7 @@ class CollaborationTest {
         assertEquals(listOf("alpha", "charlie"), model.snapshot!!.todos.map { it.id })
     }
 
-    @Test fun invalidInviteeResponseMarksChipsAndKeepsCreateForm() {
+    @Test fun invalidInviteeResponseKeepsCreateFormOpen() {
         val repository = Fake(listOf(todo()))
         repository.createFailure = ApiFailure(400, "部分协作人不可用", "invalid_invitee", setOf("gone"))
         val model = TodoListViewModel(repository)
@@ -252,7 +253,7 @@ class CollaborationTest {
 
         assertEquals(setOf("gone"), model.invalidInvitees)
         assertEquals("部分协作人不可用", model.message)
-        assertTrue("Create dialog must stay open so chips can be removed", model.createOpen)
+        assertTrue("Create dialog must stay open so the unavailable people can be removed", model.createOpen)
         assertEquals(Page.BOARD, model.page)
     }
 
@@ -318,6 +319,198 @@ class CollaborationTest {
         }
     }
 
+    @Test fun scopeKindDecidesSharedAndFallsBackToMembersWhenAbsent() {
+        // A code was generated but nobody joined: still standalone.
+        val standalone = todo("standalone", shared = false, scopeKind = "standalone")
+        // Two members on a list the service still calls personal: not shared.
+        val personal = todo("personal", shared = true, scopeKind = "personal")
+        // Legacy payloads without the field keep the member-count rule.
+        val legacyShared = todo("legacyShared", shared = true)
+        val legacyPersonal = todo("legacyPersonal", shared = false)
+
+        assertTrue(standalone.shared)
+        assertFalse(personal.shared)
+        assertTrue(legacyShared.shared)
+        assertFalse(legacyPersonal.shared)
+
+        val all = listOf(standalone, personal, legacyShared, legacyPersonal)
+        assertEquals(listOf(standalone, legacyShared), all.filter(Filter.SHARED::includes))
+        assertEquals(listOf(personal, legacyPersonal), all.filter(Filter.PERSONAL::includes))
+    }
+
+    @Test fun viewInvitePreviewsWithoutJoiningAndConfirmOpensTheList() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode(" 8a0c2d6e74f190b3 ")
+
+        model.previewJoin()
+
+        assertEquals(listOf("8A0C2D6E74F190B3"), repository.previews)
+        assertEquals("8A0C2D6E74F190B3", model.joinCode)
+        assertEquals("周末采购", model.joinPreview?.title)
+        assertEquals(peer, model.joinPreview?.inviter)
+        assertEquals(1_800_000_000_000L, model.joinPreview?.expiresAt)
+        assertEquals("join", model.dialog)
+        assertTrue("Viewing an invite must not join the list", repository.joins.isEmpty())
+
+        model.confirmJoin()
+
+        assertEquals(listOf("8A0C2D6E74F190B3"), repository.joins)
+        assertEquals(Page.DETAIL, model.page)
+        assertEquals("t1", model.selected)
+        assertEquals("", model.dialog)
+        assertNull(model.joinPreview)
+        assertTrue(model.joinBanner.isEmpty())
+        assertTrue(model.todo!!.shared)
+    }
+
+    @Test fun joinedListThatFailedToRefreshLandsOnTheBoardWithAnExplanation() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode("8A0C2D6E74F190B3")
+        model.previewJoin()
+        assertNotNull(model.joinPreview)
+
+        // The join succeeded, but the refresh that follows it fails: the list is not in the local snapshot.
+        repository.refreshFailure = java.io.IOException("offline")
+        model.confirmJoin()
+
+        assertEquals(listOf("8A0C2D6E74F190B3"), repository.joins)
+        assertEquals(Page.BOARD, model.page)
+        assertEquals("已加入清单，正在同步最新内容", model.notice)
+        assertEquals("", model.dialog)
+        assertNull(model.joinPreview)
+        assertTrue(model.joinBanner.isEmpty())
+        assertTrue(model.message.isEmpty())
+        assertTrue(model.offline)
+        assertNull(model.todo)
+        assertFalse(model.busy)
+    }
+
+    @Test fun membersShortcutsLoadRecentCollaboratorsQuietly() {
+        val repository = Fake(listOf(todo()))
+        val gate = kotlinx.coroutines.CompletableDeferred<List<Member>>()
+        repository.recent = { gate.await() }
+        val model = TodoListViewModel(repository)
+
+        model.loadRecentCollaboratorsQuietly()
+        assertFalse("Reading the shortcuts must not block the members page", model.busy)
+        assertNull(model.recentCollaborators)
+
+        gate.complete(listOf(peer))
+        assertEquals(listOf(peer), model.recentCollaborators)
+        assertFalse(model.busy)
+        assertTrue(model.message.isEmpty())
+
+        // A failed read only means there are no shortcuts; it says nothing on the members page.
+        repository.recent = { throw java.io.IOException("offline") }
+        model.loadRecentCollaboratorsQuietly()
+        assertEquals(listOf(peer), model.recentCollaborators)
+        assertTrue(model.message.isEmpty())
+        assertFalse(model.offline)
+        assertFalse(model.busy)
+
+        // A reply that arrives after the session ended must not repopulate anything.
+        model.signOut()
+        repository.recent = { listOf(peer) }
+        model.loadRecentCollaboratorsQuietly()
+        assertNull(model.recentCollaborators)
+    }
+
+    @Test fun decliningAnInviteSendsNothingAndLandsInTheInbox() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode("8A0C2D6E74F190B3")
+        model.previewJoin()
+
+        model.declineJoinPreview()
+
+        assertEquals("The code must stay unused", 1, repository.previews.size)
+        assertTrue(repository.joins.isEmpty())
+        assertEquals(0, repository.responses)
+        assertEquals("invites", model.dialog)
+        assertEquals("已拒绝邀请", model.notice)
+        assertNull(model.joinPreview)
+        assertTrue(model.joinBanner.isEmpty())
+
+        // The declined code is gone from the form, and typing it again still previews:
+        // declining never consumed it.
+        model.openJoin()
+        assertTrue(model.joinCode.isEmpty())
+        model.editJoinCode("8A0C2D6E74F190B3")
+        model.previewJoin()
+        assertEquals(2, repository.previews.size)
+        assertEquals("周末采购", model.joinPreview?.title)
+        assertTrue(repository.joins.isEmpty())
+    }
+
+    @Test fun failedPreviewStaysOnTheJoinPageWithABannerAndKeepsTheCode() {
+        val repository = Fake(emptyList())
+        repository.previewFailure = ApiFailure(404, "邀请码无效或已过期", "invite_invalid")
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode("0000000000000000")
+
+        model.previewJoin()
+
+        assertNull(model.joinPreview)
+        assertEquals("join", model.dialog)
+        assertEquals("邀请码无效或已过期", model.joinBanner)
+        assertEquals("0000000000000000", model.joinCode)
+        assertTrue(model.message.isEmpty())
+        assertTrue(repository.joins.isEmpty())
+
+        // A network failure keeps the input and the existing wording, and a retry can succeed.
+        repository.previewFailure = java.io.IOException("offline")
+        model.previewJoin()
+        assertEquals("连接失败，请检查服务地址和网络后重试。", model.joinBanner)
+        assertEquals("0000000000000000", model.joinCode)
+        repository.previewFailure = null
+        model.previewJoin()
+        assertEquals("周末采购", model.joinPreview?.title)
+        assertTrue("A new attempt clears the old banner", model.joinBanner.isEmpty())
+    }
+
+    @Test fun blankCodeNeverReachesTheService() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode("   ")
+
+        model.previewJoin()
+
+        assertTrue(repository.previews.isEmpty())
+        assertEquals("join", model.dialog)
+    }
+
+    @Test fun backFromThePreviewKeepsTheCodeAndFailedJoinReturnsWithABanner() {
+        val repository = Fake(emptyList())
+        val model = TodoListViewModel(repository)
+        model.openJoin()
+        model.editJoinCode("8A0C2D6E74F190B3")
+        model.previewJoin()
+
+        model.leaveJoinPreview()
+
+        assertNull(model.joinPreview)
+        assertEquals("join", model.dialog)
+        assertEquals("8A0C2D6E74F190B3", model.joinCode)
+        assertTrue(model.joinBanner.isEmpty())
+
+        model.previewJoin()
+        repository.joinFailure = ApiFailure(409, "邀请码已被使用")
+        model.confirmJoin()
+
+        assertNull(model.joinPreview)
+        assertEquals("join", model.dialog)
+        assertEquals("邀请码已被使用", model.joinBanner)
+        assertEquals("8A0C2D6E74F190B3", model.joinCode)
+        assertEquals(Page.BOARD, model.page)
+    }
+
     @Test fun historyIsLazyNewestFirstAndClearedWhenTheItemDisappears() {
         val first = CheckRecord("1", me.id, me.name, "check", 1)
         val last = CheckRecord("2", peer.id, peer.name, "uncheck", 2)
@@ -372,6 +565,7 @@ class CollaborationTest {
     private inner class Fake(var todos: List<Todo>, var pending: List<ReceivedInvite> = emptyList()) : TodoRepository {
         var createFailure: Exception? = null
         var archiveFailure: Exception? = null
+        var refreshFailure: Exception? = null
         var refreshes = 0
 
         override val endpoint = "http://localhost"
@@ -380,6 +574,7 @@ class CollaborationTest {
         override fun cached(): Snapshot = Snapshot(me, todos)
         override suspend fun refresh(): Snapshot {
             refreshes++
+            refreshFailure?.let { throw it }
             return cached()
         }
         override suspend fun authenticate(endpoint: String, name: String, password: String, register: Boolean) = Unit
@@ -390,11 +585,29 @@ class CollaborationTest {
             createFailure?.let { throw it }
             return CreatedTodo("new", invitees.size)
         }
-        override suspend fun recentCollaborators(): List<Member> = listOf(peer)
+        var recent: suspend () -> List<Member> = { listOf(peer) }
+        override suspend fun recentCollaborators(): List<Member> = recent()
         override suspend fun receivedInvites(): List<ReceivedInvite> = pending
         override suspend fun sendInvite(id: String, target: String, byUsername: Boolean) = Unit
         override suspend fun withdrawInvite(id: String, inviteId: String) = Unit
+        var responses = 0
+        val previews = mutableListOf<String>()
+        val joins = mutableListOf<String>()
+        var previewFailure: Exception? = null
+        var joinFailure: Exception? = null
+        override suspend fun previewInvite(code: String): InvitePreview {
+            previews += code
+            previewFailure?.let { throw it }
+            return InvitePreview("t1", "周末采购", peer, 1_800_000_000_000L)
+        }
+        override suspend fun join(code: String): String {
+            joins += code
+            joinFailure?.let { throw it }
+            todos = todos + todo("t1", shared = true, ownerId = peer.id, creator = peer, members = listOf(peer, me))
+            return "t1"
+        }
         override suspend fun respondToInvite(id: String, accept: Boolean) {
+            responses++
             pending = pending.filterNot { it.id == id }
             if (accept) {
                 todos = todos.map { entry ->
@@ -414,7 +627,6 @@ class CollaborationTest {
         override suspend fun profile(): Profile = Profile("Alice", null, null)
         override suspend fun memberProfile(userId: String): Profile = Profile("Ben", null, null)
         override suspend fun updateProfile(original: Profile, edited: Profile): Profile = edited
-        override suspend fun join(code: String): String = error("Unexpected join")
         override suspend fun invite(id: String): String = error("Unexpected invite")
         override suspend fun remove(id: String, userId: String) = Unit
         override suspend fun delete(id: String, itemId: String?) {

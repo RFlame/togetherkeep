@@ -102,9 +102,12 @@ struct Todo: Codable, Identifiable, Equatable {
     var archivedAt: Int64? = nil
     var creator: Member? = nil
     var invites: [SentInvitation] = []
+    /// 服务给出的归属：`personal` 或 `standalone`；旧服务和旧缓存没有这个字段。
+    var scopeKind: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, ownerId, members, items, lock, createdAt, titleVersion, archivedByMe, archivedAt, creator, invites
+        case scopeKind
     }
 
     var isArchived: Bool { archivedByMe == true }
@@ -117,7 +120,12 @@ struct Todo: Codable, Identifiable, Equatable {
     var collaborators: [Member] {
         members.filter { $0.id != (ownerId ?? creator?.id) }
     }
-    var shared: Bool { members.count > 1 }
+    /// 是否归为单独共享：服务给了 `scopeKind` 就以它为准（首次邀请或生成码后永久为
+    /// `standalone`，不会转回个人），否则回落到「成员多于一人」。
+    var shared: Bool {
+        if let scopeKind { return scopeKind == "standalone" }
+        return members.count > 1
+    }
     var progress: String { "\(items.filter(\.done).count)/\(items.count)" }
     var readOnly: Bool { lock?.mine == false }
 }
@@ -140,6 +148,7 @@ extension Todo {
         archivedAt = try container.decodeIfPresent(Int64.self, forKey: .archivedAt)
         creator = try container.decodeIfPresent(Member.self, forKey: .creator)
         invites = try container.decodeIfPresent([SentInvitation].self, forKey: .invites) ?? []
+        scopeKind = try container.decodeIfPresent(String.self, forKey: .scopeKind)
     }
 }
 
@@ -148,7 +157,7 @@ enum InvitationStatus: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .pending: return "待确认"
+        case .pending: return "待接受"
         case .declined: return "已拒绝"
         case .expired: return "已过期"
         }
@@ -174,6 +183,34 @@ struct IncomingInvitation: Decodable, Identifiable {
     let expiresAt: Int64
 
     var isExpired: Bool { Double(expiresAt) <= Date().timeIntervalSince1970 * 1_000 }
+}
+
+/// 「查看邀请」拿到的只读预览；请求本身不消耗邀请码。
+struct InvitePreview: Decodable, Equatable {
+    struct TodoSummary: Decodable, Equatable {
+        let id: String
+        let title: String
+    }
+
+    struct Inviter: Decodable, Equatable {
+        let id: String
+        private let storedName: String?
+        let avatarUrl: String?
+        var name: String { storedName ?? "" }
+        var readableName: String {
+            let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return label.isEmpty ? "未命名成员" : label
+        }
+        enum CodingKeys: String, CodingKey { case id, storedName = "name", avatarUrl }
+    }
+
+    let kind: String
+    let todo: TodoSummary
+    let inviter: Inviter
+    /// 到期时间，毫秒。
+    let expiresAt: Int64
+    let scope: String
+    let alreadyMember: Bool
 }
 
 struct TodoCreation: Decodable {
@@ -252,6 +289,8 @@ protocol TodoRepository: AnyObject {
     func avatarData(for member: Member) async throws -> Data?
     func archiveOrigin(for todo: String) -> String?
     func storeArchiveOrigin(_ origin: String?, for todo: String)
+    /// 只读预览邀请码对应的清单；无效、过期或已使用时抛出服务端的错误。
+    func previewInvite(_ code: String) async throws -> InvitePreview
     func join(_ code: String) async throws -> String
     func invite(_ todo: String) async throws -> String
     func remove(_ member: String, from todo: String) async throws

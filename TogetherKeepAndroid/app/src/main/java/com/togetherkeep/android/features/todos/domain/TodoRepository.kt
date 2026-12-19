@@ -9,6 +9,8 @@ data class Member(val id: String, val name: String, val avatarUrl: String? = nul
 enum class InviteStatus { PENDING, DECLINED, EXPIRED }
 data class SentInvite(val id: String, val invitee: Member, val status: InviteStatus)
 data class ReceivedInvite(val id: String, val title: String, val inviter: Member, val todoId: String, val expiresAt: Long? = null)
+/** 「查看邀请」的核对结果：只有清单标题、邀请人和到期时间，不含成员、事项和操作记录。 */
+data class InvitePreview(val todoId: String, val title: String, val inviter: Member, val expiresAt: Long? = null)
 data class CreatedTodo(val id: String, val invitationsSent: Int)
 data class Profile(val name: String, val avatar: String?, val gender: String?)
 data class EditLock(val userId: String, val name: String, val mine: Boolean)
@@ -27,8 +29,13 @@ data class TodoItem(val id: String, val text: String, val done: Boolean, val ver
 data class Todo(val id: String, val title: String, val ownerId: String?, val members: List<Member>,
                 val items: List<TodoItem>, val lock: EditLock?, val createdAt: Long?, val titleVersion: Int? = null,
                 val archivedByMe: Boolean = false, val creator: Member? = null,
-                val invites: List<SentInvite> = emptyList(), val archivedAt: Long? = null) {
-    val shared get() = members.size > 1
+                val invites: List<SentInvite> = emptyList(), val archivedAt: Long? = null,
+                val scopeKind: String? = null) {
+    /**
+     * 是否单独共享。服务给出 `scopeKind` 时以它为准（首次发出邀请或生成码后永久为
+     * `standalone`，即使没人加入也不转回个人）；旧数据没有该字段时回落到成员数。
+     */
+    val shared get() = scopeKind?.let { it == "standalone" } ?: (members.size > 1)
     val completed get() = items.count { it.done }
     val blocked get() = lock?.mine == false
     val isComplete get() = items.isNotEmpty() && items.all { it.done }
@@ -80,6 +87,8 @@ interface TodoRepository {
     suspend fun profile(): Profile
     suspend fun memberProfile(userId: String): Profile
     suspend fun updateProfile(original: Profile, edited: Profile): Profile
+    /** 只读核对邀请码，不加入清单。 */
+    suspend fun previewInvite(code: String): InvitePreview
     suspend fun join(code: String): String
     suspend fun invite(id: String): String
     suspend fun remove(id: String, userId: String)

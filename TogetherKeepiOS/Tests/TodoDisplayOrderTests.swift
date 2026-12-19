@@ -374,6 +374,99 @@ struct TodoDisplayOrderTests {
         recordModel.signOut()
         precondition(recordModel.expandedRecords.isEmpty && recordModel.recordHistory.isEmpty)
 
+        // 邀请码加入：先只读预览、本人确认后才加入；失败留在加入页并显示服务端文案。
+        let preview: InvitePreview = decodeFixture([
+            "kind": "directCode", "todo": ["id": "invited", "title": "受邀清单"],
+            "inviter": ["id": collaborator.id, "name": collaborator.name, "avatarUrl": NSNull()],
+            "expiresAt": Int64(Date().timeIntervalSince1970 * 1000) + 60_000,
+            "scope": "single", "alreadyMember": false
+        ])
+        precondition(preview.kind == "directCode" && preview.scope == "single" && !preview.alreadyMember
+                     && preview.todo.title == "受邀清单" && preview.inviter.readableName == "Collaborator"
+                     && preview.inviter.avatarUrl == nil, "the preview decodes the service contract")
+        let joinRepository = TestRepository(todos: [mixed])
+        let joinModel = TodoListModel(repository: joinRepository)
+        joinModel.sheet = .join
+        joinRepository.previewResult = preview
+        await joinModel.previewInvite("  ab12cd\n")
+        precondition(joinRepository.previewedCodes == ["AB12CD"] && joinRepository.joinedCodes.isEmpty,
+                     "previewing is read-only and normalises the code")
+        precondition(joinModel.invitePreview == preview && joinModel.error == nil && joinModel.sheet == .join)
+
+        // 「返回」：回到加入页，不带错误。
+        joinModel.dismissPreview()
+        precondition(joinModel.invitePreview == nil && joinModel.error == nil && joinModel.sheet == .join)
+        await joinModel.previewInvite("   ")
+        precondition(joinRepository.previewedCodes == ["AB12CD"] && joinModel.invitePreview == nil,
+                     "a blank code never reaches the service")
+
+        // 「仅加入这张清单」：用预览时的邀请码加入，成功后进入清单详情。
+        let invited = todo("invited", [item("one")], shared: true)
+        joinRepository.serverTodos = [mixed, invited]
+        joinRepository.joinResult = invited.id
+        await joinModel.previewInvite("ab12cd")
+        await joinModel.joinPreviewed()
+        precondition(joinRepository.joinedCodes == ["AB12CD"] && joinModel.invitePreview == nil && joinModel.sheet == nil
+                     && joinModel.path == [invited.id] && joinModel.filter == .all && joinModel.error == nil,
+                     "confirming joins with the previewed code and opens the list")
+
+        // 「拒绝邀请」：不发任何请求、不消耗邀请码；提示等协作邀请页出现时才显示。
+        joinModel.path = []
+        joinModel.sheet = .join
+        await joinModel.previewInvite("ab12cd")
+        let requestsBeforeDecline = joinRepository.previewedCodes.count + joinRepository.joinedCodes.count
+        joinModel.declinePreview()
+        precondition(joinRepository.previewedCodes.count + joinRepository.joinedCodes.count == requestsBeforeDecline,
+                     "declining sends no request")
+        precondition(joinModel.invitePreview == nil && joinModel.sheet == nil && joinModel.toast == nil,
+                     "declining shows no toast before the inbox page appears")
+        let declined = joinModel.consumePendingInbox()
+        precondition(declined == "已拒绝邀请" && joinModel.consumePendingInbox() == nil,
+                     "the inbox page consumes the decline once")
+        joinModel.showToast(declined!)
+        joinModel.dismissToast("已拒绝邀请")
+        precondition(joinModel.toast == nil)
+
+        // 预览失败：留在加入页并显示服务端文案，不产生预览。
+        joinModel.sheet = .join
+        joinRepository.previewResult = nil
+        await joinModel.previewInvite("zzzz")
+        precondition(joinModel.invitePreview == nil && joinModel.sheet == .join && joinModel.error == "邀请码无效或已过期")
+
+        // 加入失败：回到加入页并显示服务端文案，预览被清掉。
+        joinRepository.previewResult = preview
+        joinRepository.joinError = ServiceError(status: 404, message: "邀请码无效、已使用或已过期")
+        await joinModel.previewInvite("ab12cd")
+        await joinModel.joinPreviewed()
+        precondition(joinModel.invitePreview == nil && joinModel.sheet == .join && joinModel.path.isEmpty
+                     && joinModel.error == "邀请码无效、已使用或已过期")
+        joinRepository.joinError = nil
+
+        // 预览返回 401：结束会话并提示重新登录。
+        joinRepository.previewError = ServiceError(status: 401, message: "请重新登录")
+        await joinModel.previewInvite("ab12cd")
+        precondition(joinModel.account == nil && joinModel.error == "请重新登录" && joinModel.invitePreview == nil)
+        joinRepository.previewError = nil
+
+        // scopeKind 决定是否归为单独共享：服务给了就以它为准，没有才回落到成员数。
+        let solo: Todo = decodeFixture([
+            "id": "solo", "title": "Solo", "ownerId": owner.id, "scopeKind": "standalone",
+            "members": [["id": owner.id, "name": owner.name]], "items": []
+        ])
+        let two: Todo = decodeFixture([
+            "id": "two", "title": "Two", "ownerId": owner.id, "scopeKind": "personal",
+            "members": [["id": owner.id, "name": owner.name], ["id": collaborator.id, "name": collaborator.name]], "items": []
+        ])
+        precondition(solo.scopeKind == "standalone" && solo.shared && two.scopeKind == "personal" && !two.shared,
+                     "scopeKind wins over the member count")
+        precondition(legacyRoster.scopeKind == nil && !legacyRoster.shared && complete.shared && !mixed.shared,
+                     "without scopeKind the member count decides")
+        let scopeModel = TodoListModel(repository: TestRepository(todos: [solo, two]))
+        scopeModel.filter = .shared
+        expectIDs(scopeModel.visibleTodos, [solo.id], "a standalone list with no other member is still shared")
+        scopeModel.filter = .personal
+        expectIDs(scopeModel.visibleTodos, [two.id], "a personal scope stays personal even with two members")
+
         print("Todo display order, title lease and profile model tests passed")
     }
 
@@ -533,7 +626,27 @@ private final class TestRepository: TodoRepository {
         }
         return archived
     }
-    func join(_ code: String) async throws -> String { fatalError("Unexpected join") }
+    var previewedCodes: [String] = []
+    var joinedCodes: [String] = []
+    var previewResult: InvitePreview?
+    var previewError: Error?
+    var joinResult: String?
+    var joinError: Error?
+
+    func previewInvite(_ code: String) async throws -> InvitePreview {
+        previewedCodes.append(code)
+        if let previewError { throw previewError }
+        guard let previewResult else {
+            throw ServiceError(status: 404, message: "邀请码无效或已过期", code: "invite_invalid")
+        }
+        return previewResult
+    }
+    func join(_ code: String) async throws -> String {
+        joinedCodes.append(code)
+        if let joinError { throw joinError }
+        guard let joinResult else { fatalError("Unexpected join") }
+        return joinResult
+    }
     func invite(_ todo: String) async throws -> String { fatalError("Unexpected invite") }
     func remove(_ member: String, from todo: String) async throws { removedMembers.append(member) }
     func delete(_ todo: String, item: String?) async throws {

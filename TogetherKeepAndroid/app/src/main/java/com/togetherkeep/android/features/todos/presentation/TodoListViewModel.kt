@@ -28,6 +28,9 @@ enum class Filter(val label: String) {
 }
 data class EditableContent(val text: String, val version: Int)
 
+/** 设计稿 `recentNames()` 只取前 20 位最近协作人（鸿蒙端同样封顶 20）。 */
+private const val RECENT_LIMIT = 20
+
 class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var page by mutableStateOf(if (repository.signedIn) Page.BOARD else Page.LOGIN); private set
     var snapshot by mutableStateOf(repository.cached()); private set
@@ -50,6 +53,13 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     var recentCollaborators by mutableStateOf<List<Member>?>(null); private set
     var invalidInvitees by mutableStateOf<Set<String>>(emptySet()); private set
     var receivedInvites by mutableStateOf<List<ReceivedInvite>>(emptyList()); private set
+    // 面板上的浮层："" / "join" / "invites" / "early" / "logout"。放在 ViewModel 里，
+    // 「拒绝邀请」后落到「协作邀请」页这类跳转才能被单元测试覆盖。
+    var dialog by mutableStateOf(""); private set
+    var joinCode by mutableStateOf(""); private set
+    var joinPreview by mutableStateOf<InvitePreview?>(null); private set
+    var joinBanner by mutableStateOf(""); private set
+    private var previewCode = ""
     var profile by mutableStateOf<Profile?>(null); private set
     var profileDraft by mutableStateOf<Profile?>(null); private set
     var memberProfile by mutableStateOf<Profile?>(null); private set
@@ -162,8 +172,15 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         recentCollaborators = null
         invalidInvitees = emptySet()
         receivedInvites = emptyList()
+        dialog = ""
+        joinCode = ""; joinPreview = null; joinBanner = ""; previewCode = ""
         profile = null; profileDraft = null
         memberProfile = null; memberProfileId = null
+    }
+    private fun failureText(e: Exception): String = when {
+        e is ApiFailure && (e.code == "members_full" || e.status == 409 && e.message?.startsWith("成员已满") == true) -> "成员已满"
+        e is java.io.IOException -> "连接失败，请检查服务地址和网络后重试。"
+        else -> e.message ?: "操作失败，请重试"
     }
     private fun handle(e: Exception, quiet: Boolean = false) {
         if (e is ApiFailure && e.status == 401 && repository.signedIn) {
@@ -172,13 +189,16 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
             return
         }
         if (e is java.io.IOException) offline = true
-        if (!quiet || e is ApiFailure && e.status == 401) {
-            message = when {
-                e is ApiFailure && (e.code == "members_full" || e.status == 409 && e.message?.startsWith("成员已满") == true) -> "成员已满"
-                e is java.io.IOException -> "连接失败，请检查服务地址和网络后重试。"
-                else -> e.message ?: "操作失败，请重试"
-            }
+        if (!quiet || e is ApiFailure && e.status == 401) message = failureText(e)
+    }
+    /** 加入页动作的失败不进通用消息行，而是回到加入页顶部的横幅。 */
+    private fun joinFailure(e: Exception) {
+        if (e is ApiFailure && e.status == 401 && repository.signedIn) {
+            handle(e)
+            return
         }
+        if (e is java.io.IOException) offline = true
+        joinBanner = failureText(e)
     }
     private fun action(refreshAfter: Boolean = true, failureMessage: String? = null, block: suspend () -> Unit) {
         if (busy) {
@@ -224,8 +244,18 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
     fun show(id: String, members: Boolean = false) {
         if (selected != id) histories = emptyMap()
         selected = id; page = Page.DETAIL; message = ""; invitation = ""; openMembersOnDetail = members
+        dialog = ""; joinPreview = null; joinBanner = ""
     }
-    fun board() { histories = emptyMap(); page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false }
+    fun board() {
+        histories = emptyMap(); page = Page.BOARD; message = ""; invitation = ""; openMembersOnDetail = false
+        dialog = ""; joinPreview = null; joinBanner = ""
+    }
+    /** 每次打开加入页都从空码开始（设计稿 go-join / cancel-join 都清空邀请码）；失败重试时页面不关，输入保留。 */
+    fun openJoin() { message = ""; joinBanner = ""; joinPreview = null; joinCode = ""; dialog = "join" }
+    fun openInvites() { message = ""; dialog = "invites" }
+    fun openGuidance() { dialog = "early" }
+    fun openLogout() { dialog = "logout" }
+    fun closeDialog() { dialog = "" }
     fun dismissMembers() { openMembersOnDetail = false }
     fun create(title: String, invitees: List<String>) = action(false) {
         invalidInvitees = emptySet()
@@ -243,9 +273,20 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         refresh()
         if (snapshot?.todos?.any { it.id == result.id } == true) show(result.id)
     }
+    /** 设计稿 `recentNames()` 只取前 20 位最近协作人（鸿蒙端同样封顶 20）。 */
     fun loadRecentCollaborators() = action(refreshAfter = false) {
         recentCollaborators = null
-        recentCollaborators = repository.recentCollaborators()
+        recentCollaborators = repository.recentCollaborators().take(RECENT_LIMIT)
+    }
+    /** 成员页「定向邀请」的快捷按钮：静默读取最近协作人；读取失败或会话已结束时不做任何提示。 */
+    fun loadRecentCollaboratorsQuietly() {
+        viewModelScope.launch {
+            try {
+                val people = repository.recentCollaborators().take(RECENT_LIMIT)
+                if (repository.signedIn) recentCollaborators = people
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
     }
     suspend fun avatar(path: String) = repository.avatar(path)
     fun respondToInvite(id: String, accept: Boolean, handled: () -> Unit) = action(false) {
@@ -256,6 +297,9 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         if (accept) {
             filter = Filter.SHARED
             if (snapshot?.todos?.any { it.id == invitation.todoId } == true) show(invitation.todoId)
+        } else {
+            // 设计稿 decline-invite：回到「协作邀请」页并提示。
+            notice = "已拒绝邀请"
         }
         handled()
     }
@@ -359,7 +403,70 @@ class TodoListViewModel(private val repository: TodoRepository) : ViewModel() {
         snapshot = snapshot?.let { it.copy(user = it.user.copy(name = saved.name)) }
         board()
     }
-    fun join(code: String) = action { show(repository.join(code.trim())) }
+    /** 「查看邀请」：归一化后只读核对邀请码，成功进入确认邀请页，失败留在加入页并显示横幅。 */
+    fun previewJoin() {
+        val code = joinCode.trim().uppercase()
+        if (busy || code.isEmpty()) return
+        joinCode = code
+        joinBanner = ""
+        busy = true; message = ""
+        viewModelScope.launch {
+            try {
+                network.withLock {
+                    val preview = repository.previewInvite(code)
+                    previewCode = code
+                    joinPreview = preview
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { joinFailure(e) }
+            finally { busy = false }
+        }
+    }
+    /** 「仅加入这张清单」：成功进入清单详情，失败回到加入页并显示横幅；加入成功后刷新失败则回到面板并提示。 */
+    fun confirmJoin() {
+        if (busy || joinPreview == null) return
+        busy = true; message = ""
+        viewModelScope.launch {
+            try {
+                network.withLock {
+                    val id = repository.join(previewCode)
+                    joinPreview = null; joinBanner = ""; joinCode = ""; previewCode = ""
+                    show(id)
+                    // 加入已经成功：之后刷新失败不能再回加入页横幅（页面已切到详情）。
+                    try { refresh() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        // 刷新失败时详情页没有内容可显示：回到面板并说明，而不是停在空白页上。
+                        handle(e, quiet = true)
+                        if (repository.signedIn) {
+                            board()
+                            notice = "已加入清单，正在同步最新内容"
+                        }
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                joinPreview = null
+                joinFailure(e)
+            }
+            finally { busy = false }
+        }
+    }
+    /** 「拒绝邀请」：不发任何请求，邀请码未被使用，落到「协作邀请」页并提示。 */
+    fun declineJoinPreview() {
+        if (busy) return
+        joinPreview = null; joinBanner = ""; joinCode = ""; previewCode = ""
+        message = ""
+        dialog = "invites"
+        notice = "已拒绝邀请"
+    }
+    /** 确认邀请页的「返回」：回到加入页，输入保留，横幅清空。 */
+    fun leaveJoinPreview() {
+        if (busy) return
+        joinPreview = null; joinBanner = ""
+    }
+    fun editJoinCode(value: String) { joinCode = value; joinBanner = "" }
+    fun showJoinBanner(text: String) { joinBanner = text }
     fun invite() {
         val todoId = selected
         action(false) {

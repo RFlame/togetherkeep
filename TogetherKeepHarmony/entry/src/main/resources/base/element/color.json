@@ -21,6 +21,10 @@
       "value": "#e9e3d7"
     },
     {
+      "name": "input_line",
+      "value": "#dcd5c6"
+    },
+    {
       "name": "ink",
       "value": "#26231d"
     },
@@ -51,6 +55,18 @@
     {
       "name": "action",
       "value": "#eed397"
+    },
+    {
+      "name": "checkbox_fill",
+      "value": "#ffffff"
+    },
+    {
+      "name": "checkbox_ink",
+      "value": "#767676"
+    },
+    {
+      "name": "checkbox_mark",
+      "value": "#ffffff"
     },
     {
       "name": "start_window_background",

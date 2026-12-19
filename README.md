@@ -45,7 +45,7 @@ PR、`main` 推送和合并队列事件都会提交同一个 **Repository CI** �
 
 三端登录页默认使用 `https://service-dprkqbfy.sealosbja.site`，也可填写自建服务地址。本地联调时，在仓库根目录运行 `python3 service/server.py`，再按设备设置登录页地址。详见[协作服务说明](service/README.md)。
 
-用第一个账号创建 Todo，在「邀请协作」中生成并出示二维码。另一个账号在面板打开加入协作入口，点「扫描邀请二维码」，识别后点「确认加入」。也可以手动输入二维码下方的邀请码。两个账号需连接同一个服务。
+用第一个账号创建 Todo，在「邀请协作」中生成并出示二维码。另一个账号在面板打开加入协作入口，点「扫描邀请二维码」，识别后点「查看邀请」核对范围，再点「仅加入这张清单」。也可以手动输入二维码下方的邀请码。两个账号需连接同一个服务。
 
 - [Android 工程与构建](TogetherKeepAndroid/README.md)
 - [iOS 工程与构建](TogetherKeepiOS/README.md)

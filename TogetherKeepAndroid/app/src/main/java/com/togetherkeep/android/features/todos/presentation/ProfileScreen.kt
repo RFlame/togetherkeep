@@ -21,11 +21,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import com.togetherkeep.android.features.todos.domain.Profile
@@ -48,36 +54,39 @@ internal fun ProfileScreen(model: TodoListViewModel) {
 
 @Composable
 internal fun MemberProfileScreen(model: TodoListViewModel) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextButton(model::backFromMemberProfile, Modifier.align(Alignment.CenterStart), enabled = !model.busy) { Text("返回") }
-            Text("成员资料", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // 设计稿 `.nav`：左 62dp / 中 1fr / 右 72dp 三栏，最小高 46dp；「返回」不带箭头。
+        Box(Modifier.fillMaxWidth().bleedHorizontally().heightIn(min = 46.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            NavTextButton("返回", model::backFromMemberProfile, Modifier.align(Alignment.CenterStart), enabled = !model.busy)
+            Text("成员资料", Modifier.padding(start = 60.dp, end = 70.dp), textAlign = TextAlign.Center, fontSize = 14.sp,
+                lineHeight = 22.4.sp, fontWeight = FontWeight(660), letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val profile = model.memberProfile
         if (profile != null) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            // 设计稿 `.profile-head`：上 24dp / 下 16dp，72dp 头像居中。
+            Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.clip(CircleShape).clickable(enabled = !model.busy, onClickLabel = "刷新资料",
                     onClick = model::reloadMemberProfile)) {
-                    ProfileAvatar(profile, compact = true)
+                    ProfileAvatar(profile)
                 }
             }
             ProfileSummary(profile)
-        } else if (model.busy) Text("正在读取资料…")
+        } else if (model.busy) Text("正在读取资料…", Modifier.padding(top = 24.dp))
         else {
-            Text("资料暂不可查看")
+            Text("资料暂不可查看", Modifier.padding(top = 24.dp))
             TextButton(model::reloadMemberProfile) { Text("刷新资料") }
         }
     }
 }
 
+/** 设计稿 `.group`：1dp 上边线、12dp 上内边距、行间距 8dp、4dp 下内边距；正文 15px / 1.6。 */
 @Composable
 private fun ProfileSummary(profile: Profile) {
-    HorizontalDivider()
-    Text("昵称：" + profile.name)
-    Text("性别：" + (profile.gender?.let { genders[it] } ?: "未填写"))
+    Group {
+        Text("昵称：" + profile.name, fontSize = 15.sp, lineHeight = 24.sp, letterSpacing = 0.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text("性别：" + (profile.gender?.let { genders[it] } ?: "未填写"), fontSize = 15.sp, lineHeight = 24.sp, letterSpacing = 0.sp,
+            color = MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 @Composable
@@ -102,30 +111,59 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(model::backFromProfile, enabled = !model.busy) { Text("取消") }
-        Text("个人资料", style = MaterialTheme.typography.titleMedium)
-        TextButton(model::saveProfile, enabled = !model.busy && !reading && draft.name.isNotBlank()) { Text("保存") }
+    // 设计稿 `.nav`：左「取消」、右「保存」都是 13px / 650 的文字按钮，标题 14px / 660 居中。
+    Box(Modifier.fillMaxWidth().heightIn(min = 46.dp), contentAlignment = Alignment.Center) {
+        NavTextButton("取消", model::backFromProfile, Modifier.align(Alignment.CenterStart).offset(x = (-6).dp), enabled = !model.busy)
+        Text("个人资料", Modifier.padding(horizontal = 60.dp), textAlign = TextAlign.Center, fontSize = 14.sp,
+            lineHeight = 22.4.sp, fontWeight = FontWeight(660), letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NavTextButton("保存", model::saveProfile, Modifier.align(Alignment.CenterEnd).offset(x = 6.dp),
+            enabled = !model.busy && !reading && draft.name.isNotBlank())
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.align(Alignment.CenterHorizontally)) { ProfileAvatar(draft) }
-        Row(Modifier.align(Alignment.CenterHorizontally)) {
-            OutlinedButton({ picker.launch("image/*") }, shape = RoundedCornerShape(10.dp), enabled = !model.busy && !reading) { Text("更换头像") }
-            if (draft.avatar != null) TextButton({
-                avatarError = false
-                model.changeProfile(draft.copy(avatar = null))
-            }, enabled = draft.avatar != null && !model.busy && !reading) { Text("移除头像") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // 设计稿 `.profile-head`：上 24dp、下 16dp，头像与按钮行之间 8dp。
+        Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileAvatar(draft)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniButton("更换头像", { picker.launch("image/*") }, enabled = !model.busy && !reading,
+                    contentPadding = PaddingValues(horizontal = 7.dp))
+                // 设计稿 `.linkbtn.danger`：无底色，12.5px / 620，手机规则下最小高 44dp。
+                if (draft.avatar != null) ExactSize {
+                    TextButton({
+                        avatarError = false
+                        model.changeProfile(draft.copy(avatar = null))
+                    }, Modifier.defaultMinSize(minHeight = 44.dp), contentPadding = PaddingValues(0.dp)) {
+                        Text("移除头像", fontSize = 12.5.sp, lineHeight = 20.sp, fontWeight = FontWeight(620),
+                            letterSpacing = 0.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
         }
         if (reading) Text("正在读取头像…")
         if (avatarError) Text("无法读取或压缩这张图片，请选择其他图片。", color = MaterialTheme.colorScheme.error)
-        FormField("昵称", draft.name, { model.changeProfile(draft.copy(name = it)) }, enabled = !model.busy)
-        Text("性别", style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))) {
-            genders.forEach { (value, label) ->
-                if (value != "other" || draft.gender == "other") {
-                    Segment(label, draft.gender == value, Modifier.weight(1f), enabled = !model.busy) {
-                        model.changeProfile(draft.copy(gender = value))
+        // 设计稿里表单是一个 `.group`：带 1dp 上边线，昵称字段和「性别」分组标题都在组内。
+        Group(title = null) {
+            FormField("昵称", draft.name, { model.changeProfile(draft.copy(name = it)) }, enabled = !model.busy)
+            GroupTitle("性别")
+            // 设计稿 `.phone .segment button { flex: auto }`：按钮宽 = 内容宽（文字 + 左右各 2dp）+ 剩余空间 / 个数。
+            BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp)).padding(3.dp)) {
+                val labels = genders.filter { (value, _) -> value != "other" || draft.gender == "other" }
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val labelStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight(620), letterSpacing = 0.sp)
+                val textWidths = remember(labels.values.toList(), density) {
+                    labels.entries.associate { entry ->
+                        entry.key to with(density) { measurer.measure(entry.value, labelStyle).size.width.toDp() }
+                    }
+                }
+                val content = textWidths.values.fold(0.dp) { sum, width -> sum + width + 4.dp }
+                val spare = (maxWidth - 2.dp * (labels.size - 1) - content) / labels.size
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    labels.forEach { (value, label) ->
+                        Segment(label, draft.gender == value,
+                            Modifier.width(maxOf(44.dp, (textWidths[value] ?: 0.dp) + 4.dp + spare)), enabled = !model.busy) {
+                            model.changeProfile(draft.copy(gender = value))
+                        }
                     }
                 }
             }
@@ -133,9 +171,9 @@ private fun ProfileFields(model: TodoListViewModel, draft: Profile) {
     }
 }
 
+/** 设计稿 avatar(72)：round(72 × 0.48) = 35px、字重 700、白字；没有头像时底色取设计稿 AVATAR 映射，映射里没有的名字用兜底色 #6e685c（深浅色同色）。 */
 @Composable
-private fun ProfileAvatar(profile: Profile, compact: Boolean = false) {
-    val diameter = if (compact) 72.dp else 96.dp
+private fun ProfileAvatar(profile: Profile) {
     val bitmap by produceState<Bitmap?>(null, profile.avatar) {
         value = null
         value = withContext(Dispatchers.Default) {
@@ -146,13 +184,13 @@ private fun ProfileAvatar(profile: Profile, compact: Boolean = false) {
     if (image != null) {
         Image(
             image.asImageBitmap(), contentDescription = "头像",
-            modifier = Modifier.size(diameter).clip(CircleShape), contentScale = ContentScale.Crop
+            modifier = Modifier.size(72.dp).clip(CircleShape), contentScale = ContentScale.Crop
         )
     } else {
-        Surface(Modifier.size(diameter), shape = CircleShape, color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primaryContainer) {
+        Surface(Modifier.size(72.dp), shape = CircleShape, color = AVATAR[profile.name] ?: Color(0xff6e685c)) {
             Box(contentAlignment = Alignment.Center) {
                 Text(profile.name.take(1), Modifier.semantics { contentDescription = "默认头像" },
-                    style = if (compact) MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.surface) else MaterialTheme.typography.headlineMedium)
+                    style = TextStyle(fontSize = 35.sp, lineHeight = 35.sp, fontWeight = FontWeight(700), color = Color.White))
             }
         }
     }

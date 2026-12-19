@@ -191,7 +191,7 @@
     <div class="rows">
       <div class="row head"><span>#</span><span>需求</span><span>关键规则 / 行为</span><span>状态</span></div>
       <div class="row"><span class="id">19</span><span class="name">链接邀请</span><span class="rule">创建者生成 16 位十六进制邀请码与二维码；<b>24 小时有效</b>，一位新成员加入后即失效。</span><span class="chip ok">已交付</span></div>
-      <div class="row"><span class="id">20</span><span class="name">扫码 / 手动加入</span><span class="rule">识别 <b>togetherkeep://invite/&lt;code&gt;</b> 后回填，点「确认加入」才入会；相机不可用可手输，扫到无关二维码可重试。</span><span class="chip warn">已交付 · 真机待验</span></div>
+      <div class="row"><span class="id">20</span><span class="name">扫码 / 手动加入</span><span class="rule">识别 <b>togetherkeep://invite/&lt;code&gt;</b> 后回填，点「查看邀请」核对范围，再点「仅加入这张清单」才入会；相机不可用可手输，扫到无关二维码可重试。</span><span class="chip warn">已交付 · 真机待验</span></div>
       <div class="row"><span class="id">21</span><span class="name">成员管理</span><span class="rule">创建者查看与移除成员，移除后服务端立即收回权限。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">22</span><span class="name">定向邀请</span><span class="rule">创建清单时最多邀请 50 人，或在成员页单人邀请；可撤回；重复发送刷新同一条。</span><span class="chip ok">已交付</span></div>
       <div class="row"><span class="id">23</span><span class="name">邀请处理</span><span class="rule">被邀请人可接受 / 拒绝；待确认 24 小时；拒绝记录保留，之后可再次邀请。</span><span class="chip ok">已交付</span></div>
@@ -256,7 +256,7 @@
           <li><b>抢锁</b>两端同时编辑，只有一个会话成功，另一端显示编辑者；保存或取消后可接手。</li>
           <li><b>断网冲突</b>草稿期间锁到期、对方修改同一事项；恢复网络后能查看并处理草稿与最新正文。</li>
           <li><b>幂等与撤权</b>同一新增重复提交只有一条；成员被移除后写入被拒。</li>
-          <li><b>跨端扫码</b>识别后加入页回填邀请码，点「确认加入」清单才出现；失效邀请被拒。</li>
+          <li><b>跨端扫码</b>识别后加入页回填邀请码，点「查看邀请」核对后点「仅加入这张清单」清单才出现；失效邀请被拒。</li>
           <li><b>定向邀请</b>创建时选 2 位最近协作人；被邀请人只见标题与邀请人，接受后看到事项。</li>
           <li><b>拒绝与撤回</b>拒绝后创建者看到「已拒绝」并可再邀；撤回后双方列表消失；过期不可接受。</li>
           <li><b>归档</b>仅本人归档分类出现；详情显示「已归档」；取消归档回到来源分类，他人不受影响。</li>
@@ -297,7 +297,7 @@
         <div class="screen"><b>③ 添加与编辑</b><p>顶部「取消 / 完成」，清单名与多行纯文本编辑区。新增可直接书写并保留草稿；编辑已有内容先获锁；失败保留原文与重试入口。</p></div>
         <div class="screen"><b>④ 协作只读</b><p>显示编辑者姓名、锁图标、只读提示与最近已保存内容；保留浏览和写新增草稿入口，锁释放后恢复写入。</p></div>
         <div class="screen"><b>⑤ 协作成员</b><p>「成员 · N」、创建者标记与成员列表；展示邀请二维码与同一份文字邀请码，可撤回邀请、移除成员，上限 50 人。</p></div>
-        <div class="screen"><b>⑥ 加入协作</b><p>扫码入口与手动输入；识别后回填邀请码，点「确认加入」才提交；相机不可用可手输，无关二维码可重扫。</p></div>
+        <div class="screen"><b>⑥ 加入协作</b><p>扫码入口与手动输入；识别后回填邀请码，点「查看邀请」核对范围后点「仅加入这张清单」才提交；相机不可用可手输，无关二维码可重扫。</p></div>
         <div class="screen"><b>⑦ 扫码</b><p>相机权限申请、取景与识别反馈；识别 togetherkeep://invite/&lt;code&gt; 后跳回加入页回填。</p></div>
         <div class="screen"><b>⑧ 长按菜单</b><p>卡片或列表行长按弹出协作 / 归档 / 删除；非创建者无删除，删除二次确认，取消或点遮罩不修改。</p></div>
         <div class="screen"><b>⑨ 个人资料</b><p>由账户菜单进入整屏编辑；维护头像、昵称、性别。成员资料复用头部和字段布局，保持只读。</p></div>

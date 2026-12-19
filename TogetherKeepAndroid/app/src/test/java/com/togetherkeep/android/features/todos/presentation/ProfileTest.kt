@@ -155,6 +155,7 @@ class ProfileTest {
         override fun archiveOrigin(id: String): String? = error("Unexpected archive origin")
         override fun setArchiveOrigin(id: String, origin: String?): Unit = error("Unexpected archive origin")
         override suspend fun avatar(path: String): android.graphics.Bitmap? = error("Unexpected avatar")
+        override suspend fun previewInvite(code: String): InvitePreview = error("Unexpected invite preview")
         override suspend fun join(code: String): String = error("Unexpected join")
         override suspend fun invite(id: String): String = error("Unexpected invite")
         override suspend fun remove(id: String, userId: String): Unit = error("Unexpected remove")

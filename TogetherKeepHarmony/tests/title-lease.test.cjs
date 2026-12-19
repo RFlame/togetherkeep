@@ -80,6 +80,7 @@ async function setup(t) {
       getProfile: () => repo.post('/me'),
       getMemberProfile: (id) => repo.post('/users/' + encodeURIComponent(id) + '/profile'),
       updateProfile: (update) => repo.post('/me', update, 'PATCH'),
+      previewInvite: (code) => repo.post('/invites/preview', { code }),
       async post(route, body, method = body === undefined ? 'GET' : 'POST') {
         if (body !== undefined) posts.push({ route, body: structuredClone(body) })
         const loss = route.endsWith('/edit-title') ? repo.dropTitleReply : ''
@@ -103,17 +104,114 @@ async function setup(t) {
 
   const owner = await connect('Owner')
   const peer = await connect('Peer')
-  await owner.model.createOrJoin('Original', false)
+  await owner.model.create('Original')
   const id = owner.model.current().id
   const route = '/todos/' + id + '/'
   await owner.model.invite()
-  await peer.model.createOrJoin(owner.model.code, true)
+  peer.model.openJoin()
+  peer.model.joinCode = owner.model.code
+  await peer.model.previewInvite()
+  assert.equal(peer.model.page, 'code-preview')
+  await peer.model.joinPreviewed()
+  assert.equal(peer.model.page, 'detail')
+  assert.equal(peer.model.current().id, id)
   return { owner, peer, id, route }
 }
 
 function lastTitleRequest(client, route) {
   return client.posts.filter((post) => post.route === route + 'edit-title').at(-1).body
 }
+
+test('查看邀请 previews without consuming the code, 拒绝邀请 sends nothing, and 仅加入这张清单 joins once', todoIntegration, async (t) => {
+  const { owner, peer } = await setup(t)
+  await owner.model.create('Second')
+  await owner.model.invite()
+  const code = owner.model.code
+  // The peer joined the first list in setup; only joins made below count.
+  const joined = peer.posts.filter((post) => post.route === '/join').length
+  const joins = () => peer.posts.filter((post) => post.route === '/join').slice(joined)
+
+  peer.model.openJoin()
+  assert.equal(peer.model.joinCode, '')
+  peer.model.joinCode = ' ' + code.toLowerCase() + ' '
+  await peer.model.previewInvite()
+  assert.equal(peer.model.page, 'code-preview')
+  assert.equal(peer.model.error, '')
+  assert.equal(peer.model.codePreview.kind, 'directCode')
+  assert.deepEqual(peer.model.codePreview.todo, { id: owner.model.current().id, title: 'Second' })
+  assert.equal(peer.model.codePreview.inviter.name, 'Owner')
+  assert.equal(peer.model.codePreview.scope, 'single')
+  assert.equal(peer.model.codePreview.alreadyMember, false)
+  assert.equal(typeof peer.model.codePreview.expiresAt, 'number')
+  assert.deepEqual(joins(), [])
+
+  // Back keeps the typed code; checking it again still works, so nothing was consumed.
+  assert.equal(peer.model.back(), true)
+  assert.equal(peer.model.page, 'join')
+  assert.equal(peer.model.joinCode, ' ' + code.toLowerCase() + ' ')
+  assert.equal(peer.model.codePreview, undefined)
+  await peer.model.previewInvite()
+  assert.equal(peer.model.page, 'code-preview')
+
+  await peer.model.back()
+  peer.model.joinCode = 'FFFFFFFFFFFFFFFF'
+  await peer.model.previewInvite()
+  assert.equal(peer.model.page, 'join')
+  assert.equal(peer.model.error, '邀请码无效或已过期')
+  assert.equal(peer.model.codePreview, undefined)
+
+  peer.model.joinCode = code
+  await peer.model.previewInvite()
+  peer.model.declinePreview()
+  assert.equal(peer.model.page, 'invitations')
+  assert.equal(peer.model.toast, '已拒绝邀请')
+  assert.equal(peer.model.codePreview, undefined)
+  assert.deepEqual(joins(), [])
+
+  peer.model.openJoin()
+  peer.model.joinCode = code
+  await peer.model.previewInvite()
+  await peer.model.joinPreviewed()
+  assert.equal(peer.model.page, 'detail')
+  assert.equal(peer.model.current().title, 'Second')
+  assert.deepEqual(joins(), [{ route: '/join', body: { code } }])
+
+  // The code is used up now, and a member previewing it again is told so.
+  peer.model.openJoin()
+  peer.model.joinCode = code
+  await peer.model.previewInvite()
+  assert.equal(peer.model.page, 'join')
+  assert.equal(peer.model.error, '邀请码无效或已过期')
+})
+
+test('a first invite or code makes a list standalone for good', todoIntegration, async (t) => {
+  const { owner, peer, id } = await setup(t)
+  await owner.model.refresh()
+  assert.equal(owner.model.current().id, id)
+  assert.equal(owner.model.current().scopeKind, 'standalone')
+  assert.equal(owner.model.shared(owner.model.current()), true)
+
+  await owner.model.create('Fresh')
+  assert.equal(owner.model.current().scopeKind, 'personal')
+  assert.equal(owner.model.shared(owner.model.current()), false)
+  assert.equal(owner.model.current().members.length, 1)
+  await owner.model.invite()
+  assert.equal(owner.model.current().scopeKind, 'standalone')
+  assert.equal(owner.model.shared(owner.model.current()), true)
+  assert.equal(owner.model.current().members.length, 1)
+
+  peer.model.openJoin()
+  peer.model.joinCode = owner.model.code
+  await peer.model.previewInvite()
+  await peer.model.joinPreviewed()
+  await owner.model.refresh()
+  assert.equal(owner.model.current().members.length, 2)
+  await owner.model.removeMember(peer.repo.session.user.id)
+  assert.equal(owner.model.current().members.length, 1)
+  assert.equal(owner.model.current().scopeKind, 'standalone')
+  assert.equal(owner.model.shared(owner.model.current()), true)
+  assert.equal(owner.model.filter, '全部')
+})
 
 test('leaving after an unsent save immediately releases the lease and keeps a fenced replay', todoIntegration, async (t) => {
   const { owner, peer, id, route } = await setup(t)
@@ -356,7 +454,7 @@ test('collaborator profile observes live shared Todos and rejects writes', profi
   await check(path, token, 404, 'POST')
   assert.deepEqual((await owner.repo.getProfile()).user, updated)
 
-  await owner.model.createOrJoin('Still shared', false)
+  await owner.model.create('Still shared')
   const secondId = owner.model.current().id
   await owner.model.invite()
   await peer.repo.post('/join', { code: owner.model.code })

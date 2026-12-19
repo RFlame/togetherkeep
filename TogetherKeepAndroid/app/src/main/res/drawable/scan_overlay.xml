@@ -1,6 +1,23 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="196dp" android:height="196dp" android:viewportWidth="196" android:viewportHeight="196">
-    <path android:strokeColor="#EED397" android:strokeWidth="2.5" android:strokeLineCap="round"
-        android:pathData="M10,36V14Q10,10 14,10H36M160,186H182Q186,186 186,182V160" />
-    <path android:strokeColor="#C0EED397" android:strokeWidth="1.5" android:pathData="M12,97H184" />
+    <!-- 设计稿 .viewfinder::before / ::after：26×26 的框只留相邻两条 2.5px 边、圆角 4px，离取景框 9px。
+         浏览器画这种「只留两边」的圆角框时，没有边的那一侧端点既不是平头也不是圆头：
+         外沿沿 4px 圆角弧线收向端点，内沿是一条斜线，端点收成尖头。
+         这里按同样的几何用填充路径画：外圆角半径 4、内圆角半径 1.5（4 − 2.5），
+         端点处外沿是半径 4 的弧，内沿从弧的端点斜接到内沿起点。 -->
+    <path android:fillColor="#EED397"
+        android:pathData="M13,9 H33.5 A4,4 0 0 1 37.5,13 L33.5,11.5 H13 A1.5,1.5 0 0 0 11.5,13 V33.5 L13,37.5 A4,4 0 0 1 9,33.5 V13 A4,4 0 0 1 13,9 Z" />
+    <path android:fillColor="#EED397"
+        android:pathData="M162.5,187 H183 A4,4 0 0 0 187,183 V162.5 A4,4 0 0 0 183,158.5 L184.5,162.5 V183 A1.5,1.5 0 0 1 183,184.5 H162.5 L158.5,183 A4,4 0 0 0 162.5,187 Z" />
+    <!-- 设计稿 .scan-line：left/right 12、top 96、高 1.5，两端渐隐的横向渐变（透明 → #eed397 → 透明） -->
+    <path android:pathData="M12,96H184V97.5H12Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="12" android:startY="0" android:endX="184" android:endY="0">
+                <item android:offset="0" android:color="#00EED397" />
+                <item android:offset="0.5" android:color="#FFEED397" />
+                <item android:offset="1" android:color="#00EED397" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

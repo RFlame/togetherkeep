@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 196" width="196" height="196" fill="none" stroke="#eed397">
   <path stroke-width="2.5" stroke-linecap="round" d="M10 36V14Q10 10 14 10H36M160 186H182Q186 186 186 182V160"/>
-  <path stroke-width="1.5" opacity=".75" d="M12 97H184"/>
+  <!-- 设计稿 .scan-line：left/right 12、top 96、高 1.5，两端渐隐的横向渐变（透明 → #eed397 → 透明） -->
+  <defs>
+    <linearGradient id="scanline" gradientUnits="userSpaceOnUse" x1="12" y1="0" x2="184" y2="0">
+      <stop offset="0" stop-color="#eed397" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#eed397" stop-opacity="1"/>
+      <stop offset="1" stop-color="#eed397" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="96" width="172" height="1.5" fill="url(#scanline)" stroke="none"/>
 </svg>

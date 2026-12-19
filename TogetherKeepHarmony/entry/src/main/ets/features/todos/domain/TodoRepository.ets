@@ -8,6 +8,10 @@ export interface InvitationTodo { id: string; title: string }
 export interface IncomingInvitation {
   id: string; todo: InvitationTodo; inviter: User; expiresAt: number; createdAt: number
 }
+/** `POST /invites/preview` 的只读回执：邀请码可用的范围，不消耗邀请码。 */
+export interface InvitePreview {
+  kind: string; todo: InvitationTodo; inviter: User; expiresAt: number; scope: string; alreadyMember: boolean
+}
 export type Gender = 'male' | 'female' | 'other' | null
 export interface Profile { id: string; name: string; avatar: string | null; gender: Gender }
 export interface ProfileReply { user: Profile }
@@ -25,6 +29,8 @@ export interface Todo {
   id: string; title: string; ownerId?: string | null; members: User[]; items: Item[]; lock: Lock | null
   createdAt?: number | null; titleVersion?: number
   creator?: User; archivedByMe?: boolean; archivedAt?: number | null; invites?: DirectedInvitation[]
+  /** 服务端给出的共享范围；旧服务没有这个字段时按成员数回落。 */
+  scopeKind?: 'personal' | 'standalone'
 }
 export interface Snapshot {
   user: User; todos: Todo[]; incomingInvitations?: IncomingInvitation[]
@@ -70,6 +76,7 @@ export interface TodoRepository {
   getMemberProfile(userId: string): Promise<ProfileReply>
   updateProfile(update: ProfileUpdate): Promise<ProfileReply>
   post<T>(path: string, body: Payload): Promise<T>
+  previewInvite?(code: string): Promise<InvitePreview>
   createWithInvitations?(title: string, requestId: string, userIds: string[]): Promise<CreatedWithInvitations>
   getRecentCollaborators?(): Promise<RecentCollaborator[]>
   respondToInvitation?(id: string, accept: boolean): Promise<void>

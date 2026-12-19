@@ -48,14 +48,14 @@ final class ServiceTodoRepository: TodoRepository {
         var query = keychainQuery
         let data = try encoder.encode(receipt)
         let update = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if update == errSecItemNotFound {
+        if update != errSecSuccess {
+            // 旧条目更新不了（不存在，或由另一份构建写入）时删掉重建，而不是让登录失败。
+            SecItemDelete(query as CFDictionary)
             query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             query[kSecValueData as String] = data
             guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else {
                 throw ServiceError(status: 0, message: "无法将登录凭证保存到钥匙串")
             }
-        } else if update != errSecSuccess {
-            throw ServiceError(status: 0, message: "无法更新登录凭证")
         }
         session = receipt
         pendingCreation = nil
@@ -201,6 +201,10 @@ final class ServiceTodoRepository: TodoRepository {
 
     func storeArchiveOrigin(_ origin: String?, for todo: String) {
         defaults.set(origin, forKey: storageKey("archive-origin." + todo))
+    }
+
+    func previewInvite(_ code: String) async throws -> InvitePreview {
+        try await request("/invites/preview", body: ["code": code])
     }
 
     func join(_ code: String) async throws -> String {

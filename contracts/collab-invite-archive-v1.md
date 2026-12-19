@@ -3,6 +3,7 @@
 状态：草案，供 Android / iOS / HarmonyOS 三端对接；变更会同步三端。
 适用服务：`service/server.py`；实现分支目标 main。
 基线：main `1c049475a6c6dc15081465193db10d27ee570102`（派工写的是 `8946a09`；其后 #13/#15/#16/#17 只改 CI、契约与文档，`service/`、`tests/` 业务代码未变。实现从当前 main 起分支，PR 说明会写清差异）。本轮跟进修复基线：main `3334f162459d1198faef5a93a2bd73babfa50caf`（PR #23 合并后）。
+本轮增量：新增按码预览 `POST /invites/preview` 与清单永久归类字段 `scopeKind`（见 1、2.1、3、4.8、6）；其余字段、端点与错误码不变。
 PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后可再邀、归档复用列表接口）。
 
 ## 0. 兼容原则
@@ -17,6 +18,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 ```json
 {
   "id": "…", "title": "周末采购", "titleVersion": 1, "ownerId": "…",
+  "scopeKind": "standalone",
   "creator": {"id": "…", "name": "林夏", "avatarUrl": "/users/…/avatar"},
   "createdAt": 1765296000000,
   "members": [
@@ -37,6 +39,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 字段规则：
 
 - `creator`：新增，`{id, name, avatarUrl}`；`avatarUrl` 为 `null` 或相对路径 `/users/<userId>/avatar`。保留 `ownerId` 不变。
+- `scopeKind`：新增，字符串 `"personal"` 或 `"standalone"`，每张 Todo 必带。`standalone` 表示这张清单已永久归为单独共享：首次成功发出定向邀请（`POST /todos` 带非空 `invitees`、`POST /todos/{id}/invites`）或成功生成邀请码（`POST /todos/{id}/invite`）时设置，之后永不回退——撤回、拒绝、过期、移除成员、成员退出都不会让它变回 `personal`；只有整张清单删除才清除。发送失败、仅打开邀请页、`invitees` 为空都不改变分类。存量清单按历史证据回填（见第 6 节）。客户端 shared 判定：`scopeKind` 存在时 `shared = (scopeKind == "standalone")`；连旧服务（缺该字段）时退回 `members.size > 1`。成员页说明与首页分组（个人 / 协作）都用这个 shared。
 - `members`：仍包含创建者，顺序仍为加入顺序（创建者最前）。每项新增：
   - `avatarUrl`：`null` 或 `/users/<userId>/avatar`；
   - `joinedAt`：加入时间，Unix 毫秒整数；旧数据（升级前已加入）为 `null`。
@@ -60,8 +63,39 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 | POST | `/todos/{id}/archive` | `{}` | `{"archivedByMe":true}` | 仅当前成员；幂等 |
 | POST | `/todos/{id}/unarchive` | `{}` | `{"archivedByMe":false}` | 幂等 |
 | GET | `/users/{userId}/avatar` | 无 | 图片二进制（`image/jpeg` 或 `image/png`） | 见第 5 节；无头像 404 |
+| POST | `/invites/preview` | `{"code":"…"}`（只含这一个字段） | `{"kind":"directCode","todo":{"id","title"},"inviter":{"id","name","avatarUrl":null},"expiresAt","scope":"single","alreadyMember"}` | 按码预览；需登录；严格只读，见 2.1 |
 
 `GET /users/{userId}/profile`（既有）保持返回内联 `avatar` data URL，不改变。
+
+### 2.1 按码预览（`POST /invites/preview`）
+
+持码人先核对共享范围，再决定是否加入。接口严格只读：不消耗邀请码、不加成员、不改到期时间、不写任何表；预览后放弃，码仍然可用。
+
+- 登录：与其他接口相同，需 `Authorization: Bearer <token>`；未登录返回 401 `{"error":"请重新登录","code":"unauthorized"}`。
+- 请求体：必须是 JSON 对象且只含一个字符串字段 `code`；去首尾空白后非空，长度不超过 128。缺字段、多字段、类型不对（含非对象正文）都返回 400 `{"error":"…","code":"bad_request"}`。
+- 规范化：去首尾空白后转大写，与 `POST /join` 相同。
+- 成功返回 200：
+
+```json
+{
+  "kind": "directCode",
+  "todo": {"id": "…", "title": "周末采购"},
+  "inviter": {"id": "…", "name": "林夏", "avatarUrl": null},
+  "expiresAt": 1765386400000,
+  "scope": "single",
+  "alreadyMember": false
+}
+```
+
+- `todo` 是被邀请的清单，`id` / `title` 的类型与快照一致。
+- `inviter` 是清单创建者，`name` 为显示名；`avatarUrl` 固定为 `null`（持码人此时不是成员，头像接口会 404）。
+- `expiresAt` 是邀请码到期时间，Unix 毫秒整数。
+- `scope` 固定为 `"single"`：只共享这一张清单。
+- `alreadyMember` 为当前登录账号是否已是该清单成员（布尔值）。
+- 码不存在、已过期、已使用（成功加入后码被删除）或对应清单不存在：404 `{"error":"邀请码无效或已过期","code":"invite_invalid"}`。
+- 接受仍是既有的 `POST /join` `{"code": …}`，成功返回 `{"id": …}`；拒绝邀请不调用任何接口，码不会被消耗。
+
+三端加入流程一致：加入协作页右上角「查看邀请」→ 预览页「确认邀请」（标题「单张清单邀请」、清单标题、「邀请人 {name}」、「{到期时间} 前有效」、说明「只共享这张清单的已有及后续内容，不会建立关系。」、危险色文字按钮「拒绝邀请」、底部主按钮「仅加入这张清单」）→ `POST /join`。
 
 ## 3. 错误码
 
@@ -74,6 +108,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 | 401 | `unauthorized` | 未登录/会话失效（沿用「请重新登录」） |
 | 403 | `forbidden` | 非成员访问、非创建者发送邀请 |
 | 404 | `invite_not_found` | 邀请不存在、已撤回或已被处理 |
+| 404 | `invite_invalid` | `POST /invites/preview` 的码不存在、已过期、已使用或对应清单不存在：`{"error":"邀请码无效或已过期","code":"invite_invalid"}` |
 | 404 | `avatar_not_found` | 该用户无头像（或无权查看） |
 | 404 | `not_found` | 新端点请求的路径或资源不存在，且无更具体的码 |
 | 409 | `members_full` | 发送定向邀请时成员已满，或 `POST /invites/{inviteId}/accept` 时成员已满 50 人：`{"error":"成员已满（最多 50 人）","code":"members_full"}`。旧端点 `POST /join` 满员只返回 `{"error":"成员已满（最多 50 人）"}`，**不带 `code`** |
@@ -98,6 +133,7 @@ PRD：v1.0 第 4、7 节 + 需求登记 v1.1（邀请入口提示条、拒绝后
 5. **接受/入会**：仅被邀请人可 `accept`；成为成员后邀请行置 `accepted`（供重试幂等；快照不返回），Todo 出现在其 `/state`。**任何成功入会路径都会把该 `(todo, invitee)` 定向邀请解析为 `accepted`（`respondedAt:null`），不检查原状态与是否过期**：即使定向邀请已 expired 或 declined，被邀请人先用链接码 `/join` 入会也视为已入会，创建者快照与 `/invites` 都不再显示该邀请，再次定向邀请返回 409 `already_member`。**接受前被邀请人只能看到 `/invites` 中的标题与邀请人，看不到事项内容。**
 6. **归档**：每人一个独立状态，只影响本人 `archivedByMe`；可勾选/编辑/删除权限不变；成员被移除或 Todo 删除时清理其归档行。
 7. **最近协作**：与我有共同 Todo 的已接受成员（去重、排除自己），按「共同 Todo 中最近一张的 `created_at`」降序（并列按名字），最多 20 人；`lastCollaboratedAt` 为对应毫秒时间，旧数据可能为 `null`。
+8. **永久归类**：清单在首次成功发出定向邀请（创建时带非空 `invitees`，或 `POST /todos/{id}/invites` 成功）或成功生成邀请码（`POST /todos/{id}/invite`）的同一事务内写入 `todo_scopes(kind='standalone', shared_at=now, migrated=0)`，快照 `scopeKind` 随之变为 `standalone`。没有任何路径把 `kind` 改回 `personal` 或删除该行；唯一例外是整张清单删除（`POST /todos/{id}/delete`）。撤回邀请、被邀请人拒绝、邀请或码过期、移除成员、成员退出都只动各自的表，不回退分类。发送失败（`invalid_invitee`、`already_member`、`members_full`、`forbidden` 等）或 `invitees` 为空时不写。
 
 ## 5. 头像 URL
 
@@ -124,12 +160,16 @@ CREATE INDEX IF NOT EXISTS invites_by_invitee ON targeted_invites(invitee,status
 CREATE INDEX IF NOT EXISTS invites_by_todo ON targeted_invites(todo);
 CREATE INDEX IF NOT EXISTS archives_by_user ON todo_archives(user_id);
 CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
+CREATE TABLE IF NOT EXISTS todo_scopes(
+ todo TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'standalone' CHECK(kind IN ('personal','standalone')),
+ shared_at INTEGER, migrated INTEGER NOT NULL DEFAULT 0);
 ```
 
 - 升级：启动时 `CREATE TABLE IF NOT EXISTS`，幂等；旧成员无 `member_joined` 行 → `joinedAt:null`。
-- 启动清理：每次启动幂等删除三张新表中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行。清理**按每批 500 行、独立事务循环执行**，直到没有可删行，避免大库/多实例启动时长时间持有写锁；每个表实际清理的行数记录到 stderr。旧服务删除 Todo 会留下孤儿行；新服务启动时物理清理，因此重新升级后既不可见也不残留。
+- 启动清理：每次启动幂等删除四张新表（`targeted_invites`、`todo_archives`、`member_joined`、`todo_scopes`）中 `todo NOT IN (SELECT id FROM todos)` 的孤儿行。清理**按每批 500 行、独立事务循环执行**，直到没有可删行，避免大库/多实例启动时长时间持有写锁；每个表实际清理的行数记录到 stderr。旧服务删除 Todo 会留下孤儿行；新服务启动时物理清理，因此重新升级后既不可见也不残留。
 - 启动回填：每次启动幂等修复历史邀请行：凡 `targeted_invites.invitee` 已是该 `todo` 成员的，把 `status` 置为 `accepted`、`responded_at=NULL`，**不论原 `pending`/`declined`/已过期**（过期在存储中仍是 pending）。同样按每批 500 行、独立事务循环执行，并把修复数量记录到 stderr。该迁移用于修复 PR #21 时期「已成为成员但定向邀请未解析」的历史行；修复后快照与 `/invites` 不再显示该邀请，再次定向邀请返回 409 `already_member`。
-- 回滚：旧服务在升级后的库上可正常注册/创建/加入/读写；新表被忽略。
+- 启动归类回填：在上述两项之后单独执行一条 `INSERT OR IGNORE INTO todo_scopes(todo,kind,shared_at,migrated) SELECT … 'standalone',NULL,1 … LIMIT 500`，按 PRD 11.2 的证据把历史共享清单归为单独共享。证据任一成立即算：存在创建者以外的成员；存在 `targeted_invites` 记录（不论 pending / declined / accepted / 已过期）；存在 `invitations` 记录（不论未使用或已过期）；存在非创建者创建的事项；存在非创建者的操作记录。只有创建者、无上述证据的清单不写行，快照 `scopeKind` 为 `personal`。**已有行不覆盖**（`INSERT OR IGNORE`，且每批只选取尚无 `todo_scopes` 行的清单）；回填行 `shared_at` 为 `NULL`（历史共享时间未知）、`migrated=1`，运行期写入的行为 `migrated=0`。同样按每批 500 行、独立事务循环执行，数量记录到 stderr。
+- 回滚：旧服务在升级后的库上可正常注册/创建/加入/读写；新表被忽略。`todo_scopes` 行不会被旧服务改写或删除，回滚期间发出的邀请或码留下的证据在再次升级时由归类回填补上。
 - 再升级：再次启动新服务，缺 `member_joined` 的旧成员仍为 `null`，不报错。
 - 旧数据边界：`todos.owner` 一直非空，创建者信息可读；旧成员 `joinedAt:null`；旧事项 `creatorId` 为空时沿用既有行为（单条删除被拒）；历史归档/邀请为空。
 
@@ -143,3 +183,5 @@ CREATE INDEX IF NOT EXISTS member_joined_by_user ON member_joined(user_id);
 6. `members[]` 顺序即加入顺序（创建者最前）；旧数据 `joinedAt:null` 时客户端按数组顺序显示头像，不自行按 null 排序。已与全部三端确认。
 7. `POST /todos` 带 `invitees` 的 `members_full` 是防御性分支（新建时成员仅创建者，正常不可达）；异常触发时整单不创建、不留半张 Todo。`/todos/{id}/invites` 的满员校验可达且必须测。
 8. 无头像占位统一按名字**首字**（PRD 正文「末字」笔误），三端一致。
+9. 按码预览的 `inviter.avatarUrl` 固定为 `null`（持码人此时不是成员，头像接口会 404），预览页不展示成员、事项或操作记录；预览失败统一显示服务端 `error`（404 即「邀请码无效或已过期」）。三端加入流程统一为「查看邀请 → 仅加入这张清单」，拒绝邀请不发请求、不消耗码。
+10. `scopeKind` 缺失（连旧服务）时客户端退回 `members.size > 1` 判定 shared；存在时以 `scopeKind == "standalone"` 为准，成员页说明与首页分组都用它。

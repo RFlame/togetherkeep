@@ -27,7 +27,7 @@ Android、iOS、HarmonyOS 共用一份业务正文。以 [PRD v1.3 第 9 节](..
 | 9.4 | 同项和异项同时抢锁、释放接手 | [LOCK-001](cases/LOCK-001.md) |
 | 9.5 | 断网失锁与两版冲突处理 | [DRAFT-001](cases/DRAFT-001.md) |
 | 9.6 | 新增去重、移除后旧详情与原租约拒写、立即接手 | [ITEM-002](cases/ITEM-002.md)、[MEMBER-001](cases/MEMBER-001.md) |
-| 9.7 | 扫码回填、取消后同码再扫、确认前后可见性、回退及失效邀请 | [SCAN-001](cases/SCAN-001.md)、[SCAN-002](cases/SCAN-002.md) |
+| 9.7 | 扫码回填、取消后同码再扫、加入前后可见性、回退及失效邀请 | [SCAN-001](cases/SCAN-001.md)、[SCAN-002](cases/SCAN-002.md) |
 | 9.8 | 最近协作人双邀请与加入前隔离 | [INVITE-001](cases/INVITE-001.md) |
 | 9.9 | 拒绝、重邀、撤回及过期 | [INVITE-002](cases/INVITE-002.md) |
 | 9.10 | 个人归档、三种来源与两种取消入口、来源回落及失败保留 | [ARCHIVE-001](cases/ARCHIVE-001.md) |
