@@ -1,0 +1,116 @@
+[
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "Android",
+    "captured": "2026-12-19T10:46:10+08:00",
+    "file": "android-login.png",
+    "sha256": "9cfce4bfd6b33d429a2c40511ed83919985473870958fda87b0be68b4d26927e",
+    "design": "docs/visual-design/auth/android-login.png",
+    "designHash": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+    "height": 41.9,
+    "gap": 4.2,
+    "unit": "dp",
+    "button": [
+      16.0,
+      423.6,
+      395.4,
+      467.8
+    ],
+    "passwordLabelChanged": null
+  },
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "HarmonyOS",
+    "captured": "2026-12-19T10:46:53+08:00",
+    "file": "harmony-login.png",
+    "sha256": "2576eb589a40853fbaec2884bf3956445b408bb3b2821010be865932e566768b",
+    "design": "docs/visual-design/auth/harmony-login.png",
+    "designHash": "238076d599f554d6e7ca42f28633246c595c331a1605328c8c041636c338369b",
+    "height": 42.3,
+    "gap": 4.0,
+    "unit": "vp",
+    "button": [
+      16.0,
+      420.6,
+      349.7,
+      464.6
+    ],
+    "passwordLabelChanged": null
+  },
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "iOS",
+    "captured": "2026-12-19T10:48:17+08:00",
+    "file": "ios-login.png",
+    "sha256": "9e88aed9f17404089975ca18d4f0894259a21fd5eed09ac60930d002f7dd3b99",
+    "design": "docs/visual-design/auth/ios-login.png",
+    "designHash": "c85b9541d2db67544eff216062f7920ae60e58d214450c0517852bebb2218001",
+    "height": 42.0,
+    "gap": 4.0,
+    "unit": "pt",
+    "button": [
+      16.0,
+      420.0,
+      386.0,
+      464.0
+    ],
+    "passwordLabelChanged": null
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "Android",
+    "captured": "2026-12-19T10:46:36+08:00",
+    "file": "android-register.png",
+    "sha256": "d88b2eb6ccbd40fa25fe1936f0751bf930299edd45a524a5d902c32048bcb7da",
+    "design": "docs/visual-design/auth/android-register.png",
+    "designHash": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+    "height": 41.9,
+    "gap": 4.2,
+    "unit": "dp",
+    "button": [
+      16.0,
+      423.6,
+      395.4,
+      467.8
+    ],
+    "passwordLabelChanged": true
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "HarmonyOS",
+    "captured": "2026-12-19T10:47:15+08:00",
+    "file": "harmony-register.png",
+    "sha256": "f57131e99a8f05019c76df2845719d72178aa9f4b26e43e4569271ca25e80202",
+    "design": "docs/visual-design/auth/harmony-register.png",
+    "designHash": "8f5967ec6dca6ec0191bc0c1278d5ba4fa6b6fa1c83a159a5ffe3b415fd8ec7e",
+    "height": 42.3,
+    "gap": 4.0,
+    "unit": "vp",
+    "button": [
+      16.0,
+      420.6,
+      349.7,
+      464.6
+    ],
+    "passwordLabelChanged": false
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "iOS",
+    "captured": "2026-12-19T10:48:21+08:00",
+    "file": "ios-register.png",
+    "sha256": "fa71c40c56ba99bb5652def403bea6f190784429444e908651ecdfc85796d204",
+    "design": "docs/visual-design/auth/ios-register.png",
+    "designHash": "d56d13657e57b97333516ce64cf26e01004f24007d2bbaecd5c4ef1b338859bb",
+    "height": 42.0,
+    "gap": 4.0,
+    "unit": "pt",
+    "button": [
+      16.0,
+      420.0,
+      386.0,
+      464.0
+    ],
+    "passwordLabelChanged": true
+  }
+]

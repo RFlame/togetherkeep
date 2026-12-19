@@ -1,0 +1,68 @@
+[
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "Android",
+    "captured": "2026-12-19T09:45:16+08:00",
+    "file": "android-login.png",
+    "sha256": "b7664c137a900e5186a704967bd30192ecdb4d9010428a2dd52de37d42b076a8",
+    "design": "docs/visual-design/auth/android-login.png",
+    "designHash": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+    "gap": 9.9,
+    "unit": "dp"
+  },
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "HarmonyOS",
+    "captured": "2026-12-19T09:45:16+08:00",
+    "file": "harmony-login.png",
+    "sha256": "7fc44c4798506418eaae4e6fcadefb6e94a9e41854748142c9d75c61390e76b7",
+    "design": "docs/visual-design/auth/harmony-login.png",
+    "designHash": "238076d599f554d6e7ca42f28633246c595c331a1605328c8c041636c338369b",
+    "gap": 12.0,
+    "unit": "vp"
+  },
+  {
+    "id": "AUTH-LOGIN",
+    "platform": "iOS",
+    "captured": "2026-12-19T09:50:34+08:00",
+    "file": "ios-login.png",
+    "sha256": "c4c57a9c14a10733e07e8e38469a8dff2afb84781dd19f162be9282a6cced00c",
+    "design": "docs/visual-design/auth/ios-login.png",
+    "designHash": "c85b9541d2db67544eff216062f7920ae60e58d214450c0517852bebb2218001",
+    "gap": 8.4,
+    "unit": "pt"
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "Android",
+    "captured": "2026-12-19T09:45:40+08:00",
+    "file": "android-register.png",
+    "sha256": "d27c78a6cfa6fec345eb5b7bfbed951a6f560fdc67f4c8ebdc09f7a43f09ba1e",
+    "design": "docs/visual-design/auth/android-register.png",
+    "designHash": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+    "gap": 9.9,
+    "unit": "dp"
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "HarmonyOS",
+    "captured": "2026-12-19T09:45:41+08:00",
+    "file": "harmony-register.png",
+    "sha256": "94a091ec64575c823356b0fe2baa35e23ea82aa1c968a499f608c51e80928788",
+    "design": "docs/visual-design/auth/harmony-register.png",
+    "designHash": "8f5967ec6dca6ec0191bc0c1278d5ba4fa6b6fa1c83a159a5ffe3b415fd8ec7e",
+    "gap": 12.0,
+    "unit": "vp"
+  },
+  {
+    "id": "AUTH-REGISTER",
+    "platform": "iOS",
+    "captured": "2026-12-19T09:50:38+08:00",
+    "file": "ios-register.png",
+    "sha256": "1196dcdb4524ffdf5afa0ff599deded07e8fb60796af790f14029bc4252addcb",
+    "design": "docs/visual-design/auth/ios-register.png",
+    "designHash": "d56d13657e57b97333516ce64cf26e01004f24007d2bbaecd5c4ef1b338859bb",
+    "gap": 8.4,
+    "unit": "pt"
+  }
+]

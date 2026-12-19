@@ -1,0 +1,51 @@
+{
+  "schema": "mobile-ui-visual/v1",
+  "pages": [
+    {
+      "id": "AUTH-LOGIN",
+      "title": "登录",
+      "state": "空表单",
+      "feature": "用户名、密码、同步服务、登录",
+      "route": "未登录启动 → 默认登录，键盘收起，不提交",
+      "design": "docs/visual-design/auth/android-login.png",
+      "version": "v1.6 · c47e4dccea",
+      "source": "design/todo-ui-design.html · authView() / login",
+      "watch": [
+        "design/todo-ui-design.html",
+        "docs/DESIGN.md",
+        "docs/visual-design/auth/harmony-login.png",
+        "docs/visual-design/auth/ios-login.png"
+      ],
+      "hashes": {
+        "docs/visual-design/auth/android-login.png": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+        "design/todo-ui-design.html": "c47e4dccea47483f7886dabb293cda6cee05ff86975621424b34e1ac9180efe1",
+        "docs/DESIGN.md": "5a74e850841a560747def5f4956f7665e6c04cbaf0da087fca92056718516239",
+        "docs/visual-design/auth/harmony-login.png": "238076d599f554d6e7ca42f28633246c595c331a1605328c8c041636c338369b",
+        "docs/visual-design/auth/ios-login.png": "c85b9541d2db67544eff216062f7920ae60e58d214450c0517852bebb2218001"
+      }
+    },
+    {
+      "id": "AUTH-REGISTER",
+      "title": "注册",
+      "state": "空表单",
+      "feature": "用户名、密码至少 6 个字符、同步服务、注册并进入面板",
+      "route": "未登录启动 → 点击顶部「注册」，键盘收起，不提交",
+      "design": "docs/visual-design/auth/android-register.png",
+      "version": "v1.6 · c47e4dccea",
+      "source": "design/todo-ui-design.html · authView() / register",
+      "watch": [
+        "design/todo-ui-design.html",
+        "docs/DESIGN.md",
+        "docs/visual-design/auth/harmony-register.png",
+        "docs/visual-design/auth/ios-register.png"
+      ],
+      "hashes": {
+        "docs/visual-design/auth/android-register.png": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+        "design/todo-ui-design.html": "c47e4dccea47483f7886dabb293cda6cee05ff86975621424b34e1ac9180efe1",
+        "docs/DESIGN.md": "5a74e850841a560747def5f4956f7665e6c04cbaf0da087fca92056718516239",
+        "docs/visual-design/auth/harmony-register.png": "8f5967ec6dca6ec0191bc0c1278d5ba4fa6b6fa1c83a159a5ffe3b415fd8ec7e",
+        "docs/visual-design/auth/ios-register.png": "d56d13657e57b97333516ce64cf26e01004f24007d2bbaecd5c4ef1b338859bb"
+      }
+    }
+  ]
+}

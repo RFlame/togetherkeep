@@ -1,0 +1,68 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun dd/Build/Products/TogetherKeepiOS_TogetherKeepiOS_iphonesimulator26.2-arm64-x86_64.xctestrun -destination "platform=iOS Simulator,id=70C2EAF9-2DFE-4E84-B129-E664495781AB" "-only-testing:TogetherKeepiOSUITests/LoginVisual/testEmptyForms" -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath reuse.xcresult
+
+2026-12-19 09:52:04.791 xcodebuild[95700:72557226] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+Writing result bundle at path:
+	<ios-workdir>/reuse.xcresult
+
+2026-12-19 09:52:04.816 xcodebuild[95700:72557226] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-12-19 09:52:06.036 xcodebuild[95700:72557226] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-12-19 09:52:08.386 xcodebuild[95700:72557226] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-12-19 09:52:11.289795+0800 TogetherKeepiOSUITests-Runner[95731:72557586] [Default] Running tests...
+2026-12-19 09:52:11.466714+0800 TogetherKeepiOSUITests-Runner[95731:72557669] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+    t =      nans Interface orientation changed to Portrait
+2026-12-19 09:52:12.911226+0800 TogetherKeepiOSUITests-Runner[95731:72557669] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+Test Suite 'Selected tests' started at 2026-12-19 09:52:12.946.
+Test Suite 'TogetherKeepiOSUITests.xctest' started at 2026-12-19 09:52:12.949.
+Test Suite 'LoginVisual' started at 2026-12-19 09:52:12.949.
+Test Case '-[TogetherKeepiOSUITests.LoginVisual testEmptyForms]' started.
+    t =     0.00s Start Test at 2026-12-19 09:52:12.952
+    t =     0.18s Set Up
+    t =     0.20s Open com.togetherkeep.ios
+    t =     0.20s     Launch com.togetherkeep.ios
+    t =     1.60s         Setting up automation session
+    t =     3.92s         Wait for com.togetherkeep.ios to idle
+    t =     6.52s Waiting 20.0s for "注册" Button to exist
+    t =     7.56s     Checking `Expect predicate `existsNoRetry == 1` for object "注册" Button`
+    t =     7.56s         Checking existence of `"注册" Button`
+    t =     7.74s Checking existence of `"login.submit" Button`
+    t =     9.03s Checking existence of `Keyboard (First Match)`
+    t =     9.32s Added attachment named 'login'
+    t =     9.32s Find the "注册" Button
+    t =     9.36s Find the "login.submit" Button
+control (277.0, 143.33333333333331, 30.0, 18.0) 登录
+    t =     9.40s Tap "注册" Button[0.50, 0.50]
+    t =     9.40s     Wait for com.togetherkeep.ios to idle
+    t =     9.41s     Find the "注册" Button
+    t =     9.44s     Check for interrupting elements affecting "注册" Button
+    t =     9.50s     Synthesize event
+    t =     9.50s         Find the "注册" Button
+    t =     9.53s         Find the "注册" Button
+    t =     9.57s         Find the "注册" Button
+    t =     9.91s     Wait for com.togetherkeep.ios to idle
+    t =    11.13s Find the "login.submit" Button
+afterTap 注册并进入面板
+    t =    11.16s Find the "login.submit" Button
+    t =    12.40s Checking existence of `Keyboard (First Match)`
+    t =    12.65s Added attachment named 'register'
+    t =    12.65s Find the "login.submit" Button
+final 注册并进入面板
+    t =    12.68s Terminate com.togetherkeep.ios:95766
+    t =    13.77s Tear Down
+Test Case '-[TogetherKeepiOSUITests.LoginVisual testEmptyForms]' passed (13.822 seconds).
+Test Suite 'LoginVisual' passed at 2026-12-19 09:52:26.774.
+	 Executed 1 test, with 0 failures (0 unexpected) in 13.822 (13.825) seconds
+Test Suite 'TogetherKeepiOSUITests.xctest' passed at 2026-12-19 09:52:26.775.
+	 Executed 1 test, with 0 failures (0 unexpected) in 13.822 (13.826) seconds
+Test Suite 'Selected tests' passed at 2026-12-19 09:52:26.776.
+	 Executed 1 test, with 0 failures (0 unexpected) in 13.822 (13.830) seconds
+2026-12-19 09:52:27.123 xcodebuild[95700:72557226] [MT] IDETestOperationsObserverDebug: 20.985 elapsed -- Testing started completed.
+2026-12-19 09:52:27.123 xcodebuild[95700:72557226] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-19 09:52:27.123 xcodebuild[95700:72557226] [MT] IDETestOperationsObserverDebug: 20.985 sec, +20.985 sec -- end
+
+Test session results, code coverage, and logs:
+	<ios-workdir>/reuse.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

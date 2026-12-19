@@ -299,9 +299,26 @@ export struct TodoListScreen {
   }
 
   @Builder
+  authGroupTitle(label: string) {
+    Text(label).fontSize(12).fontWeight(FontWeight.Bold).fontColor($r('app.color.secondary_ink'))
+      .constraintSize({ minHeight: 18.5 }).margin({ top: 12, bottom: 8 })
+  }
+
+  @Builder
+  authField(label: string, value: string, change: (v: string) => void, type: InputType, limit: number) {
+    Text(label).fontSize(12).fontWeight(FontWeight.Bold).fontColor($r('app.color.secondary_ink'))
+      .constraintSize({ minHeight: 19 }).margin({ bottom: 6 })
+    TextInput({ text: value }).type(type).showPasswordIcon(false).maxLength(limit).accessibilityText(label)
+      .height(42).responseRegion({ x: 0, y: -1, width: '100%', height: 44 })
+      .borderRadius(10).fontSize(14).padding({ left: 12, right: 12 })
+      .backgroundColor($r('app.color.paper')).border({ width: 1, color: $r('app.color.line') })
+      .onChange(change)
+  }
+
+  @Builder
   auth() {
-    Text('相互记').fontSize(27).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).margin({ top: 6, bottom: 4 })
-    Row() {
+    Text('相互记').fontSize(27).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).constraintSize({ minHeight: 51 })
+    Row({ space: 2 }) {
       ForEach(['登录', '注册'], (label: string, index: number) => {
         Button(label, { type: ButtonType.Normal }).height(44).layoutWeight(1).borderRadius(9)
           .fontSize(14).fontColor(this.register === (index === 1) ? $r('app.color.ink') : $r('app.color.secondary_ink'))
@@ -309,19 +326,20 @@ export struct TodoListScreen {
           .accessibilitySelected(this.register === (index === 1)).enabled(!this.model.busy)
           .onClick(() => { this.register = index === 1; this.model.error = '' })
       })
-    }.padding(2).width('100%').borderRadius(10).backgroundColor($r('app.color.collaboration_tint'))
-    this.small('账户')
-    this.field('用户名', this.name, (v: string) => { this.name = v }, InputType.Normal, '', 40)
+    }.padding(3).width('100%').borderRadius(12).backgroundColor($r('app.color.collaboration_tint'))
+    this.authGroupTitle('账户')
+    this.authField('用户名', this.name, (v: string) => { this.name = v }, InputType.Normal, 40)
+    Blank().height(8)
     if (this.register) {
-      this.field('密码（至少 6 个字符）', this.password, (v: string) => { this.password = v }, InputType.Password, '', 128)
+      this.authField('密码（至少 6 个字符）', this.password, (v: string) => { this.password = v }, InputType.Password, 128)
     } else {
-      this.field('密码', this.password, (v: string) => { this.password = v }, InputType.Password, '', 128)
+      this.authField('密码', this.password, (v: string) => { this.password = v }, InputType.Password, 128)
     }
-    Divider().color($r('app.color.line'))
-    this.small('同步服务')
-    this.field('服务地址', this.address, (v: string) => { this.address = v })
+    Divider().strokeWidth(1).color($r('app.color.line')).margin({ top: 4 })
+    this.authGroupTitle('同步服务')
+    this.authField('服务地址', this.address, (v: string) => { this.address = v }, InputType.Normal, 2048)
     Button(this.model.busy ? '正在连接…' : this.register ? '注册并进入面板' : '登录',
-      { type: ButtonType.Normal }).width('100%').height(44).borderRadius(10)
+      { type: ButtonType.Normal }).width('100%').height(44).borderRadius(10).margin({ top: 12 })
       .fontSize(14).fontColor($r('app.color.paper')).backgroundColor($r('app.color.accent'))
       .enabled(!this.model.busy).fontWeight(FontWeight.Bold)
       .onClick(() => {
@@ -1333,7 +1351,9 @@ export struct TodoListScreen {
           }.width('100%').padding(8).backgroundColor($r('app.color.danger_tint')).borderRadius(10)
         }
         if (this.model.notice) { this.notice(this.model.notice) }
-        if (this.model.page === 'auth') { this.auth() }
+        if (this.model.page === 'auth') {
+          Column() { this.auth() }.width('100%').alignItems(HorizontalAlign.Start)
+        }
         else if (this.model.page === 'board') { this.board() }
         else if (this.model.page === 'detail' && this.model.current()) {
           // Rebuild the detail builder when its by-value snapshot changes.

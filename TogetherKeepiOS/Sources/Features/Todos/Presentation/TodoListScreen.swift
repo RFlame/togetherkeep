@@ -918,17 +918,38 @@ private struct LockBanner: View {
     }
 }
 
+private extension View {
+    func authInput() -> some View {
+        // Keep the 44 pt hit area, with a 42 pt visible field at the default text size.
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return self.font(.subheadline).padding(.horizontal, 12).frame(minHeight: 44)
+            .background(shape.fill(paper).padding(.vertical, 1))
+            .overlay(shape.strokeBorder(TodoPalette.line).padding(.vertical, 1))
+            .padding(.top, 5)
+    }
+}
+
 private struct LoginScreen: View {
     @Bindable var model: TodoListModel
     @State private var username = ""
     @State private var password = ""
     @State private var register = false
 
+    private func groupTitle(_ title: String) -> some View {
+        Text(title).font(.caption.bold()).foregroundStyle(TodoPalette.muted)
+            .frame(minHeight: 18.5).padding(.top, 12)
+    }
+
+    private func fieldLabel(_ label: String) -> some View {
+        Text(label).font(.caption.bold()).foregroundStyle(TodoPalette.muted)
+            .frame(minHeight: 19)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("相互记").font(.system(size: 27, weight: .bold))
-                HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("相互记").font(.system(size: 27, weight: .bold)).frame(minHeight: 51)
+                HStack(spacing: 2) {
                     ForEach([false, true], id: \.self) { mode in
                         Button { register = mode } label: {
                             Text(mode ? "注册" : "登录").font(.subheadline.bold())
@@ -937,19 +958,19 @@ private struct LoginScreen: View {
                         }.buttonStyle(.plain)
                     }
                 }.padding(3).background(TodoPalette.subtle, in: RoundedRectangle(cornerRadius: 12))
-                Text("账户").font(.caption.bold()).foregroundStyle(TodoPalette.muted)
-                Text("用户名").font(.subheadline)
+                groupTitle("账户")
+                fieldLabel("用户名").padding(.top, 8)
                 TextField("", text: $username).accessibilityLabel("用户名").textContentType(.username)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().fieldBox()
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().authInput()
                 let label = register ? "密码（至少 6 个字符）" : "密码"
-                Text(label).font(.subheadline)
+                fieldLabel(label).padding(.top, 7)
                 SecureField("", text: $password).accessibilityLabel(label)
-                    .textContentType(register ? .newPassword : .password).fieldBox()
-                Divider()
-                Text("同步服务").font(.caption.bold()).foregroundStyle(TodoPalette.muted)
-                Text("服务地址").font(.subheadline)
+                    .textContentType(register ? .newPassword : .password).authInput()
+                TodoPalette.line.frame(height: 1).padding(.top, 3)
+                groupTitle("同步服务")
+                fieldLabel("服务地址").padding(.top, 8)
                 TextField("", text: $model.endpoint).accessibilityLabel("服务地址").keyboardType(.URL)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().fieldBox()
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().authInput()
                 Button {
                     Task { await model.signIn(username, password: password, register: register) }
                 } label: {
@@ -958,9 +979,10 @@ private struct LoginScreen: View {
                         .foregroundStyle(paper).background(ochre, in: RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(CommitButtonStyle())
                 .accessibilityIdentifier("login.submit")
+                .padding(.top, 11)
                 .disabled(model.busy || username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty ||
                           (register && (password.count < 6 || password.count > 128 || username.count > 40)))
-            }.padding(.horizontal, 16).padding(.vertical, 24)
+            }.padding(16)
         }.background(paper).foregroundStyle(TodoPalette.ink)
             .safeAreaInset(edge: .bottom) { ErrorStrip(model: model) }
     }

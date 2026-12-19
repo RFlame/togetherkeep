@@ -1,0 +1,211 @@
+{
+  "title": "相互记 · 登录与注册修复首轮",
+  "source": "v1.6 · authView() · AUTH-LOGIN / AUTH-REGISTER",
+  "installation": {
+    "Android": {
+      "device": "Medium Phone API 37 · Android 17",
+      "uninstalled": "未卸载，覆盖安装",
+      "app": "com.togetherkeep.android 1.0 (1)",
+      "build": "Gradle Debug · 当前工作区，26 个单元测试通过",
+      "startup": "ADB 安装成功，MainActivity 在前台，1080 × 2400",
+      "final": "登录、注册空表单均已取证"
+    },
+    "HarmonyOS": {
+      "device": "Mate 90 Pro · 7.0.0.130",
+      "uninstalled": "未卸载，覆盖安装",
+      "app": "com.togetherkeep.hm 1.0.0 (1000000)",
+      "build": "Hvigor Debug · 模拟器无签名 HAP",
+      "startup": "HDC 安装成功，EntryAbility 前台核实，1280 × 2832",
+      "final": "登录、注册空表单均已取证"
+    },
+    "iOS": {
+      "device": "iPhone 17 Pro · iOS 26.3 · 项目远程 Mac",
+      "uninstalled": "本轮专用模拟器",
+      "app": "com.togetherkeep.ios 1.0 (1)",
+      "build": "Xcode 26.3 Debug · Swift 修复版本，临时 XCUITest 采集目标",
+      "startup": "XCUITest 启动应用并确认切换后提交文案，1206 × 2622",
+      "final": "已截图并终止本次应用"
+    }
+  },
+  "mode": "三端模拟器实测",
+  "pages": [
+    {
+      "id": "AUTH-LOGIN",
+      "title": "登录",
+      "state": "空表单",
+      "feature": "用户名、密码、同步服务、登录",
+      "route": "未登录启动 → 默认登录，键盘收起，不提交",
+      "design": "../../../docs/visual-design/auth/android-login.png",
+      "version": "v1.6 · c47e4dccea",
+      "designHash": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "../../../docs/visual-design/auth/android-login.png",
+          "designHash": "ae79e90dfad2b73cb58230224654f1d8ebf883e0f307e764845a047b000e8e30",
+          "actual": "android-login.png",
+          "time": "2026-12-19T10:46:10+08:00",
+          "passed": "已核对登录选中态、账户与同步服务分组、字段和主按钮。密码框高约 41.9 dp，框底至分隔线约 4.2 dp。",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "主按钮偏低",
+              "points": 2,
+              "detail": "主稿按钮上沿约 420 dp，实测约 423.6 dp。输入框和按钮自身的触控内边距未充分扣除。",
+              "designBox": [
+                16,
+                420,
+                395,
+                464
+              ],
+              "actualBox": [
+                16.0,
+                423.6,
+                395.4,
+                467.8
+              ]
+            }
+          ]
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "../../../docs/visual-design/auth/harmony-login.png",
+          "designHash": "238076d599f554d6e7ca42f28633246c595c331a1605328c8c041636c338369b",
+          "actual": "harmony-login.png",
+          "time": "2026-12-19T10:46:53+08:00",
+          "passed": "已核对登录选中态、账户与同步服务分组、字段和主按钮。密码框高约 42.3 vp，框底至分隔线约 4.0 vp。",
+          "issues": []
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "../../../docs/visual-design/auth/ios-login.png",
+          "designHash": "c85b9541d2db67544eff216062f7920ae60e58d214450c0517852bebb2218001",
+          "actual": "ios-login.png",
+          "time": "2026-12-19T10:48:17+08:00",
+          "passed": "已核对登录选中态、账户与同步服务分组、字段和主按钮。密码框高约 42.0 pt，框底至分隔线约 4.0 pt。",
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "AUTH-REGISTER",
+      "title": "注册",
+      "state": "空表单",
+      "feature": "用户名、密码至少 6 个字符、同步服务、注册并进入面板",
+      "route": "未登录启动 → 点击顶部「注册」，键盘收起，不提交",
+      "design": "../../../docs/visual-design/auth/android-register.png",
+      "version": "v1.6 · c47e4dccea",
+      "designHash": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+      "results": [
+        {
+          "platform": "Android",
+          "width": 1080,
+          "height": 2274,
+          "density": 2.625,
+          "top": 63,
+          "bottom": 63,
+          "design": "../../../docs/visual-design/auth/android-register.png",
+          "designHash": "9a27a9e3d127fa0e3f2b67b826298a5120557c82a74546ec717851b937c79f34",
+          "actual": "android-register.png",
+          "time": "2026-12-19T10:46:36+08:00",
+          "passed": "已核对注册选中态、账户与同步服务分组、字段和主按钮。密码框高约 41.9 dp，框底至分隔线约 4.2 dp。注册密码长度提示与「注册并进入面板」均可见。",
+          "issues": [
+            {
+              "group": "布局",
+              "title": "主按钮偏低",
+              "points": 2,
+              "detail": "主稿按钮上沿约 420 dp，实测约 423.6 dp。输入框和按钮自身的触控内边距未充分扣除。",
+              "designBox": [
+                16,
+                420,
+                395,
+                464
+              ],
+              "actualBox": [
+                16.0,
+                423.6,
+                395.4,
+                467.8
+              ]
+            }
+          ]
+        },
+        {
+          "platform": "HarmonyOS",
+          "width": 1280,
+          "height": 2598,
+          "density": 3.5,
+          "top": 136,
+          "bottom": 98,
+          "design": "../../../docs/visual-design/auth/harmony-register.png",
+          "designHash": "8f5967ec6dca6ec0191bc0c1278d5ba4fa6b6fa1c83a159a5ffe3b415fd8ec7e",
+          "actual": "harmony-register.png",
+          "time": "2026-12-19T10:47:15+08:00",
+          "passed": "已核对注册选中态、账户与同步服务分组、字段和主按钮。密码框高约 42.3 vp，框底至分隔线约 4.0 vp。",
+          "issues": [
+            {
+              "group": "文案",
+              "title": "缺少注册密码长度提示",
+              "points": 5,
+              "detail": "已切到注册，提交按钮文案随之更新，密码标签却只显示“密码”，缺少“至少 6 个字符”。",
+              "designBox": [
+                16,
+                230,
+                155,
+                250
+              ],
+              "actualBox": [
+                16,
+                230,
+                155,
+                250
+              ],
+              "matrixBox": [
+                16,
+                230,
+                155,
+                250
+              ]
+            }
+          ]
+        },
+        {
+          "platform": "iOS",
+          "width": 1206,
+          "height": 2334,
+          "density": 3,
+          "top": 186,
+          "bottom": 102,
+          "design": "../../../docs/visual-design/auth/ios-register.png",
+          "designHash": "d56d13657e57b97333516ce64cf26e01004f24007d2bbaecd5c4ef1b338859bb",
+          "actual": "ios-register.png",
+          "time": "2026-12-19T10:48:21+08:00",
+          "passed": "已核对注册选中态、账户与同步服务分组、字段和主按钮。密码框高约 42.0 pt，框底至分隔线约 4.0 pt。注册密码长度提示与「注册并进入面板」均可见。",
+          "issues": []
+        }
+      ]
+    }
+  ],
+  "baseline": "TogetherKeep · dev 0be4acb + 本轮客户端改动 · 2026-12-19（北京时间） · 复用原设计稿对照表。",
+  "notes": [
+    "按原表直接取稿，未重新盘点或改动设计图。浅色竖屏、未登录、键盘收起。仅检查空表单视觉表现，未提交凭据或注册，未验证错误态、真机、深色模式与交互热区。",
+    "按 docs/DESIGN.md 接受中文应用名「相互记」和平台系统字体。控件按内容区对齐，设计输入框高 42，框底到分隔线间距 4。Android 2.625 倍下 4 dp 对应 10.5 px，11 px 的实测结果属于取整。没有要求跨系统逐像素相同。",
+    "Android、鸿蒙、iOS 上下系统区分别扣除 63/63、136/98、186/102 像素。Windows 本地无法运行 iOS，由项目远程 Mac 专用模拟器完成实测。已核对两种状态的独立截图及切换文案。",
+    "修复后首轮仍需调整 Android 主按钮位置，恢复鸿蒙注册密码标签。"
+  ]
+}

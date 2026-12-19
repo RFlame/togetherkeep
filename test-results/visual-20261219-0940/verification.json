@@ -1,0 +1,60 @@
+{
+  "catalogFiles": 8,
+  "unchanged": true,
+  "batches": [
+    {
+      "name": "first",
+      "pending": 0,
+      "scored": 6,
+      "passed": 0,
+      "reportSha256": "b468bea5cf39f6cbc75d915bdc553d931beff87b15a8a65ba86c2b8a7ed106b5",
+      "reportSha256LF": "05b1c2bb9979fcdbb08d63af87d38301d4162f55d14a045f393135241fed57e5"
+    },
+    {
+      "name": "reuse",
+      "pending": 0,
+      "scored": 6,
+      "passed": 0,
+      "reportSha256": "8cb99b65319779bf04644909be194ec40bbdb3470a9a481ad7dd34b35d181740",
+      "reportSha256LF": "81f4a750ba247b26a0bb52f3a699ba30f78db5d94174185a05cef06946263a3f"
+    }
+  ],
+  "frames": [
+    {
+      "name": "android-login.png",
+      "first": "2026-12-19T09:45:16+08:00",
+      "reuse": "2026-12-19T09:52:06+08:00",
+      "diffBox": null
+    },
+    {
+      "name": "harmony-login.png",
+      "first": "2026-12-19T09:45:16+08:00",
+      "reuse": "2026-12-19T09:52:06+08:00",
+      "diffBox": null
+    },
+    {
+      "name": "ios-login.png",
+      "first": "2026-12-19T09:50:34+08:00",
+      "reuse": "2026-12-19T09:52:22+08:00",
+      "diffBox": null
+    },
+    {
+      "name": "android-register.png",
+      "first": "2026-12-19T09:45:40+08:00",
+      "reuse": "2026-12-19T09:52:21+08:00",
+      "diffBox": null
+    },
+    {
+      "name": "harmony-register.png",
+      "first": "2026-12-19T09:45:41+08:00",
+      "reuse": "2026-12-19T09:52:22+08:00",
+      "diffBox": null
+    },
+    {
+      "name": "ios-register.png",
+      "first": "2026-12-19T09:50:38+08:00",
+      "reuse": "2026-12-19T09:52:25+08:00",
+      "diffBox": null
+    }
+  ]
+}

@@ -204,20 +204,24 @@ private fun Login(model: TodoListViewModel) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) model.authenticate(url, name, password, register) else model.localNetworkDenied()
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("相互记")
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp)).padding(2.dp)) {
-            Segment("登录", !register, Modifier.weight(1f), enabled = !model.busy) { register = false; model.dismissMessage() }
-            Segment("注册", register, Modifier.weight(1f), enabled = !model.busy) { register = true; model.dismissMessage() }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 16.dp)) {
+        Box(Modifier.heightIn(min = 51.dp), contentAlignment = Alignment.CenterStart) { Heading("相互记") }
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp)).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Segment("登录", !register, Modifier.weight(1f).height(44.dp), enabled = !model.busy) { register = false; model.dismissMessage() }
+            Segment("注册", register, Modifier.weight(1f).height(44.dp), enabled = !model.busy) { register = true; model.dismissMessage() }
         }
-        Text("账户", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FormField("用户名", name, { name = it })
-        FormField(if (register) "密码（至少 6 个字符）" else "密码", password, { password = it }, password = true)
+        LoginSectionTitle("账户")
+        FormField("用户名", name, { name = it }, auth = true)
+        Spacer(Modifier.height(7.dp))
+        FormField(if (register) "密码（至少 6 个字符）" else "密码", password, { password = it }, password = true, auth = true)
+        Spacer(Modifier.height(3.dp))
         HorizontalDivider()
-        Text("同步服务", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FormField("服务地址", url, { url = it })
-        if (submitted && validation != null) Text(validation, color = MaterialTheme.colorScheme.error)
+        LoginSectionTitle("同步服务")
+        FormField("服务地址", url, { url = it }, auth = true)
+        if (submitted && validation != null) Text(validation, Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.error)
+        // The input and Material button already contribute 1 dp and 2 dp of touch padding.
+        Spacer(Modifier.height(9.dp))
         Button({
             submitted = true
             if (validation != null) return@Button
@@ -231,17 +235,27 @@ private fun Login(model: TodoListViewModel) {
 }
 
 @Composable
+private fun LoginSectionTitle(title: String) {
+    Text(title, Modifier.padding(top = 12.dp, bottom = 8.dp).heightIn(min = 18.dp),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 internal fun FormField(label: String, value: String, change: (String) -> Unit,
-                      password: Boolean = false, hint: String = "", enabled: Boolean = true, onFocus: () -> Unit = {}) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+                      password: Boolean = false, hint: String = "", enabled: Boolean = true,
+                      auth: Boolean = false, onFocus: () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (auth) 5.dp else 4.dp)) {
+        Text(label, if (auth) Modifier.heightIn(min = 19.dp) else Modifier,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (auth) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
         BasicTextField(value, change, singleLine = true, enabled = enabled,
             visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() }.semantics { contentDescription = label },
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                // Inset only the visible border, keeping the full 44 dp input target.
+                Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = if (auth) 1.dp else 0.dp)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,0 +1,26 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "70C2EAF9-2DFE-4E84-B129-E664495781AB",
+        "deviceName" : "TogetherKeep Login Visual 1219",
+        "exportedFileName" : "68565BCA-8206-4544-A984-7F9EFF057A83.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "register_0_49AA92EF-E5E7-482C-9C47-2639D478009A.png",
+        "timestamp" : 1797645145.598
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "70C2EAF9-2DFE-4E84-B129-E664495781AB",
+        "deviceName" : "TogetherKeep Login Visual 1219",
+        "exportedFileName" : "E481CA09-1198-4759-91D0-B13AE8B6648F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "login_0_FA19FA3A-E014-4EC3-866A-0F7C5BB467ED.png",
+        "timestamp" : 1797645142.266
+      }
+    ],
+    "testIdentifier" : "LoginVisual/testEmptyForms()",
+    "testIdentifierURL" : "test://com.apple.xcode/TogetherKeepiOS/TogetherKeepiOSUITests/LoginVisual/testEmptyForms"
+  }
+]
